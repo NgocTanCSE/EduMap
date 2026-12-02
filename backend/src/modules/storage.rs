@@ -84,29 +84,6 @@ fn env_var_or(key: &str, default: &str) -> String {
 // Request / response shapes
 // ---------------------------------------------------------------------------
 
-/// Extension → `Content-Type` (giống `mimeTypes` của old controller).
-fn content_type(ext: &str) -> &'static str {
-    match ext {
-        "jpg" | "jpeg" => "image/jpeg",
-        "png" => "image/png",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "svg" => "image/svg+xml",
-        "pdf" => "application/pdf",
-        "doc" => "application/msword",
-        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "json" => "application/json",
-        "txt" => "text/plain",
-        "csv" => "text/csv",
-        "html" | "htm" => "text/html",
-        "mp3" => "audio/mpeg",
-        "mp4" => "video/mp4",
-        "zip" => "application/zip",
-        "rar" => "application/x-rar-compressed",
-        _ => "application/octet-stream",
-    }
-}
-
 /// Cắt bỏ các ký tự không hợp lệ khỏi `objectName` (an toàn, tránh `../`).
 fn safe_name(name: &str) -> String {
     name.chars()
