@@ -166,8 +166,8 @@ const DB_USER_FILE_BY_ID: &str = r#"
 
 const DB_INSERT_FILE: &str = r#"
     INSERT INTO "user_files" ("id", "user_id", "original_name", "file_url",
-                              "mime_type", "size_kb")
-    VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6)
+                              "mime_type", "size_kb", "created_at")
+    VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,NOW())
     RETURNING "id", "user_id", "original_name", "file_url", "mime_type", "size_kb",
               CAST("created_at" AS TEXT) AS "created_at"
 "#;
