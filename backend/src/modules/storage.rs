@@ -165,10 +165,10 @@ const DB_USER_FILE_BY_ID: &str = r#"
 "#;
 
 const DB_INSERT_FILE: &str = r#"
-    INSERT INTO "user_files" ("user_id", "original_name", "file_url",
+    INSERT INTO "user_files" ("id", "user_id", "original_name", "file_url",
                               "mime_type", "size_kb")
-    VALUES ($1::uuid,$2,$3,$4,$5)
-    RETURNING "id", "original_name", "file_url", "mime_type", "size_kb",
+    VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6)
+    RETURNING "id", "user_id", "original_name", "file_url", "mime_type", "size_kb",
               CAST("created_at" AS TEXT) AS "created_at"
 "#;
 
@@ -262,6 +262,7 @@ pub async fn upload_file(
     fs::write(&file_path, &data).map_err(AppError::from)?;
 
     let created = crate::db::query(DB_INSERT_FILE)
+        .bind(uuid::Uuid::new_v4())
         .bind(&user.id)
         .bind(&original_name)
         .bind(&file_url)

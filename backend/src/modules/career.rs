@@ -188,8 +188,8 @@ const DB_UPDATE_APPLICATION_STATUS: &str = r#"
 "#;
 
 const DB_INSERT_USER_FILE: &str = r#"
-    INSERT INTO user_files (user_id, original_name, file_url, mime_type, size_kb)
-    VALUES ($1::uuid,$2,$3,$4,$5)
+    INSERT INTO user_files (id, user_id, original_name, file_url, mime_type, size_kb)
+    VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6)
     RETURNING id, original_name, file_url, mime_type, size_kb,
               CAST(created_at AS TEXT) AS created_at
 "#;
@@ -1333,6 +1333,7 @@ pub async fn upload_resume(
     let size_kb = (data.len() as f64 / 1024.0).round() as f64;
 
     let created = crate::db::query(DB_INSERT_USER_FILE)
+        .bind(uuid::Uuid::new_v4())
         .bind(&user.id)
         .bind(&original_name)
         .bind(&file_url)
