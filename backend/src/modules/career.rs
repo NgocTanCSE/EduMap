@@ -35,7 +35,7 @@ fn uploads_dir() -> PathBuf {
 
 /// Career paths are admin/moderator only (`@Roles(ADMIN, MODERATOR)`).
 fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "mod") {
+    if !matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
         return Err(AppError::Forbidden(
             "Bạn không có quyền thực hiện hành động này.".to_string(),
         ));
@@ -503,10 +503,10 @@ pub async fn get_jobs(
     }
 
     if let Some(career_path_id) = q.career_path_id.as_ref().filter(|v| !v.trim().is_empty()) {
-        filters.push(format!(
-            "career_path_id = {}",
-            career_path_id.trim()
-        ));
+        match uuid::Uuid::parse_str(career_path_id.trim()) {
+            Ok(id) => filters.push(format!("career_path_id = '{}'", id)),
+            Err(_) => filters.push("1 = 0".to_string()),
+        }
     }
 
     let where_clause = if filters.is_empty() {

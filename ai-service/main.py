@@ -51,6 +51,26 @@ except Exception as e:
     print(f"FastAPI app FAIL: {e}")
     raise
 
+try:
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+    _AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+    if _AI_API_KEY:
+        _PUBLIC_PREFIXES = ("/health", "/metrics", "/docs", "/openapi.json", "/redoc")
+        @app.middleware("http")
+        async def _api_key_guard(request: Request, call_next):
+            path = request.url.path
+            if path.startswith(_PUBLIC_PREFIXES):
+                return await call_next(request)
+            if request.headers.get("X-API-Key", "") != _AI_API_KEY:
+                return JSONResponse(status_code=401, content={"detail": "X-API-Key không hợp lệ."})
+            return await call_next(request)
+        print("AI API key guard ENABLED")
+    else:
+        print("AI API key guard disabled (AI_API_KEY not set)")
+except Exception as e:
+    print(f"AI API key guard setup skipped: {e}")
+
 
 router_names = ['chat', 'analytics', 'career', 'geo', 'learning_path', 'mentor', 'moderation', 'library', 'scholarship', 'predictive', 'forecast', 'pdf_transcript', 'resource', 'data_quality', 'agent', 'talk2map', 'climate', 'offline_tutor', 'impactmatch', 'knowledge', 'opportunity', 'learning_space', 'impact_measure', 'language', 'speech', 'resource_exchange', 'survey', 'system', 'auto', 'route', 'search', 'suggestions']
 

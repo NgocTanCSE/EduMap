@@ -56,16 +56,6 @@ pub struct AuthUser {
 /// the handler instead of delegating to `AuthLayer`, so every route has to be
 /// public here or a logged-in user would be blocked by the middleware.
 pub const PUBLIC_PATHS: &[&str] = &[
-    "/api/admin/auto-scheduler/health",
-    "/api/admin/content/pending",
-    "/api/admin/crawl-map",
-    "/api/admin/dashboard",
-    "/api/admin/data-quality/report",
-    "/api/admin/question-gaps",
-    "/api/admin/users",
-    "/api/admin/users/:id",
-    "/api/admin/users/:id/restore",
-    "/api/admin/users/:id/status",
     "/api/ai/agent/chat",
     "/api/ai/agent/chat-stream",
     "/api/ai/chat",
@@ -452,9 +442,36 @@ pub fn optional_user(user: Option<Extension<AuthUser>>) -> Result<Option<AuthUse
     Ok(user.map(|u| u.0))
 }
 
-/// Rejects anyone who is not ADMIN/MODERATOR.
+/// Rejects anyone who is not admin/moderator/super_admin.
 pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppError> {
-    if user.role != "ADMIN" && user.role != "MODERATOR" {
+    if !matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
+        return Err(crate::common::error::AppError::Forbidden(
+            "Bạn không có quyền thực hiện hành động này.".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// Re-reads the role + status from the DB and rejects anyone who is not an
+/// active admin/moderator/super_admin (blocks downgraded/banned users whose
+/// 24h token is still valid).
+pub async fn require_admin_db(
+    pool: &sqlx::PgPool,
+    user: &AuthUser,
+) -> Result<(), crate::common::error::AppError> {
+    let row = crate::db::query(
+        "SELECT role::text AS role, status::text AS status FROM users WHERE id::text = $1 AND deleted_at IS NULL",
+    )
+    .bind(&user.id)
+    .fetch_optional(pool)
+    .await
+    .map_err(crate::common::error::AppError::from)?
+    .ok_or_else(|| {
+        crate::common::error::AppError::Unauthorized("Bạn cần đăng nhập để sử dụng api này.".to_string())
+    })?;
+    let role = crate::db::text(&row, "role");
+    let status = crate::db::text(&row, "status");
+    if !matches!(role.as_str(), "admin" | "moderator" | "super_admin") || status != "active" {
         return Err(crate::common::error::AppError::Forbidden(
             "Bạn không có quyền thực hiện hành động này.".to_string(),
         ));

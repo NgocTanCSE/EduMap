@@ -31,6 +31,15 @@ fn build_client(timeout: u64) -> Client {
         .expect("build proxy request client")
 }
 
+/// Optional `X-API-Key` for the ai-service (set only when `AI_API_KEY` env is
+/// configured — no env, no header).
+fn ai_api_key() -> Option<String> {
+    match std::env::var("AI_API_KEY") {
+        Ok(key) if !key.trim().is_empty() => Some(key),
+        _ => None,
+    }
+}
+
 /// Forward a JSON body into the ai-service (mirrors the old backend's
 /// `proxyToAI`): post, retry on network failure (`ECONNREFUSED` / 503 /
 /// timeout), return an `Internal` error when the loop is exhausted.
@@ -59,12 +68,13 @@ pub async fn proxy_get_aiservice_response(path: &str) -> Result<Response<Body>, 
     let client = build_client(AI_PROXY_TIMEOUT);
     let target = format!("{}{}", crate::config::AI_SERVICE_URL.as_str(), path);
     for attempt in 0..5 {
-        match client
+        let mut request = client
             .get(&target)
-            .timeout(Duration::from_secs(AI_PROXY_TIMEOUT))
-            .send()
-            .await
-        {
+            .timeout(Duration::from_secs(AI_PROXY_TIMEOUT));
+        if let Some(key) = ai_api_key() {
+            request = request.header("X-API-Key", key);
+        }
+        match request.send().await {
             Ok(response) => {
                 // Snapshot status/headers *before* consuming the body
                 // (`.bytes()` / `.text()` move the response).
@@ -110,13 +120,14 @@ async fn proxy_post_with_retries(
     body: Value,
 ) -> Result<Value, AppError> {
     for attempt in 0..5 {
-        match client
+        let mut request = client
             .post(target)
             .json(&body)
-            .timeout(Duration::from_secs(AI_PROXY_TIMEOUT))
-            .send()
-            .await
-        {
+            .timeout(Duration::from_secs(AI_PROXY_TIMEOUT));
+        if let Some(key) = ai_api_key() {
+            request = request.header("X-API-Key", key);
+        }
+        match request.send().await {
             Ok(response) => match response.status().is_success() {
                 true => return response.json::<Value>().await.map_err(AppError::from),
                 false => {
@@ -149,13 +160,17 @@ async fn proxy_post_with_retries(
 
 /// Retry logic for the GET branch (network failures only are retried).
 async fn proxy_get_with_retries(client: &Client, target: &str) -> Result<Value, AppError> {
+    let to_ai = target.starts_with(crate::config::AI_SERVICE_URL.as_str());
     for attempt in 0..5 {
-        match client
+        let mut request = client
             .get(target)
-            .timeout(Duration::from_secs(AI_PROXY_TIMEOUT))
-            .send()
-            .await
-        {
+            .timeout(Duration::from_secs(AI_PROXY_TIMEOUT));
+        if to_ai {
+            if let Some(key) = ai_api_key() {
+                request = request.header("X-API-Key", key);
+            }
+        }
+        match request.send().await {
             Ok(response) => match response.status().is_success() {
                 true => return response.json::<Value>().await.map_err(AppError::from),
                 false => {

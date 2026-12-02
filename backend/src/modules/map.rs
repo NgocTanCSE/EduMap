@@ -61,6 +61,20 @@ const DB_SELECT_LOCATIONS_BY_BBOX: &str = r#"
     LIMIT 5000
 "#;
 
+const DB_SELECT_LOCATIONS_BY_CATEGORY: &str = r#"
+    SELECT l.id, l.name, l.description, l.category_id, c.name AS category_name,
+           l.address, l.city, CAST(l.rating_avg AS DOUBLE PRECISION) AS rating_avg,
+           l.rating_count, l.status, l.is_verified, ST_AsText(l.coordinates) AS coordinates,
+           l.created_at,
+           to_jsonb(l)->>'photos'     AS photos,
+           to_jsonb(l)->>'source_url' AS source_url
+    FROM locations l
+    LEFT JOIN location_categories c ON c.id::text = l.category_id::text
+    WHERE l.category_id = ANY($1)
+      AND ST_Intersects(l.coordinates::geometry, ST_MakeEnvelope($2, $3, $4, $5, 4326))
+    LIMIT 5000
+"#;
+
 
 
 const DB_SELECT_POI_BY_ID: &str = r#"
@@ -491,6 +505,24 @@ async fn list_pois(
             {
                 for row in result {
                     rows.push(map_point_to_poi_row(&row));
+                }
+            }
+        }
+
+        if let Some(loc_ids) = category_to_location_ids(Some(&cat)) {
+            if let Ok(result) = crate::db::query(DB_SELECT_LOCATIONS_BY_CATEGORY)
+                .bind(loc_ids.to_vec())
+                .bind(&bounds.min_lng.unwrap_or(-90.0))
+                .bind(&bounds.min_lat.unwrap_or(-90.0))
+                .bind(&bounds.max_lng.unwrap_or(180.0))
+                .bind(&bounds.max_lat.unwrap_or(90.0))
+                .fetch_all(pool.db())
+                .await
+            {
+                for row in result {
+                    if let Some(poi) = location_to_poi_row(&row) {
+                        rows.push(poi);
+                    }
                 }
             }
         }
@@ -1334,6 +1366,21 @@ pub async fn nl_search(
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+
+fn category_to_location_ids(category: Option<&str>) -> Option<&'static [i32]> {
+    match category {
+        Some("university") => Some(&[1]),
+        Some("school") => Some(&[2]),
+        Some("library") => Some(&[3]),
+        Some("bookstore") => Some(&[4]),
+        Some("lab") => Some(&[5]),
+        Some("wifi") => Some(&[6]),
+        Some("green") | Some("park") => Some(&[7]),
+        Some("cafe") => Some(&[8]),
+        Some("restaurant") => Some(&[10]),
+        _ => None,
+    }
+}
 
 fn category_to_type_id(category: Option<&str>) -> Option<i64> {
     match category {

@@ -69,6 +69,12 @@ services:
       - key: ROUTING_SERVICE_URL
         value: https://router.project-osrm.org
 
+      # --- API key gate (optional) ---
+      # Khi set, backend gửi header X-API-Key kèm mọi request sang ai-service
+      # (trùng giá trị AI_API_KEY của edumap-ai). Bỏ trống = không gửi header.
+      - key: AI_API_KEY
+        sync: false
+
       # --- AI provider keys (tuỳ chọn) ---
       - key: GROQ_API_KEY
         sync: false
@@ -120,6 +126,14 @@ services:
         value: /tmp/chroma_db
       - key: AUTO_SCHEDULER_ENABLED
         value: "false"
+
+      # --- API key gate (optional) ---
+      # Khi set (khác rỗng), mọi route /api/* yêu cầu header X-API-Key đúng
+      # giá trị này (401 nếu sai/thiếu); /health luôn public.
+      # edumap-api phải set cùng giá trị ở AI_API_KEY của nó.
+      # Bỏ trống = mọi route mở như cũ.
+      - key: AI_API_KEY
+        sync: false
 
       # --- AI provider keys (tuỳ chọn) ---
       - key: GROQ_API_KEY

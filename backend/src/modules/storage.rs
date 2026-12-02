@@ -47,6 +47,35 @@ use std::path::PathBuf;
 static STORAGE_DIR: Lazy<String> =
     Lazy::new(|| env_var_or("STORAGE_DIR", "/app/uploads"));
 
+const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
+
+/// Extension → `Content-Type` (giống `mimeTypes` của old controller).
+fn content_type(ext: &str) -> &'static str {
+    match ext {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "pdf" => "application/pdf",
+        "doc" => "application/msword",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "json" => "application/json",
+        "txt" => "text/plain",
+        "csv" => "text/csv",
+        "html" | "htm" => "application/octet-stream",
+        "mp3" => "audio/mpeg",
+        "mp4" => "video/mp4",
+        "zip" => "application/zip",
+        "rar" => "application/x-rar-compressed",
+        _ => "application/octet-stream",
+    }
+}
+
+fn is_disallowed_ext(ext: &str) -> bool {
+    matches!(ext, "html" | "htm" | "js" | "mjs" | "svg")
+}
+
 fn env_var_or(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
 }
@@ -218,12 +247,28 @@ pub async fn upload_file(
         }
         while let Some(chunk) = field.chunk().await.map_err(AppError::from)? {
             data.extend_from_slice(&chunk);
+            if data.len() > MAX_UPLOAD_BYTES {
+                return Err(AppError::BadRequest(
+                    "Tập tin vượt quá giới hạn 10MB.".to_string(),
+                ));
+            }
         }
     }
 
     if data.is_empty() {
         return Err(AppError::BadRequest(
             "Chưa có tập tin nào được tải lên.".to_string(),
+        ));
+    }
+
+    let upload_ext = original_name
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_lowercase();
+    if is_disallowed_ext(&upload_ext) {
+        return Err(AppError::BadRequest(
+            "Định dạng tập tin không được phép.".to_string(),
         ));
     }
 
@@ -286,6 +331,22 @@ pub async fn serve_media(
     let mut response = Response::builder().status(StatusCode::OK);
     if let Ok(len) = axum::http::HeaderValue::from_str(&bytes.len().to_string()) {
         response = response.header(CONTENT_LENGTH, len);
+    }
+    let embeddable = matches!(
+        content_type(&ext),
+        "image/jpeg" | "image/png" | "image/gif" | "image/webp" | "image/svg+xml" | "application/pdf"
+    );
+    response = response.header(
+        axum::http::header::HeaderName::from_static("x-content-type-options"),
+        axum::http::HeaderValue::from_static("nosniff"),
+    );
+    if !embeddable {
+        if let Ok(disposition) = axum::http::HeaderValue::from_str(&format!(
+            "attachment; filename=\"{}\"",
+            safe.replace('"', "")
+        )) {
+            response = response.header(axum::http::header::CONTENT_DISPOSITION, disposition);
+        }
     }
     let response = response
         .header(CONTENT_TYPE, axum::http::HeaderValue::from_static(content_type(&ext)))

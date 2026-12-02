@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { adminService } from '../../../src/services/admin.service';
 import { aiService } from '../../../src/services/ai.service';
-import { Users, Activity, TrendingUp, Shield, MapPin, BookOpen, Heart, Leaf, BrainCircuit } from 'lucide-react';
+import { Users, Activity, Shield, MapPin, BookOpen, Heart, Leaf, BrainCircuit } from 'lucide-react';
 import { authService } from '../../../src/services/auth.service';
 export default function AdminDashboardPage() {
     const [stats, setStats] = useState<any>(null);
@@ -39,7 +39,6 @@ export default function AdminDashboardPage() {
         { title: 'Tổng người dùng', value: stats?.total_users || 0, icon: Users, color: 'text-primary', bg: 'bg-primary/10' },
         { title: 'Chiến dịch hoạt động', value: stats?.active_campaigns || 0, icon: Activity, color: 'text-primary', bg: 'bg-primary/10' },
         { title: 'Chờ xác minh', value: stats?.pending_verifications || 0, icon: Shield, color: 'text-primary', bg: 'bg-primary/10' },
-        { title: 'Tăng trưởng', value: stats?.revenue_growth || '+0%', icon: TrendingUp, color: 'text-primary/80', bg: 'bg-primary/10' },
     ];
     return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
       <div className="max-w-7xl mx-auto space-y-8">

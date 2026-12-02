@@ -49,12 +49,6 @@ const ROLES = [
         desc: 'Tài trợ học bổng, chiến dịch thiện nguyện & thiết bị',
         icon: Heart,
     },
-    {
-        id: UserRole.ADMIN,
-        label: 'Quản trị viên',
-        desc: 'Giám sát toàn bộ hệ thống & phân tích số liệu',
-        icon: Shield,
-    },
 ];
 function GoogleLoginContent() {
     const router = useRouter();

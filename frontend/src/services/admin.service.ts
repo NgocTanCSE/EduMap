@@ -37,7 +37,8 @@ export const adminService = {
         const response = await fetch(`${API_URL}/admin/users?${query}`, { headers: getHeaders() });
         if (!response.ok)
             throw new Error('Failed to fetch users');
-        return response.json() as Promise<PaginatedResponse<User>>;
+        const data = await response.json() as any;
+        return { ...data, meta: { ...data.meta, totalPages: data.meta?.total_pages ?? data.meta?.totalPages ?? 1 } } as PaginatedResponse<User>;
     },
     updateUserStatus: async (userId: string, status: string, reason?: string) => {
         const response = await fetch(`${API_URL}/admin/users/${userId}/status`, {
@@ -69,11 +70,19 @@ export const adminService = {
         const response = await fetch(`${API_URL}/roles`, { headers: getHeaders() });
         if (!response.ok)
             throw new Error('Failed to fetch roles');
-        return response.json() as Promise<{
+        const data = await response.json() as any;
+        const arr = Array.isArray(data?.data)
+            ? data.data
+            : Array.isArray(data?.items)
+                ? data.items
+                : Array.isArray(data)
+                    ? data
+                    : [];
+        return arr as {
             id: number;
             name: string;
             description: string;
-        }[]>;
+        }[];
     },
     createRole: async (name: string, description: string) => {
         const response = await fetch(`${API_URL}/roles`, {

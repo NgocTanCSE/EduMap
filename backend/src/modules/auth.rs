@@ -192,10 +192,11 @@ pub struct RefreshForm {
     pub user_id: String,
 }
 
-/// Request: `POST /api/auth/2fa/verify` — body `{userId, token}`.
+/// Request: `POST /api/auth/2fa/verify` — body `{email, password, token}`.
 #[derive(Debug, Deserialize)]
 pub struct VerifyTwoFactorForm {
-    pub user_id: String,
+    pub email: String,
+    pub password: String,
     pub token: String,
 }
 
@@ -302,10 +303,14 @@ const DB_UPDATE_REFRESH: &str = r#"
         WHERE id::text = $2 AND deleted_at IS NULL
     "#;
 
-const DB_UPDATE_2FA: &str = r#"
-        UPDATE users SET two_factor_secret = $1,
-               is_two_factor_enabled = $2, updated_at = NOW()
-        WHERE id::text = $3 AND deleted_at IS NULL
+const DB_SAVE_2FA_SECRET: &str = r#"
+        UPDATE users SET two_factor_secret = $1, updated_at = NOW()
+        WHERE id::text = $2 AND deleted_at IS NULL
+    "#;
+
+const DB_ENABLE_2FA: &str = r#"
+        UPDATE users SET is_two_factor_enabled = true, updated_at = NOW()
+        WHERE id::text = $1 AND deleted_at IS NULL
     "#;
 
 const DB_UPDATE_PROFILE: &str = r#"
@@ -468,9 +473,7 @@ pub async fn register(
     if form.email.is_empty() || form.password.is_empty() || form.full_name.is_empty() {
         return Err(AppError::BadRequest("Email, mật khẩu và tên là bắt buộc".to_string()));
     }
-    if !matches!(form.role.as_str(), "student" | "parent" | "teacher" | "mentor" | "school_rep" | "university_rep" | "donor" | "employer" | "admin" | "moderator" | "community_coord" | "support_staff" | "partner" | "guest" | "super_admin") {
-        return Err(AppError::BadRequest("Vai trò `role` không hợp lệ".to_string()));
-    }
+    let _role = form.role;
     let existing = find_user_by_email(pool.db(), &form.email).await?;
     if existing.is_some() {
         return Err(AppError::Conflict("Email này đã được sử dụng".to_string()));
@@ -480,7 +483,7 @@ pub async fn register(
         .bind(&form.email)
         .bind(&password_hash)
         .bind(&form.full_name)
-        .bind(&form.role)
+        .bind(&"student".to_string())
         .execute(pool.db())
         .await
         .map_err(AppError::from)?;
@@ -511,6 +514,15 @@ pub async fn login(
     if !valid {
         return Err(AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()));
     }
+    if user.is_two_factor_enabled {
+        return Ok(
+            axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
+                "requires_2fa": true,
+                "userId": user.id,
+                "message": "Tài khoản bật xác thực 2 bước. Vui lòng nhập mã xác thực.",
+            }))).into_response(),
+        );
+    }
     let tokens = generate_tokens_for_user(pool.db(), &user).await?;
     Ok(
         axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
@@ -529,6 +541,9 @@ pub async fn login(
 pub async fn dev_login(
     State(pool): State<DbPool>,
 ) -> Result<axum::response::Response, AppError> {
+    if std::env::var("ENABLE_DEV_LOGIN").as_deref() != Ok("true") {
+        return Err(AppError::NotFound("Không tìm thấy đường dẫn".to_string()));
+    }
     let dev_email = std::env::var("DEV_USER_EMAIL").unwrap_or_else(|_| "dev@edumap.vn".to_string());
     let dev_password = std::env::var("DEV_USER_PASSWORD").unwrap_or_else(|_| "dev123456".to_string());
     let user = match find_user_by_email(pool.db(), &dev_email).await? {
@@ -601,11 +616,12 @@ pub async fn google_auth(
         // parseable by `verify_password` (the old `$2a$12$bcrypt` literal was
         // an invalid hash → 401 on the next password attempt).
         let password_hash = hash_password("google-auth-no-password")?;
+        let _role = body.role.clone();
         crate::db::query(DB_INSERT_USER)
             .bind(&email)
             .bind(&password_hash)
             .bind(&body.full_name.clone().unwrap_or_default())
-            .bind(&body.role.clone().unwrap_or_else(|| "student".to_string()))
+            .bind(&"student".to_string())
                 .execute(pool.db())
                 .await
                 .map_err(AppError::from)?;
@@ -707,7 +723,7 @@ pub async fn update_profile(
             "email": profile.email,
             "full_name": profile.full_name,
             "role": profile.role,
-            "avatar_url": profile.two_factor_secret,
+            "avatar_url": form.avatar_url.clone().unwrap_or_default(),
         }))).into_response(),
     )
 }
@@ -825,7 +841,6 @@ pub async fn forgot_password(
     Ok(
         axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
             "message": "Hướng dẫn đặt lại mật khẩu đã được gửi đến email của bạn.",
-            "userId": user.id,
         }))).into_response(),
     )
 }
@@ -926,9 +941,8 @@ pub async fn generate_2fa(
     Extension(user): Extension<AuthUser>,
 ) -> Result<axum::response::Response, AppError> {
     let secret = crate::common::auth::generate_totp_secret();
-    crate::db::query(DB_UPDATE_2FA)
+    crate::db::query(DB_SAVE_2FA_SECRET)
         .bind(&secret)
-        .bind(&true)
         .bind(&user.id)
         .execute(pool.db())
         .await
@@ -938,7 +952,7 @@ pub async fn generate_2fa(
         axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
             "secret": secret,
             "qr_code_url": url,
-            "message": "2FA đã được bật. Quét QR bằng ứng dụng xác thực.",
+            "message": "Đã tạo bí mật 2FA. Quét QR và xác nhận mã để kích hoạt.",
         }))).into_response(),
     )
 }
@@ -948,14 +962,11 @@ pub async fn verify_2fa(
     State(pool): State<DbPool>,
     Json(form): Json<VerifyTwoFactorForm>,
 ) -> Result<axum::response::Response, AppError> {
-    let user = find_user_by_id(pool.db(), &form.user_id).await?
-        .ok_or_else(|| AppError::NotFound("Người dùng không tồn tại.".to_string()))?;
-    if !user.is_two_factor_enabled {
-        return Ok(
-            axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
-                "message": "2FA chưa được bật cho tài khoản này.",
-            }))).into_response(),
-        );
+    let user = find_user_by_email(pool.db(), &form.email).await?
+        .ok_or_else(|| AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()))?;
+    let valid_password = verify_password(&form.password, &user.password_hash)?;
+    if !valid_password {
+        return Err(AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()));
     }
     let secret = user.two_factor_secret.clone()
         .ok_or_else(|| AppError::BadRequest("Chưa có bí mật 2FA.".to_string()))?;
@@ -965,6 +976,13 @@ pub async fn verify_2fa(
     };
     if !valid {
         return Err(AppError::Unauthorized("Mã 2FA không hợp lệ".to_string()));
+    }
+    if !user.is_two_factor_enabled {
+        crate::db::query(DB_ENABLE_2FA)
+            .bind(&user.id)
+            .execute(pool.db())
+            .await
+            .map_err(AppError::from)?;
     }
     let tokens = generate_tokens_for_user(pool.db(), &user).await?;
     Ok(

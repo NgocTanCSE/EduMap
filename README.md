@@ -20,37 +20,37 @@ tags:
 
 # 🎓 EduMap — Vietnam Education & Career Map
 
-Bản đồ giáo dục & cơ hội việc làm Việt Nam — ứng dụng web full-stack chạy trên **container Docker** (single container).
+Bản đồ giáo dục & cơ hội việc làm Việt Nam — ứng dụng web full-stack.
 
 ## 🏗️ Kiến trúc hệ thống
 
 ```
-┌─────────────────────────────────────────────┐
-│  Docker container (host)               │
-│                                             │
-│  frontend    NEXT.js   :7680  ← public      │
-│  backend     NestJS    :3000  ← internal    │
-│  ai-service  FastAPI   :8000  ← internal    │
-│  crawler     Python3   :loop  ← daily       │
-│  SQLite DB   edumap.db 1.3MB, 89 tables     │
-└─────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────┐
+│  Frontend: Next.js 14 — Vercel (public)                    │
+│                                                            │
+│  Render (2 Docker service, deploy qua GitHub Actions):     │
+│  ├─ edumap-api  Rust (axum + sqlx)  :3000  ← public        │
+│  └─ edumap-ai   FastAPI             :8000  ← public        │
+│                                                            │
+│  Database: PostgreSQL (Supabase), 101 tables               │
+│            (backend/src/database/schema.sql)               │
+│  Crawler:  Python (GitHub Actions crawl-nightly hằng đêm)  │
+└────────────────────────────────────────────────────────────┘
 ```
+
+> Backend là **Rust (axum + sqlx)** trên cổng 3000; ai-service là **FastAPI**
+> trên cổng 8000; frontend Next.js chạy trên **Vercel** và gọi backend qua BFF.
+> Deploy: GitHub Actions `render-deploy.yml` build 2 image (`edumap-api`,
+> `edumap-ai`), đẩy lên GHCR rồi Render pull image về chạy.
+> Root `Dockerfile` + `docker-compose.yml` chỉ là đường single-container
+> legacy, không phải đường deploy production.
 
 ## 🐳 Chạy local
 
 > **📌 Chính sách triển khai (bắt buộc):** Dự án **chỉ chạy production trên container của host**. Môi trường local **chỉ dùng để code, đọc code và chạy unit test** — không phải môi trường tham chiếu cho hành vi runtime. Mọi fix phải được kiểm chứng sau khi deploy. Secrets production nằm ở **host → Secret Settings**, không nằm trong `.env` local. Xem thêm `AGENTS.md`.
 
-> Một số tính năng cần external services (PostgreSQL, Redis) sẽ không khả dụng trong single-container SQLite mode của host.
-
-```bash
-# Build (chỉ để kiểm tra image)
-docker build -t edumap .
-
-# Run (3 services + crawler)
-docker run -p 7680:7680 -p 3000:3000 -p 8000:8000 edumap
-
-# Truy cập: http://localhost:7680
-```
+> Database production là **PostgreSQL (Supabase)**. Local không có DB —
+> chỉ chạy Python unit test (`pytest ai-service/tests`), không chạy server.
 
 ### Embedding / RAG trên host
 
@@ -65,7 +65,7 @@ Các biến dùng để giới hạn thời gian (tránh 1 provider treo làm h�
 | `RAG_TIMEOUT_SECONDS` | `8` | Giới hạn cứng cho bước RAG trong chat |
 | `EMBED_PROVIDER_TIMEOUT_SECONDS` | `4` | Thời gian tối đa cho 1 provider embedding |
 
-> Giữ các giá trị này **dưới 10s** (timeout stream của NestJS). Nếu RAG quá hạn,
+> Giữ các giá trị này **dưới 10s** (timeout stream của backend AI proxy). Nếu RAG quá hạn,
 > chatbot vẫn trả lời bằng kiến thức LLM thay vì treo/để bong bóng chat rỗng.
 
 
@@ -88,15 +88,15 @@ Các biến dùng để giới hạn thời gian (tránh 1 provider treo làm h�
 | `/api/health` | GET | Health check |
 | `/api/map/pois` | GET | 1000+ POIs (schools, libraries, etc.) |
 | `/api/map/routing/route` | GET | Directions (ORS API + Haversine fallback) |
-| `/api/career/jobs` | GET | Job listings (from SQLite crawler) |
+| `/api/career/jobs` | GET | Job listings (from crawler) |
 | `/api/pins` | GET | User pins |
 
 ## 🔄 CI/CD
 
 - **Source**: https://github.com/NgocTanCSE/EduMap
-- **Build**: 4-stage Dockerfile multi-stage (GitHub Actions v3)
-- **Deploy**: Auto-build trên host (Docker) khi push lên `main` branch GitHub
+- **Build**: GitHub Actions `.github/workflows/render-deploy.yml` build 2 Docker image (`edumap-api` Rust, `edumap-ai` FastAPI), push lên GHCR
+- **Deploy**: Render pull image bằng `render deploys create --image` (frontend Next.js deploy trên Vercel)
 
 ## License
 
-Dữ liệu được cấp phép **CC‑BY‑SA 4.0**.
+Dữ liệu được cấp phép **CC‑BY‑SA 4.0** (xem file `LICENSE`).

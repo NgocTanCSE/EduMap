@@ -20,17 +20,6 @@ use axum::Json;
 use serde::{Deserialize, Serialize};
 
 
-/// `admin` / `moderator` only (`@Roles(ADMIN, MODERATOR)` in the old backend —
-/// any other role gets a `403` like the old backend's access denied).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -185,7 +174,12 @@ fn deleted_at_clause() -> String {
 // ---------------------------------------------------------------------------
 
 /// `GET /api/admin/dashboard` — the admin dashboard statistics.
-pub async fn get_stats(State(pool): State<DbPool>) -> Result<Json<ApiResponse<AdminStats>>, AppError> {
+pub async fn get_stats(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+) -> Result<Json<ApiResponse<AdminStats>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
     let row = crate::db::query(DB_SELECT_STATS)
         .fetch_one(pool.db())
         .await
@@ -213,8 +207,11 @@ pub async fn get_stats(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Ad
 /// and pagination (the old backend's `AdminService.findAllUsers()`).
 pub async fn get_users(
     State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
     Query(q): Query<AdminUserQuery>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
     let page = q.page.unwrap_or(1).max(1);
     let limit = q.limit.unwrap_or(10).clamp(1, 100);
     let offset = (page - 1) * limit;
@@ -270,8 +267,11 @@ pub async fn get_users(
 /// `GET /api/admin/users/:id` — the user detail (old backend `findOneUser`).
 pub async fn get_user_by_id(
     State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
     let row = crate::db::query(DB_SELECT_USER_BY_ID)
         .bind(&id)
         .fetch_optional(pool.db())
@@ -305,7 +305,7 @@ pub async fn update_user_status(
     Json(form): Json<UpdateUserStatusForm>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
     let valid_status = matches!(form.status.as_str(), "active" | "inactive" | "banned" | "pending");
     if !valid_status {
@@ -340,7 +340,7 @@ pub async fn soft_delete_user(
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
     let deleted = crate::db::query(DB_SOFT_DELETE_USER)
         .bind(&id)
@@ -366,7 +366,7 @@ pub async fn restore_user(
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
     let restored = crate::db::query(DB_RESTORE_USER)
         .bind(&id)
@@ -419,8 +419,11 @@ async fn log_user_action(
 /// `campaign`, `scholarship`).
 pub async fn get_pending_content(
     State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
     Query(q): Query<ContentQuery>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
     let (items, total) = match q.r#type.as_str() {
         "event" => {
             let rows = crate::db::query(DB_SELECT_PENDING_EVENT)
@@ -491,11 +494,12 @@ pub async fn get_pending_content(
 /// `POST /api/admin/data-quality/report` — proxy to the ai-service
 /// `dataQualityReport` (`POST /api/ai/data/quality/report`).
 pub async fn data_quality_report(
+    State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
     let report = proxy_to_ai_service("/api/ai/data/quality/report", body).await?;
 
@@ -505,11 +509,12 @@ pub async fn data_quality_report(
 /// `GET /api/admin/question-gaps` — proxy to the ai-service
 /// `GET /api/ai/analytics/question-gaps`.
 pub async fn get_question_gaps(
+    State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
     Query(q): Query<QuestionGapsQuery>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
     let path = if q.limit.is_some() {
         format!("/api/ai/analytics/question-gaps?limit={}", q.limit.unwrap_or(10000))
@@ -526,7 +531,12 @@ pub async fn get_question_gaps(
 
 /// `GET /api/admin/auto-scheduler/health` — proxy to the ai-service
 /// `GET /api/ai/auto/health`.
-pub async fn get_auto_scheduler_health() -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+pub async fn get_auto_scheduler_health(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
     let health = proxy_get_aiservice("/api/ai/auto/health").await?;
 
     Ok(Json(ApiResponse::ok(health)))
@@ -537,10 +547,11 @@ pub async fn get_auto_scheduler_health() -> Result<Json<ApiResponse<serde_json::
 /// the Frontend never sees a 502. (`/api/admin/crawl-map` is also a maintenance
 /// endpoint: it runs `crawlerService.crawlNationwide()` on demand.)
 pub async fn crawl_map(
+    State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "message": "Crawl is handled by the crawler module (degraded).",

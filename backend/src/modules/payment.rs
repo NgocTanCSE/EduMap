@@ -56,10 +56,21 @@ pub struct BookingForm {
 const DB_SELECT_TRANSACTION: &str = r#"
     SELECT "id", "orderId", "paymentMethod", "status",
            CAST("amount" AS TEXT) AS "amount",
-           "externalTransactionId": externalTransactionId,
+           "externalTransactionId",
            CAST("created_at" AS TEXT) AS "created_at",
            CAST("updated_at" AS TEXT) AS "updated_at"
     FROM "business_transactions" WHERE "id"::text = $1
+"#;
+
+const DB_SELECT_ORDER_OWNER: &str = r#"
+    SELECT "userId"::text AS "userId" FROM "orders" WHERE "id"::text = $1
+"#;
+
+const DB_SELECT_BOOKING_BY_TRANSACTION: &str = r#"
+    SELECT b."student_id"::text AS "sid"
+    FROM "bookings" b
+    WHERE b."transaction_id"::text = $1
+    LIMIT 1
 "#;
 
 const DB_UPDATE_TRANSACTION: &str = r#"
@@ -102,13 +113,17 @@ const DB_SELECT_BOOKING: &str = r#"
 
 const DB_UPDATE_BOOKING_PAYMENT: &str = r#"
     UPDATE "bookings"
-    SET "payment_status" = 'paid', "transaction_id"::text = $1, "updated_at" = NOW()
+    SET "payment_status" = 'paid', "transaction_id" = $1, "updated_at" = NOW()
     WHERE "id"::text = $2 AND "student_id"::text = $3
 "#;
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+fn is_staff_role(role: &str) -> bool {
+    matches!(role, "admin" | "moderator" | "super_admin")
+}
 
 fn transaction_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
@@ -136,7 +151,7 @@ pub async fn process_payment(
     Path(transaction_id): Path<String>,
     Json(form): Json<ProcessForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
-    let _user = authenticated_user(user)?;
+    let user = authenticated_user(user)?;
     let _payment_method = form.payment_method;
 
     let existing = crate::db::query(DB_SELECT_TRANSACTION)
@@ -165,12 +180,48 @@ pub async fn process_payment(
 
     let txn_id: String = transaction.get("id");
 
-    // SIMD: log lỗi lệnh; trả về kết quả nhà.
-    let _ = crate::db::query(DB_UPDATE_TRANSACTION)
+    // Ownership: chỉ chủ giao dịch (order/booking) hoặc staff được thanh toán.
+    let role = user.role.clone();
+    let order_id = crate::db::opt_text(&transaction, "orderId");
+    if let Some(order_id) = order_id.as_deref() {
+        let owner = crate::db::query(DB_SELECT_ORDER_OWNER)
+            .bind(order_id)
+            .fetch_optional(pool.db())
+            .await
+            .map_err(AppError::from)?;
+        let owner_id = owner
+            .as_ref()
+            .and_then(|r| crate::db::opt_text(r, "userId"))
+            .unwrap_or_default();
+        if !is_staff_role(&role) && owner_id != user.id {
+            return Err(AppError::Forbidden(
+                "Bạn không có quyền thanh toán giao dịch này.".to_string(),
+            ));
+        }
+    } else {
+        let booking = crate::db::query(DB_SELECT_BOOKING_BY_TRANSACTION)
+            .bind(&txn_id)
+            .fetch_optional(pool.db())
+            .await
+            .map_err(AppError::from)?;
+        let sid = booking
+            .as_ref()
+            .and_then(|r| crate::db::opt_text(r, "sid"));
+        match sid {
+            Some(sid) if is_staff_role(&role) || sid == user.id => {}
+            _ => {
+                return Err(AppError::Forbidden(
+                    "Bạn không có quyền thanh toán giao dịch này.".to_string(),
+                ));
+            }
+        }
+    }
+
+    crate::db::query(DB_UPDATE_TRANSACTION)
         .bind(&txn_id)
         .execute(pool.db())
         .await
-        .map_err(AppError::from);
+        .map_err(AppError::from)?;
 
     // Thanh toán đơn hàng (nếu giao dịch có order_id).
     if let Some(order_id) = crate::db::opt_text(&transaction, "orderId") {

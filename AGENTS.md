@@ -2816,3 +2816,128 @@ backend/BFF/API surface.
 - **Verify:** 41/41 TSX PARSE OK (typescript từ `base-pristine` node_modules);
   grep gates sạch; balance OK từng file. Runtime truth = host sau deploy.
 
+
+## 32. Security hardening pass — audit P0/P1 (2026-12-02)
+
+Đợt fix theo báo cáo audit bảo mật bên ngoài (S1–S6, A1–A9, nhóm B/C). 3 subagent
+đóng vai trò lập trình viên, quản lý xác minh từng claim trước khi phân công và
+review diff sau khi xong. Runtime truth = host sau khi user deploy (§1).
+
+### 32.1 Đã sửa (backend Rust)
+
+| # | File | Fix |
+|---|---|---|
+| 1 | `modules/auth.rs` `register` | bỏ whitelist role nhận từ body — luôn INSERT role `student` (chặn tự đăng ký admin/super_admin). `GoogleForm.role` cũng bị bỏ qua cùng cách (`google_auth`) |
+| 2 | `modules/auth.rs` `dev_login` | gate `ENABLE_DEV_LOGIN != "true"` → `AppError::NotFound` (env này giờ được code Rust đọc thật — trước chỉ BFF đọc) |
+| 3 | `common/auth.rs` `ensure_admin` | so role lowercase `admin/moderator/super_admin` (trước so `"ADMIN"` hoa — luôn 403 với admin thật vì DB enum là chữ thường) |
+| 4 | `common/auth.rs` | thêm `require_admin_db(pool, user)` — re-read role+status từ DB mỗi request admin, chặn admin bị ban/hạ quyền vẫn dùng token 24h |
+| 5 | `common/auth.rs` `PUBLIC_PATHS` | xoá 10 path `/api/admin/*` (trước: anonymous GET `/api/admin/users` trả toàn bộ email/role) |
+| 6 | `modules/admin.rs` | cả 11 handler admin đều qua `require_admin_db` (trước 5 handler GET không có guard nào); xoá local `ensure_admin` dead code |
+| 7 | `modules/career.rs` | SQLi `career_path_id = {}` → validate UUID trước khi ghép SQL; `ensure_admin` "mod" → "moderator" (DB enum không có "mod" — moderator bị từ chối oan) |
+| 8 | `modules/storage.rs` | upload cap 10MB; chặn ext `html/htm/js/mjs/svg`; `serve_media` thêm `nosniff` + `Content-Disposition: attachment` cho ext không embeddable; `text/html` → `application/octet-stream` |
+| 9 | `modules/payment.rs` | SQL const hỏng `"externalTransactionId": externalTransactionId,` (endpoint 500 từ khi sinh ra); ownership check (chủ order/booking hoặc staff mới thanh toán được); bỏ `let _ =` nuốt lỗi UPDATE; `DB_UPDATE_BOOKING_PAYMENT` lỗi `::text` trong SET |
+| 10 | `modules/proxy.rs` + `modules/ai.rs` | gửi header `X-API-Key` tới ai-service khi env `AI_API_KEY` được set (proxy.rs chỉ gắn khi target là AI_SERVICE_URL — không leak key sang OSRM); không set env = hành vi giữ nguyên 100% |
+
+### 32.2 Đã sửa (ai-service + FE + deploy)
+
+| # | File | Fix |
+|---|---|---|
+| 11 | `ai-service/main.py` | optional API-key middleware (env `AI_API_KEY`): mọi `/api/*` thiếu `X-API-Key` → 401; `/health`, `/metrics`, `/docs` luôn public; không set env = như cũ (trước: ai-service public trên internet, ai gọi cũng đốt quota Groq/Jina) |
+| 12 | `modules/auth.rs` login/2FA | login không cấp token khi `is_two_factor_enabled` (trả `requires_2fa`); `verify_2fa` yêu cầu email+password (trước: chỉ cần userId từ body — ai biết userId đoán mã 6 số là login); `generate_2fa` chỉ lưu secret, bật enabled sau lần verify đầu |
+| 13 | `modules/auth.rs` | `update_profile` trả `avatar_url` đúng field (trước trả nhầm `two_factor_secret`); `forgot_password` bỏ `userId` khỏi response |
+| 14 | `admin.service.ts` | map `total_pages`→`totalPages` (pagination chết trước đây); `getRoles` unwrap `{data}`/`{items}` (page `.map` trên object → trắng trang) |
+| 15 | `login/page.tsx` | xoá lựa chọn role "Quản trị viên" (FE chọn role rồi gọi devLogin = leo thang bằng click) |
+| 16 | `admin/dashboard/page.tsx` | xoá card "Tăng trưởng" đọc `revenue_growth` (field không tồn tại — luôn "+0%") |
+| 17 | `migrations/fix_stale_content_status.sql` | events quá hạn vẫn `active` → `ended` (idempotent, chạy tay trên Supabase) |
+| 18 | `README.md` + `LICENSE` | sửa kiến trúc sai (NestJS/SQLite/89 bảng → Rust axum/Postgres Supabase/101 bảng, Render 2 service + Vercel); tạo LICENSE CC-BY-SA-4.0 (README ghi nhưng thiếu file) |
+| 19 | `render.yaml` + `deploy/*.env.example` + `scripts/smoke_render.sh` | thêm `AI_API_KEY` cả 2 service; smoke script gửi `X-API-Key` khi env có |
+
+### 32.3 Kiểm chứng (local, không runtime)
+
+- 55/55 file `.rs` balance OK (`/tmp/opencode/rust_strip.py` — state-machine
+  stripper, đã sửa bug char-literal `'\\''`); 0 `sqlx::query!` code; mọi SQL mới
+  đi qua `crate::db::query` + `.bind()`.
+- 5 file FE PARSE OK (typescript 5.9.3 từ `naifarm/node_modules` — máy không có
+  node_modules local); `py_compile` main.py OK; `bash -n` smoke OK; YAML OK.
+- Grep gates: 0 `"ADMIN"` hoa; 0 `/api/admin` trong `PUBLIC_PATHS`; 0
+  `bind(&form.role)`; 0 `let _ = crate::db::query` trong payment.rs; 0 secret
+  trong source.
+- Không chạy được: cargo check (không toolchain), pytest (tests đã bị xoá — §20),
+  runtime smoke (host sau deploy).
+
+### 32.4 Việc user phải làm khi deploy
+
+1. **Rotate GEMINI_API_KEY** — key thật (`AIzaSy…`) đã push trong history commit
+   `846c907`, xoá ở `1873317` không xoá được lịch sử. Coi như đã lộ: revoke trên
+   Google Cloud Console + tạo key mới. DB_PASSWORD/MINIO_ROOT_PASSWORD trong
+   commit đó là `password123` placeholder — nếu production dùng giá trị thật thì
+   rotate cả hai.
+2. **Set secret `AI_API_KEY`** trên Render cho cả 2 service (`edumap-api` +
+   `edumap-ai`) cùng giá trị — không set thì ai-service vẫn public (hành vi cũ).
+3. Chạy `backend/src/database/migrations/fix_stale_content_status.sql` +
+   `cleanup_synthetic_education_stats.sql` trên Supabase (workflow crawl-nightly
+   không tự chạy 2 file này).
+4. Deploy xong: đăng nhập admin thật (`admin@edumap.vn`) → `/admin/users`,
+   `/admin/dashboard`, `/admin/roles` phải có dữ liệu + pagination chạy; curl
+   anonymous `GET /api/admin/users` phải 401; `POST /api/auth/register`
+   `{"role":"super_admin"}` vẫn tạo được nhưng role trong DB là `student`;
+   `POST /api/auth/dev-login` trả 404 nếu `ENABLE_DEV_LOGIN != "true"`.
+
+### 32.5 Ghi nhận (không sửa trong đợt này)
+
+- **JWT trong localStorage + không revoke** (A3): đã chặn phần nguy hiểm nhất qua
+  `require_admin_db` (admin bị ban/hạ quyền mất quyền ngay); chuyển httpOnly
+  cookie + refresh rotation sang đợt sau (thay đổi lớn đụng BE+FE+BFF).
+- **`let _ =` nuốt lỗi** còn ở `summer.rs:394`, `crawler.rs:294,405` (ngoài
+  phạm vi payment của đợt này) — cùng lớp lỗi, sửa đợt sau.
+- **Mentors seed 9 row**: giữ nguyên — mâu thuẫn với §6 (mentors là seed đã kiểm
+  chứng VN); claim "bịa" của báo cáo audit chưa đúng theo data policy hiện hành.
+- **Archived map tools "vẫn chạy code"**: đúng theo thiết kế §22/§20 — code +
+  API giữ làm reservable, UI rời; không phải bug.
+- **5 tool Analytic panel claims**: báo cáo nói "archived = tắt bằng CSS" — đã
+  sai từ §22.4 (archived rời registry VISIBLE, không mount).
+- **Repo hygiene**: `backend/target/` đã có trong .gitignore; `plantuml.jar` (21MB)
+  + `frontend/public/edumap.db` (1.8MB) + `mobile/` chết để nguyên theo quyết
+  định của chủ repo; `app_port: 7680` front-matter README là legacy.
+
+## 33. Report-2 (feasibility) — fix duy nhất còn đúng + quyết định không xoá (2026-12-02)
+
+Báo cáo "Khả thi 6/10" đã được quản lý đối chiếu với code. Kết quả phân loại:
+
+### 33.1 Stale — không sửa (đã xong trước báo cáo hoặc đã quyết)
+
+- "LICENSE không tồn tại" → đã tạo (§32.2 #18). "89/97/101 bảng sai" → 101 đúng, README đã sửa.
+- "education_stats random hiển thị" → đã lọc tại nguồn từ §26.1 (`_filter_sourced_stats`).
+- "Layer UX 8 checkbox chưa làm" → đã có từ §22 (`enabledLayers` + card "Lớp ghim").
+- "Map chỉ 46 pin" → stale: sau §30 Overpass seed, map_points ~1191 row có source_url.
+
+### 33.2 Còn đúng — ĐÃ FIX (đợt này)
+
+- **Category filter bỏ sót `locations`**: `list_pois` khi có `?category=` chỉ đọc
+  `map_points` (type_id) — 13 wifi seed + rows chỉ có trong `locations` biến mất
+  khỏi kết quả lọc. Fix: thêm `DB_SELECT_LOCATIONS_BY_CATEGORY`
+  (`l.category_id = ANY($1)` + bbox) + helper `category_to_location_ids`
+  (university=1, school=2, library=3, bookstore=4, lab=5, wifi=6, green|park=7,
+  cafe=8, restaurant=10; market/convenience → None vì location_categories không
+  có). Nhánh `Some(cat)` giờ đọc cả 2 bảng; dedupe 200 m gộp ghim trùng sẵn.
+  **Bind `Vec<i32>` (int4[]) khớp cột `INTEGER` — subagent đề xuất i64 (int8[])
+  bị quản lý chỉnh lại vì Postgres infer $1 theo cột int4, rủi ro type mismatch
+  khi bind.** Pattern `ANY($1)` theo `hackathon.rs:244` (đã có sẵn trong repo).
+- Kiểm chứng: map.rs balanced, 0 `sqlx::query!`, bind order $1..$5 khớp SQL.
+
+### 33.3 Đúng nhưng chấp nhận có chủ ý (ghi rõ lý do)
+
+- **`get_stats` chỉ đếm `map_points`**: Overpass seed ghi CẢ 2 bảng
+  (`map_points` + `locations`) — cộng cả hai = đếm kép, nói dối ngược chiều.
+  `map_points` là nguồn đếm chuẩn. Nếu sau này gộp 1 nguồn sự thật thì stats tự đúng.
+- **Blockchain certificate = SHA-256 demo**: code tự gắn nhãn `demo: true`
+  trung thực; chỉ cấm gọi nó "blockchain" trong UI/marketing.
+
+### 33.4 Quyết định chủ repo (2026-12-02)
+
+- **KHÔNG xoá 22 module nghiệp vụ, KHÔNG xoá endpoint AI chết** (GeoVision,
+  Voice-to-Geo, predictive…) — giữ theo CONSTRAINTS.md (dead surface = reservable).
+- **KHÔNG xoá `mobile/`** — giữ nguyên trạng thái.
+- Backlog tiếp theo (cần chốt khi có nhân lực): (1) gộp `map_points`/`locations`
+  thành 1 nguồn sự thật; (2) workflow xác minh `is_verified`; (3) quyết định brand
+  "Đồng Nai" vs "Việt Nam" (data hiện 100% Đồng Nai — đúng như báo cáo chỉ ra).

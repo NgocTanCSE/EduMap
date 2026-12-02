@@ -64,6 +64,15 @@ const STREAM_RETRY_DELAY_MS: u64 = 2000;
 /// Maximum request body the ai-service proxy will accept (10 MB).
 pub const MAX_BODY: usize = 10 * 1024 * 1024;
 
+/// Optional `X-API-Key` for the ai-service (set only when `AI_API_KEY` env is
+/// configured — no env, no header).
+fn ai_api_key() -> Option<String> {
+    match std::env::var("AI_API_KEY") {
+        Ok(key) if !key.trim().is_empty() => Some(key),
+        _ => None,
+    }
+}
+
 /// The degraded (offline/cold-start) SSE body. Byte-for-byte the same as the
 /// old backend's `_writeDegradedStream`:
 ///
@@ -166,13 +175,14 @@ async fn stream_proxy(paths: &[&str], payload: &serde_json::Value) -> Result<Str
             None => break,
         };
         let url = format!("{}{}", ai_service_url, stream_path);
-        match client
+        let mut request = client
             .post(&url)
             .json(payload)
-            .timeout(Duration::from_secs(ai_service_timeout_seconds()))
-            .send()
-            .await
-        {
+            .timeout(Duration::from_secs(ai_service_timeout_seconds()));
+        if let Some(key) = ai_api_key() {
+            request = request.header("X-API-Key", key);
+        }
+        match request.send().await {
             Ok(response) => {
                 if response.status() == StatusCode::NOT_FOUND && path_index + 1 < paths.len() {
                     // Try the next path (the old ai-service was 404 on it).
@@ -205,13 +215,14 @@ async fn stream_proxy(paths: &[&str], payload: &serde_json::Value) -> Result<Str
 async fn json_proxy(path: &str, payload: &serde_json::Value) -> Result<serde_json::Value, AppError> {
     let client = build_client();
     for attempt in 0..5 {
-        match client
+        let mut request = client
             .post(&format!("{}{}", crate::config::AI_SERVICE_URL.as_str(), path))
             .json(payload)
-            .timeout(Duration::from_secs(ai_service_timeout_seconds()))
-            .send()
-            .await
-        {
+            .timeout(Duration::from_secs(ai_service_timeout_seconds()));
+        if let Some(key) = ai_api_key() {
+            request = request.header("X-API-Key", key);
+        }
+        match request.send().await {
             Ok(response) => return Ok(response.json().await.map_err(AppError::from)?),
             Err(error) => {
                 if attempt + 1 >= 5 || !is_retryable(&error) {
@@ -531,7 +542,11 @@ pub async fn search(
     let query = percent_encoding::utf8_percent_encode(&query.q, percent_encoding::NON_ALPHANUMERIC);
     let url = format!("{}{}?q={}&limit={}", crate::config::AI_SERVICE_URL.as_str(), AI_SEARCH_PATH, query, limit);
     let client = build_client();
-    let response = client.get(&url).send().await.map_err(AppError::from)?;
+    let mut request = client.get(&url);
+    if let Some(key) = ai_api_key() {
+        request = request.header("X-API-Key", key);
+    }
+    let response = request.send().await.map_err(AppError::from)?;
     let data = response.json::<serde_json::Value>().await.map_err(AppError::from)?;
     // The ai-service returns {status, message, data}: normalize to the old
     // backend's {success, data} shape.
@@ -552,10 +567,14 @@ pub async fn speech_to_text(
         "language": payload.language,
     });
     let client = build_client();
-    let response = client
+    let mut request = client
         .post(format!("{}{}", crate::config::AI_SERVICE_URL.as_str(), AI_SPEECH_PATH))
         .json(&json)
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(30));
+    if let Some(key) = ai_api_key() {
+        request = request.header("X-API-Key", key);
+    }
+    let response = request
         .send()
         .await
         .map_err(AppError::from)?;
@@ -600,11 +619,15 @@ pub async fn proxy(
     // Byte-exact body: the old backend streamed the raw payload to the ai-service.
     let body = to_bytes(req.into_body(), MAX_BODY).await.map_err(AppError::from)?;
     let client = build_client();
-    let response = client
+    let mut request = client
         .request(method.clone(), &target)
         .headers(forwarded)
         .body(reqwest::Body::from(body.to_vec()))
-        .timeout(Duration::from_secs(ai_service_timeout_seconds()))
+        .timeout(Duration::from_secs(ai_service_timeout_seconds()));
+    if let Some(key) = ai_api_key() {
+        request = request.header("X-API-Key", key);
+    }
+    let response = request
         .send()
         .await
         .map_err(AppError::from)?;

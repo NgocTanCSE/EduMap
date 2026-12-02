@@ -90,8 +90,14 @@ fi
 
 echo
 echo "5. AI chat (không cần đăng nhập)"
+API_KEY_HDR=()
+if [ -n "${AI_API_KEY:-}" ]; then
+    API_KEY_HDR=(-H "X-API-Key: ${AI_API_KEY}")
+    echo "  (gửi kèm X-API-Key từ env AI_API_KEY)"
+fi
 body=$(curl -s --max-time 60 -X POST "$AI/api/ai/chat/" \
     -H "Content-Type: application/json" \
+    "${API_KEY_HDR[@]}" \
     -d '{"message":"Xin chào, bạn là ai?","history":[]}')
 if echo "$body" | grep -qE '"reply"|"response"|"answer"|"message"|"degraded"'; then
     ans=$(echo "$body" | head -c 220)
