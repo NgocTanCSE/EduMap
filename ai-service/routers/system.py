@@ -79,6 +79,18 @@ async def system_status() -> Dict[str, Any]:
             "reachable": _endpoint_reachable("https://api.jina.ai/") if getattr(vector_store, "has_embedding", False) else 0,
             "note": "Embeddings (set JINA_API_KEY as host secret)",
         },
+        # Gemini probe: GET ListModels with a DUMMY key (no real key needed).
+        #  400 = endpoint reachable (Google replies "API key not valid" JSON)
+        #  403 = Google frontend rejects this source IP (datacenter block, known
+        #        Render issue — see discuss.ai.google.dev thread 172705)
+        #  0   = network/TLS blackhole (timeout / connection refused)
+        "gemini_probe": {
+            "reachable": _endpoint_reachable(
+                "https://generativelanguage.googleapis.com/v1beta/models"
+                "?key=AIzaSyProbeDummyKey0000000000000000000000"
+            ),
+            "note": "400=OK(đổi Gemini được) 403=Google chặn IP datacenter 0=TLS/network chết",
+        },
     }
 
 

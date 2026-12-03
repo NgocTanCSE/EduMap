@@ -2941,3 +2941,72 @@ Báo cáo "Khả thi 6/10" đã được quản lý đối chiếu với code. K
 - Backlog tiếp theo (cần chốt khi có nhân lực): (1) gộp `map_points`/`locations`
   thành 1 nguồn sự thật; (2) workflow xác minh `is_verified`; (3) quyết định brand
   "Đồng Nai" vs "Việt Nam" (data hiện 100% Đồng Nai — đúng như báo cáo chỉ ra).
+
+## 34. Deploy + verify production (2026-12-03)
+
+User yêu cầu push + kiểm tra. 4 commit push lên `main`, GitHub Actions build
++ `render deploys create --image` (xem §19.7.1). Kết quả verify TRỰC TIẾN
+trên host:
+
+### 34.1 Timeline 4 commit
+
+| Commit | Nội dung | Kết quả |
+|---|---|---|
+| `86e2dc8` | Toàn bộ audit fix §32–§33 | ❌ Build FAIL — `E0428` duplicate `fn content_type` trong `storage.rs` (subagent 2 để lại; rust_strip chỉ check balance, không check trùng tên fn). Đã thêm quét dup `fn` vào routine |
+| `98a71f4` | Xoá `content_type` trùng | ✅ CI + Render deploy SUCCESS |
+| `1fb4d68` | `user_files.id` explicit uuid + migration | ✅ Deploy — nhưng test lộ lớp lỗi thứ 2 |
+| `1a5c705` | `created_at` explicit `NOW()` + migration mở rộng | ✅ Deploy — **upload 200, hết lỗi** |
+
+### 34.2 Bug 3 lớp `user_files` (production lệch schema.sql)
+
+Production bảng `user_files` thiếu cả 2 DEFAULT mà `schema.sql` có
+(`id uuid_generate_v4()`, `created_at CURRENT_TIMESTAMP`). Mỗi lớp fix lại
+lộ lớp kế:
+1. `null value in column "id"` → fix: bind `uuid::Uuid::new_v4()` ($1::uuid) + thêm `user_id` vào RETURNING (cosmetic `user_id=""`).
+2. `null value in column "created_at"` → fix: truyền `NOW()` trực tiếp trong VALUES.
+3. Migration `backend/src/database/migrations/ensure_uuid_id_defaults.sql` —
+   ALTER **mọi** cột `uuid` PK + cột `created_at/updated_at` NOT NULL thiếu DEFAULT
+   trên toàn DB (phủ luôn 58 INSERT khác phụ thuộc DEFAULT — code không đổi).
+   **User phải chạy migration này trên Supabase** (không tự chạy được từ agent).
+
+`career.rs::upload_resume` (route `/api/career/upload-resume`) có cùng bug —
+fix đồng bộ (subagent Phase B phát hiện qua quét 76 INSERT INTO).
+
+### 34.3 Verify production (2026-12-03, deploy `1a5c705`)
+
+| Test | Kết quả |
+|---|---|
+| `GET /api/health`, `/health` ai, FE login | 200 / 200 ai_ready+db_ready / 200 |
+| anonymous `GET /api/admin/users` | **401** (trước: 200 trả 101 email) |
+| `POST /api/auth/register role=super_admin` | 200, token `role=student` ✅ |
+| `POST /api/storage/upload .html` | **400** "Định dạng tập tin không được phép" ✅ |
+| `POST /api/storage/upload .txt` | **200** (sau 3 lần fix) ✅ |
+| `POST /api/career/upload-resume .pdf` | **200** ✅ |
+| `GET /api/map/pois?category=wifi` bbox Đồng Nai | 200, **579 điểm**, có `source_url` OSM ✅ (fix §33.2 chạy thật) |
+| `POST /api/auth/dev-login` | 200 — gate **có hiệu lực** nhưng `render.yaml` đang set `ENABLE_DEV_LOGIN=true` → user đổi env trên dashboard thành `false`/xoá nếu muốn tắt |
+| AI-service `POST /api/ai/chat/` không key | 200 — gate **chưa bật** vì `AI_API_KEY` chưa set (user set secret trên Render 2 service = bật) |
+
+### 34.4 Action crawl "lạ" (user hỏi) — phân tích
+
+4 workflow: `EduMap CI/CD` (push), `Build images and deploy to Render` (push),
+`Crawl data nightly` (cron 0 17 * * * = 00:00 VN), `DB Seed Verification`
+(chỉ khi đổi seed.sql/edumap.db — im ắng vì file không đổi = bình thường).
+- **Giờ crawl xê dịch** (14:13/07:23/22:56 vs 17:00 UTC): GitHub Actions
+  trễ scheduled run với repo ít tương tác — hành vi platform, không lỗi repo.
+- **Log run #17 đọc được**: DB secrets đã khai ✅, Overpass 1200 POI
+  `updated` ✅, RSS news +6/+6, social +70. **NHƯNG `TAVILY_API_KEY` 401** →
+  6 crawler (jobs, internships, hackathons, events, community_posts,
+  scholarships, donations) trả 0 dòng. **User cần rotate/cập nhật
+  `TAVILY_API_KEY` secret trên Actions** nếu muốn nhóm này chạy lại.
+- Workflow cố tình `|| echo ::warning::` khi fail → luôn xanh dù 0 dòng.
+
+### 34.5 Việc user còn phải làm (tích luỹ §32.4 + mới)
+
+1. **Chạy `ensure_uuid_id_defaults.sql` trên Supabase** (root cause; code đã
+   tự defend nhưng migration làm mọi bảng chắc chắn).
+2. Set `AI_API_KEY` trên Render 2 service (bật gate).
+3. Đổi `ENABLE_DEV_LOGIN` = `false` trên Render `edumap-api` nếu không cần
+   dev login production.
+4. Rotate `TAVILY_API_KEY` trên Actions secrets (6 crawler đang chết 401).
+5. Rotate `GEMINI_API_KEY` (§32.4 — key lộ trong git history 846c907).
+6. Chạy `fix_stale_content_status.sql` + `cleanup_synthetic_education_stats.sql` (§32.4).
