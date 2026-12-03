@@ -42,3 +42,44 @@ jobs:
         env:
           BACKEND_URL: http://127.0.0.1:3000
           NEXT_PUBLIC_API_URL: /api
+
+  # === 2. Backend (Rust/axum): compile + unit tests ===
+  # Trước đây CI KHÔNG check Rust (build image fail mới lộ — commit 86e2dc8,
+  # AGENTS §34.1). Job này chặn lỗi compile + chạy 12 unit test thuần
+  # (auth.rs: verify_password, TOTP, JWT helpers — không cần DB, không cần env).
+  backend-check:
+    name: Backend cargo check + test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo registry + target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            backend/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      # Compile-check trước (nhanh hơn chạy test nếu có lỗi compile, báo đúng lỗi).
+      # Target mặc định (gnu, host) — KHÔNG dùng musl (config.toml linker musl-gcc
+      # chỉ áp target musl, job này chỉ cần validate code, không build binary ship).
+      - name: cargo check
+        run: cargo check --tests
+        env:
+          CARGO_BUILD_JOBS: 2
+
+      - name: cargo test
+        run: cargo test
+        env:
+          CARGO_BUILD_JOBS: 2
