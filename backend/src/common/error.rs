@@ -33,6 +33,8 @@ pub enum AppError {
     Io(String),
     /// A remote service is unavailable (503)
     ServiceUnavailable(String),
+    /// Too many requests (rate limited) — carries the retry-after seconds.
+    TooManyRequests(u64),
 }
 
 impl AppError {
@@ -49,6 +51,7 @@ impl AppError {
             AppError::External(_) => StatusCode::SERVICE_UNAVAILABLE,
             AppError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
             AppError::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            AppError::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
         }
     }
 }
@@ -70,6 +73,9 @@ impl IntoResponse for AppError {
                 AppError::External(m) => m,
                 AppError::Io(m) => m,
                 AppError::ServiceUnavailable(m) => m,
+                AppError::TooManyRequests(retry) => {
+                    format!("Quá nhiều yêu cầu. Thử lại sau {}s.", retry)
+                }
             },
             "timestamp": chrono::Utc::now().to_rfc3339(),
         });
@@ -150,6 +156,9 @@ impl fmt::Display for AppError {
             AppError::External(m) => write!(f, "External: {m}"),
             AppError::Io(m) => write!(f, "Io: {m}"),
             AppError::ServiceUnavailable(m) => write!(f, "ServiceUnavailable: {m}"),
+            AppError::TooManyRequests(retry) => {
+                write!(f, "TooManyRequests: retry after {retry}s")
+            }
         }
     }
 }

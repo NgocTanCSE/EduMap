@@ -21,6 +21,7 @@ use argon2::Algorithm;
 use argon2::Argon2;
 use argon2::Version;
 use axum::extract::{Extension, Json, State};
+use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -463,13 +464,41 @@ pub fn current_time() -> u64 {
         .as_secs()
 }
 
+/// Client IP for rate limiting: Render always sets `x-forwarded-for`, so the
+/// first hop wins; `x-real-ip` is the fallback.  Without either header every
+/// such request shares the `"unknown"` bucket (accepted — Render sets XFF).
+fn client_ip(headers: &HeaderMap) -> String {
+    headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .or_else(|| {
+            headers
+                .get("x-real-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        })
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
 /// --- Endpoints ---
 
 /// `POST /api/auth/register` — create a new account.
 pub async fn register(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
     Json(form): Json<RegisterForm>,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("register:{}", client_ip(&headers)),
+        5,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     if form.email.is_empty() || form.password.is_empty() || form.full_name.is_empty() {
         return Err(AppError::BadRequest("Email, mật khẩu và tên là bắt buộc".to_string()));
     }
@@ -506,8 +535,16 @@ pub async fn register(
 /// `POST /api/auth/login` — authenticate (email/password, optional 2FA).
 pub async fn login(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
     Json(form): Json<LoginForm>,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("login:{}", client_ip(&headers)),
+        10,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     let user = find_user_by_email(pool.db(), &form.email).await?
         .ok_or_else(|| AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()))?;
     let valid = verify_password(&form.password, &user.password_hash)?;
@@ -540,7 +577,15 @@ pub async fn login(
 /// `POST /api/auth/dev-login` — developer account (production-only).
 pub async fn dev_login(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("dev-login:{}", client_ip(&headers)),
+        5,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     if std::env::var("ENABLE_DEV_LOGIN").as_deref() != Ok("true") {
         return Err(AppError::NotFound("Không tìm thấy đường dẫn".to_string()));
     }
@@ -647,8 +692,16 @@ pub async fn google_auth(
 /// `POST /api/auth/refresh` — exchange a refresh token for a new pair.
 pub async fn refresh(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
     Json(form): Json<RefreshForm>,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("refresh:{}", client_ip(&headers)),
+        30,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     let user = find_user_by_id(pool.db(), &form.user_id).await?
         .ok_or_else(|| AppError::Unauthorized("Phiên đăng nhập không còn hạn.".to_string()))?;
     // The refresh token is compared with the stored hash.
@@ -817,8 +870,16 @@ pub struct PreferenceRow {
 /// verify the flow end-to-end).
 pub async fn forgot_password(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
     Json(form): Json<ForgotPasswordForm>,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("forgot-password:{}", client_ip(&headers)),
+        5,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     let user = find_user_by_email(pool.db(), &form.email).await?
         .ok_or_else(|| AppError::BadRequest("Email chưa được đăng ký.".to_string()))?;
     // A fresh, unknown token (the same shape as the old `crypto.randomBytes`).
@@ -849,8 +910,16 @@ pub async fn forgot_password(
 /// new password.
 pub async fn reset_password(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
     Json(form): Json<ResetPasswordForm>,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("reset-password:{}", client_ip(&headers)),
+        5,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     let token = crate::db::query(DB_SELECT_RESET_TOKEN)
         .bind(&form.token)
         .fetch_optional(pool.db())
@@ -960,8 +1029,16 @@ pub async fn generate_2fa(
 /// `POST /api/auth/2fa/verify` — verify the TOTP code.
 pub async fn verify_2fa(
     State(pool): State<DbPool>,
+    headers: HeaderMap,
     Json(form): Json<VerifyTwoFactorForm>,
 ) -> Result<axum::response::Response, AppError> {
+    if let Some(retry) = crate::common::rate_limit::check(
+        &format!("2fa-verify:{}", client_ip(&headers)),
+        10,
+        60,
+    ) {
+        return Err(AppError::TooManyRequests(retry));
+    }
     let user = find_user_by_email(pool.db(), &form.email).await?
         .ok_or_else(|| AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()))?;
     let valid_password = verify_password(&form.password, &user.password_hash)?;

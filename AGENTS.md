@@ -3036,3 +3036,38 @@ fix đồng bộ (subagent Phase B phát hiện qua quét 76 INSERT INTO).
 - Env mới: `GEMINI_API_KEYS`, `GEMINI_MODELS`, `GEMINI_EMBED_MODEL`,
   `GEMINI_EMBED_DIM` (768), `GEMINI_TIMEOUT_SECONDS` (20). `GROQ_*`/`JINA_*`
   deprecated (giữ lại không phá deploy dở).
+
+## 36. Đợt vá tiếp: rate limit auth + security headers + dọn env (2026-12-03)
+
+Theo báo cáo "thừa/thiếu" — đợt 1 (B1.1 + B1.2 + A1):
+
+- **Rate limit auth** (`backend/src/common/rate_limit.rs` mới — sliding-window
+  in-memory `Mutex<HashMap<String, VecDeque<Instant>>>`, `once_cell` Lazy, cap
+  10.000 key + prune LRU, blocked request không ghi timestamp). Áp 7 endpoint
+  trong `auth.rs` theo key `"{route}:{ip}"` (ip từ `x-forwarded-for` hop đầu →
+  `x-real-ip` → "unknown"): login 10/60s, register 5/60s, forgot-password 5/60s,
+  dev-login 5/60s, 2fa/verify 10/60s, reset-password 5/60s, refresh 30/60s.
+  `AppError::TooManyRequests(u64)` (mới trong `common/error.rs`, 429 +
+  "Quá nhiều yêu cầu. Thử lại sau {n}s."). HeaderMap đặt trước Json (body
+  extractor cuối — axum). 1 process/service (Render) → in-memory là đủ.
+- **Security headers FE** (`frontend/next.config.js`, `async headers()` source
+  `/:path*`): X-Content-Type-Options nosniff, X-Frame-Options SAMEORIGIN,
+  Referrer-Policy strict-origin-when-cross-origin, Permissions-Policy
+  camera=(), microphone=(self), geolocation=(self) (mic/GPS self-origin cho
+  voice search + RoutingPanel), HSTS max-age=31536000 includeSubDomains,
+  X-Permitted-Cross-Domain-Policies none. **CSP bỏ qua có chủ ý** — Leaflet
+  CARTO tiles + Google GIS script + Next.js inline hydration sẽ vỡ.
+- **`.env.example`**: block GROQ_*/JINA_* (deprecated) → thay GEMINI_*
+  (GEMINI_API_KEYS/GEMINI_MODELS/GEMINI_EMBED_MODEL/GEMINI_EMBED_DIM/
+  GEMINI_TIMEOUT_SECONDS + hướng dẫn quota theo project/model). Các env còn
+  "thừa nhưng có chủ ý" giữ nguyên: MINIO/GRAFANA/NGINX/PROMETHEUS
+  (docker-compose legacy tham chiếu ${...}), OSRM_URL/ORS_API_KEY (ghi chú
+  không dùng), CRAWL_*/EDUMAP_* (crawler scripts đọc), JWT_EXPIRES_IN/DB_SYNC
+  (dead trong code — ghi nhận, không xoá vì render.yaml/compose set).
+- Kiểm chứng: 4 file Rust balanced (`rust_strip.py`), 7 site rate_limit::check,
+  error.rs đủ 4 match exhaustive; `next.config.js` parse OK (stub next-pwa +
+  sentry) — 6 header, rewrites 1 rule giữ nguyên. Runtime truth = host sau deploy.
+- **Chưa làm trong đợt này** (backlog §33.4 + báo cáo thừa/thiếu): 2FA UI FE,
+  forgot-password mailer, ChromaDB seed failure (RAG đang chết), Sentry thật,
+  dọn root Dockerfile/compose legacy (compose còn service mobile/nginx/grafana —
+  chờ chủ repo quyết), xoá 93 dead Rust route (CONSTRAINTS giữ reservable).
