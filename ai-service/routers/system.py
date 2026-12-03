@@ -6,6 +6,7 @@ remote APIs or template fallbacks.
 """
 import subprocess
 import json
+import os
 import time
 
 from fastapi import APIRouter
@@ -71,13 +72,14 @@ async def system_status() -> Dict[str, Any]:
         "chat": {
             "configured": bool(getattr(llm_service, "has_chat", False)),
             "model": getattr(llm_service, "chat_model_name", None),
-            "reachable": _endpoint_reachable("https://api.groq.com/") if getattr(llm_service, "has_chat", False) else 0,
-            "note": "Text generation (set GROQ_API_KEY as host secret)",
+            "reachable": _endpoint_reachable("https://generativelanguage.googleapis.com/"),
+            "note": "Text generation (Gemini — set GEMINI_API_KEYS as host secret)",
         },
         "embedding": {
             "configured": bool(getattr(vector_store, "has_embedding", False)),
-            "reachable": _endpoint_reachable("https://api.jina.ai/") if getattr(vector_store, "has_embedding", False) else 0,
-            "note": "Embeddings (set JINA_API_KEY as host secret)",
+            "model": os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001"),
+            "reachable": _endpoint_reachable("https://generativelanguage.googleapis.com/"),
+            "note": "Embeddings (Gemini — set GEMINI_API_KEYS as host secret)",
         },
         # Gemini probe: GET ListModels with a DUMMY key (no real key needed).
         #  400 = endpoint reachable (Google replies "API key not valid" JSON)

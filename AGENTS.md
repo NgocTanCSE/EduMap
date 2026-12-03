@@ -3010,3 +3010,29 @@ fix đồng bộ (subagent Phase B phát hiện qua quét 76 INSERT INTO).
 4. Rotate `TAVILY_API_KEY` trên Actions secrets (6 crawler đang chết 401).
 5. Rotate `GEMINI_API_KEY` (§32.4 — key lộ trong git history 846c907).
 6. Chạy `fix_stale_content_status.sql` + `cleanup_synthetic_education_stats.sql` (§32.4).
+
+## 35. Đổi AI provider sang Gemini (2026-12-03)
+
+- **Quyết định:** chat (trước Groq) + embedding (trước Jina) → **Gemini API**.
+  Chỉ Gemini, không Groq fallback (user chọn); template fallback giữ nguyên.
+- **Probe reachability:** `system/status` thêm `gemini_probe` (dummy key:
+  400=OK, 403=Google chặn IP datacenter, 0=network chết). Production Render trả
+  **400 → KHÔNG bị chặn** — báo cáo cũ "TLS blackholed" (§3, 2026-11-15) không
+  còn đúng. Còn rủi ro nhỏ: 400 ListModels ≠ chắc chắn 200 generateContent từ
+  datacenter (evidence thread discuss.ai.google.dev/172705: 1 cloud host bị
+  Google 403 generateContent) — test thật với key mới ngay khi có.
+- **Quota facts (docs ai.google.dev/gemini-api/docs/rate-limits):** quota tính
+  THEO PROJECT (không theo key) → 3 key phải từ 3 project khác nhau mới nhân 3
+  quota; quota tính THEO MODEL → pool model = thêm tầng quota. RPD reset 00:00 Pacific.
+- **Rotation design:** `GEMINI_API_KEYS=keyA,keyB,keyC` × `GEMINI_MODELS=m1,m2` —
+  429 → model kế → key kế; 401/403 → key out; network → circuit 300s. Embed: 1
+  model (`GEMINI_EMBED_MODEL`), per-key circuit.
+- **Tiết kiệm quota:** response cache 24h (2048 entries) + model tiering
+  (flash-lite = task đơn giản/auto-scheduler, flash = chat) + auto-scheduler
+  cache 24h + không retry blind trên 429.
+- **Test availability:** `scripts/gemini_probe.py` — 5 chat + 2 embed candidate,
+  đo RPM thật, JSON report. Chạy: `GEMINI_API_KEYS=key1,key2,key3 python3 scripts/gemini_probe.py`.
+  Key cũ trong git history (846c907) đã revoked (400 INVALID_ARGUMENT).
+- Env mới: `GEMINI_API_KEYS`, `GEMINI_MODELS`, `GEMINI_EMBED_MODEL`,
+  `GEMINI_EMBED_DIM` (768), `GEMINI_TIMEOUT_SECONDS` (20). `GROQ_*`/`JINA_*`
+  deprecated (giữ lại không phá deploy dở).

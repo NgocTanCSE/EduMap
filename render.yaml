@@ -136,6 +136,20 @@ services:
         sync: false
 
       # --- AI provider keys (tuỳ chọn) ---
+      # GEMINI_* — AI provider chính từ 2026-12-03 (chat + embedding).
+      # GEMINI_API_KEYS: 3 key từ 3 Google Cloud project KHÁC NHAU, cách nhau
+      # dấu phẩy — quota tính theo project, cùng project = 1 quota.
+      - key: GEMINI_API_KEYS
+        sync: false
+      - key: GEMINI_MODELS
+        value: gemini-2.5-flash-lite,gemini-2.5-flash
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-001
+      - key: GEMINI_EMBED_DIM
+        value: "768"
+      - key: GEMINI_TIMEOUT_SECONDS
+        value: "20"
+      # deprecated — sắp thay bằng GEMINI_*
       - key: GROQ_API_KEY
         sync: false
       - key: JINA_API_KEY

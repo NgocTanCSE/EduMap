@@ -12,7 +12,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 from dotenv import load_dotenv
-from typing import List, Any, Optional, Dict
+from typing import List, Any, Optional, Dict, Tuple
 
 try:
     import requests
@@ -143,30 +143,40 @@ class LLMService:
 
 
 
-        self.chat_key = (os.getenv("GROQ_API_KEY") or "").strip().strip('"').strip("'")
-        self.chat_base_url = self._normalize_groq_base_url(
-            os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1")
-        )
-        self.chat_models = [
+        self.gemini_keys = [
+            k.strip()
+            for k in os.getenv(
+                "GEMINI_API_KEYS", os.getenv("GEMINI_API_KEY", "")
+            ).split(",")
+            if k.strip()
+        ]
+        self.gemini_models = [
             m.strip()
-            for m in os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").split(",")
+            for m in os.getenv(
+                "GEMINI_MODELS", "gemini-2.5-flash-lite,gemini-2.5-flash"
+            ).split(",")
             if m.strip()
-        ] or ["openai/gpt-oss-120b"]
-        self.chat_model_name = self.chat_models[0]
-        self.chat_timeout = float(os.getenv("GROQ_TIMEOUT_SECONDS", "20"))
-        self.has_chat = bool(self.chat_key)
+        ] or ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+        self.gemini_timeout = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "20"))
+        # External attribute names — routers/system.py + offline/tutor.py read
+        # these; do not rename. models/chat import below is a different module.
+        self.chat_model_name = self.gemini_models[0]
+        self.has_chat = bool(self.gemini_keys)
 
-        self._chat_down_until = 0.0
+        # Circuit breaker per (key, model): monotonic-until timestamp.
+        # 429 parks the pair 120s (per-minute quota), a dead key parks ALL of
+        # its models 600s, a network failure parks the pair 300s (AGENTS §3).
+        self._gemini_down: Dict[Tuple[str, str], float] = {}
 
         self.is_ready = self.has_chat
         if self.has_chat:
             print(
-                f"INFO: Groq provider configured "
-                f"(model={self.chat_model_name}, base_url={self.chat_base_url})"
+                f"INFO: Gemini provider configured "
+                f"(models={','.join(self.gemini_models)}, keys={len(self.gemini_keys)})"
             )
         else:
-            print("INFO: GROQ_API_KEY not set — chat falls back to templates.")
-        print("INFO: LLM provider chain: Groq -> template")
+            print("INFO: GEMINI_API_KEYS not set — chat falls back to templates.")
+        print("INFO: LLM provider chain: Gemini -> template")
 
         self.adzuna_app_id = os.getenv("ADZUNA_APP_ID")
         self.adzuna_app_key = os.getenv("ADZUNA_APP_KEY")
@@ -200,208 +210,308 @@ class LLMService:
 
 
     @staticmethod
-    def _normalize_groq_base_url(raw: str) -> str:
-        """Normalise an OpenAI-compatible chat base URL.
+    def _gemini_mark_down(store: Dict[Tuple[str, str], float], key: str, model: str, seconds: float) -> None:
+        """Park one (key, model) pair for `seconds` on the shared breaker map."""
+        store[(key, model)] = time.monotonic() + seconds
 
-        Groq's OpenAI-compatible API lives under ``/openai/v1``. The older
-        default ``https://api.groq.com/openai`` (no ``/v1``) makes every call
-        fail with ``Unknown request URL: POST /openai/chat/completions`` — so a
-        stale ``GROQ_BASE_URL`` from the host env is repaired here rather than
-        502-ing the whole chat cascade. Custom (non-Groq) gateways are returned
-        unchanged, since they may already carry a version/deployment path.
+    @staticmethod
+    def _gemini_extract_error(data: Any) -> tuple:
+        """Pull (http_code, gstatus, message) out of a Gemini error body.
+
+        Shape: {"error": {"code": 429, "message": "...", "status": "RESOURCE_EXHAUSTED"}}.
+        A success payload (no "error" key) returns (0, "", "") so callers
+        never mistake candidates text for an error message.
         """
-        url = (raw or "").strip().strip('"').strip("'").rstrip("/")
-        if not url:
-            return "https://api.groq.com/openai/v1"
-        if "api.groq.com" in url and not url.endswith("/v1"):
-            if url.rstrip("/") in ("https://api.groq.com", "http://api.groq.com"):
-                url = f"{url}/openai/v1"
-            else:
-                url = f"{url}/v1"
-        return url
+        if not isinstance(data, dict) or "error" not in data:
+            return 0, "", ""
+        err = data.get("error")
+        if isinstance(err, dict):
+            raw_code = err.get("code")
+            try:
+                code = int(raw_code)
+            except (TypeError, ValueError):
+                code = 0
+            return code, str(err.get("status") or ""), str(err.get("message") or "")
+        if isinstance(err, str):
+            return 0, "", err
+        return 0, "", ""
 
-    def _chat_generate(self, prompt: str, temperature=0.7, max_tokens=None, top_p=None) -> str:
-        """Call the configured OpenAI-compatible chat provider (Groq).
+    @staticmethod
+    def _gemini_extract_text(data: Any, strip: bool = True) -> str:
+        """Join every part text of candidates[0] (promptFeedback-only bodies -> "").
 
-        Requests go through ``curl --ipv4 --insecure`` for the same container
-        IPv6/TLS reason as every other outbound call. Any OpenAI-compatible
-        gateway works by pointing ``GROQ_BASE_URL`` at it.
+        ``strip=False`` is for streaming: stripping each part individually would
+        eat the trailing space that separates two consecutive chunks.
         """
-        import time as _time
+        if not isinstance(data, dict):
+            return ""
+        try:
+            candidates = data.get("candidates") or []
+            parts = (candidates[0].get("content") or {}).get("parts") or []
+            text = "".join(
+                str(p.get("text") or "") for p in parts if isinstance(p, dict)
+            )
+            return text.strip() if strip else text
+        except (IndexError, AttributeError, TypeError):
+            return ""
 
-        if not self.has_chat:
-            raise RuntimeError("GROQ_API_KEY not set — cannot generate text.")
-        if _time.monotonic() < self._chat_down_until:
-            raise RuntimeError("Groq temporarily disabled after a network failure.")
-
-        url = f"{self.chat_base_url}/chat/completions"
-        last_err = None
-        rate_limited = False
-
-        for model in self.chat_models:
-            payload = {
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": self.SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": float(temperature if temperature is not None else 0.7),
-                "max_tokens": int(max_tokens or 1024),
-                "stream": False,
-            }
-            if top_p is not None:
-                payload["top_p"] = float(top_p)
-            body_json = json.dumps(payload, ensure_ascii=False)
-
-            try:
-                proc = subprocess.run(
-                    [
-                        "curl", "--ipv4", "--insecure", "-sS",
-                        "-X", "POST", url,
-                        "-H", f"Authorization: Bearer {self.chat_key}",
-                        "-H", "Content-Type: application/json",
-                        "-d", body_json,
-                        "--connect-timeout", "6",
-                        "--max-time", str(self.chat_timeout),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=self.chat_timeout + 2,
-                )
-            except Exception as e:
-                self._chat_down_until = _time.monotonic() + 300
-                raise RuntimeError(f"Groq connection failed: {type(e).__name__}: {e}")
-
-            if proc.returncode != 0:
-                err = (proc.stderr or "").strip()[:200] or f"curl exit {proc.returncode}"
-                self._chat_down_until = _time.monotonic() + 300
-                raise RuntimeError(f"Groq connection failed: {err}")
-
-            try:
-                data = json.loads(proc.stdout or "{}")
-            except Exception:
-                last_err = f"{model}: invalid JSON response: {(proc.stdout or '')[:160]}"
-                print(f"Groq model {model} tra ve JSON khong hop le, thu model ke tiep...")
-                continue
-
-            if isinstance(data, dict) and data.get("error"):
-                err = data.get("error") or {}
-                if isinstance(err, dict):
-                    message = str(err.get("message") or "")
-                    raw_code = err.get("code")
-                else:
-                    message = str(err)
-                    raw_code = None
-                try:
-                    code = int(raw_code)
-                except (TypeError, ValueError):
-                    code = 0
-                low = message.lower()
-                if code in (401, 403) or "invalid api key" in low or "authentication" in low:
-                    self._chat_down_until = _time.monotonic() + 300
-                    raise RuntimeError(f"Groq auth error (HTTP {code}): {message[:200]}")
-                if code == 402 or ("quota" in low and "exhaust" in low):
-                    self._chat_down_until = _time.monotonic() + 300
-                    raise RuntimeError(f"Groq quota exhausted (HTTP {code}): {message[:160]}")
-                if code == 429 or "rate limit" in low or "rate_limit" in low:
-                    rate_limited = True
-                    last_err = f"{model}: HTTP 429 {message[:100]}"
-                    print(f"Groq model {model} bi rate-limit, thu model ke tiep...")
-                    continue
-                last_err = f"{model}: HTTP {code} {message[:120]}"
-                print(f"Groq model {model} loi HTTP {code}, thu model ke tiep...")
-                continue
-
-            text = ""
-            try:
-                choices = data.get("choices") or []
-                text = (choices[0].get("message", {}).get("content") or "").strip()
-            except (IndexError, AttributeError, TypeError):
-                text = ""
-
-            if text:
-                return text
-            last_err = f"{model}: empty text response"
-            print(f"Groq model {model} tra ve empty response, thu model ke tiep...")
-
-        if rate_limited:
-            self._chat_down_until = _time.monotonic() + 60
-        raise RuntimeError(f"Groq generation failed: {last_err or 'no model available'}")
-
-    def _chat_generate_stream(self, prompt: str, temperature=0.7, max_tokens=None, top_p=None):
-        """Yield tokens from the provider's streaming ``/chat/completions``.
-
-        Same SSE shape as OpenAI: ``data: {"choices":[{"delta":{"content":"…"}}]}``.
-        Yields nothing when the stream produced no content so the caller can
-        fall back to the non-streaming cascade.
-        """
-        import time as _time
-
-        if not self.has_chat:
-            raise RuntimeError("GROQ_API_KEY not set — cannot stream from the provider.")
-        if _time.monotonic() < self._chat_down_until:
-            raise RuntimeError("Groq temporarily disabled after a network failure.")
-
-        url = f"{self.chat_base_url}/chat/completions"
-        model = self.chat_models[0]
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": self.SYSTEM_PROMPT},
-                {"role": "user", "content": prompt},
-            ],
+    def _gemini_payload(self, prompt: str, temperature=0.7, max_tokens=None, top_p=None) -> dict:
+        """Gemini generateContent body. SYSTEM_PROMPT is prepended into the user
+        text (no system_instruction) so behaviour matches the old chat-message
+        shape exactly."""
+        full_prompt = prompt
+        system = getattr(self, "SYSTEM_PROMPT", None)
+        if system:
+            full_prompt = f"{system}\n\n{prompt}"
+        generation_config: Dict[str, Any] = {
             "temperature": float(temperature if temperature is not None else 0.7),
-            "max_tokens": int(max_tokens or 1024),
-            "stream": True,
+            "maxOutputTokens": int(max_tokens or 1024),
         }
         if top_p is not None:
-            payload["top_p"] = float(top_p)
-        body_json = json.dumps(payload, ensure_ascii=False)
+            generation_config["topP"] = float(top_p)
+        return {
+            "contents": [{"role": "user", "parts": [{"text": full_prompt}]}],
+            "generationConfig": generation_config,
+        }
 
-        try:
-            proc = subprocess.Popen(
-                [
-                    "curl", "--ipv4", "--insecure", "-sS", "-N",
-                    "-X", "POST", url,
-                    "-H", f"Authorization: Bearer {self.chat_key}",
-                    "-H", "Content-Type: application/json",
-                    "-d", body_json,
-                    "--connect-timeout", "6",
-                    "--max-time", str(self.chat_timeout),
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                bufsize=1,
+    @staticmethod
+    def _gemini_classify(code: int, gstatus: str, message: str) -> str:
+        """Bucket a Gemini error into: auth | quota | notfound | other."""
+        low = (message + " " + gstatus).lower()
+        if code in (401, 403) or "api key not valid" in low or "permission_denied" in low or "api_key_invalid" in low:
+            return "auth"
+        if code == 429 or "resource_exhausted" in low or "rate limit" in low or "quota" in low:
+            return "quota"
+        if code == 404 or "not found" in low:
+            return "notfound"
+        return "other"
+
+    @staticmethod
+    def _no_key_message() -> str:
+        return "GEMINI_API_KEYS not set — cannot generate text."
+
+    def _chat_generate(self, prompt: str, temperature=0.7, max_tokens=None, top_p=None) -> str:
+        """Call the Gemini native API (generateContent) through ``curl``.
+
+        Requests go through ``curl --ipv4 --insecure`` for the same container
+        IPv6/TLS reason as every other outbound call. Auth is the
+        ``x-goog-api-key`` header (never a query param, so keys do not leak
+        into proxy logs).
+
+        Rotation: key-outer / model-inner — every model of key1 is tried
+        before touching key2, so quota is drained key by key and all 3 keys
+        keep their per-minute budget for longer (AGENTS §35). Pairs parked on
+        ``self._gemini_down`` are skipped while their cooldown lasts.
+
+        Error classes:
+          429 / RESOURCE_EXHAUSTED -> park (key, model) 120s, continue
+          401 / 403 (bad key)      -> park ALL models of that key 600s, next key
+          404 model not found      -> drop the model from this attempt, next model
+          network (curl != 0)      -> park (key, model) 300s, raise
+          bad JSON                 -> last_err + continue
+
+        Contract (unchanged): raise RuntimeError on failure, return str on
+        success — ``_generate_text_with_fallback`` wraps this in a thread and
+        falls back to templates on raise.
+        """
+        if not self.has_chat:
+            raise RuntimeError(self._no_key_message())
+
+        last_err: Optional[str] = None
+        rate_limited = False
+
+        for key in self.gemini_keys:
+            # A dead key parks every (key, model) pair — skip the whole key fast.
+            if all(
+                time.monotonic() < self._gemini_down.get((key, m), 0.0)
+                for m in self.gemini_models
+            ):
+                continue
+            for model in self.gemini_models:
+                if time.monotonic() < self._gemini_down.get((key, model), 0.0):
+                    continue
+
+                url = (
+                    "https://generativelanguage.googleapis.com/v1beta"
+                    f"/models/{model}:generateContent"
+                )
+                body_json = json.dumps(self._gemini_payload(prompt, temperature, max_tokens, top_p), ensure_ascii=False)
+
+                try:
+                    proc = subprocess.run(
+                        [
+                            "curl", "--ipv4", "--insecure", "-sS",
+                            "-X", "POST", url,
+                            "-H", f"x-goog-api-key: {key}",
+                            "-H", "Content-Type: application/json",
+                            "-d", body_json,
+                            "--connect-timeout", "6",
+                            "--max-time", str(self.gemini_timeout),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=self.gemini_timeout + 2,
+                    )
+                except Exception as e:
+                    self._gemini_mark_down(self._gemini_down, key, model, 300)
+                    raise RuntimeError(f"Gemini connection failed: {type(e).__name__}: {e}")
+
+                if proc.returncode != 0:
+                    err = (proc.stderr or "").strip()[:200] or f"curl exit {proc.returncode}"
+                    self._gemini_mark_down(self._gemini_down, key, model, 300)
+                    raise RuntimeError(f"Gemini connection failed: {err}")
+
+                try:
+                    data = json.loads(proc.stdout or "{}")
+                except Exception:
+                    last_err = f"{model}: invalid JSON response: {(proc.stdout or '')[:160]}"
+                    print(f"Gemini model {model} tra ve JSON khong hop le, thu model ke tiep...")
+                    continue
+
+                code, gstatus, message = self._gemini_extract_error(data)
+                kind = self._gemini_classify(code, gstatus, message)
+
+                if kind == "auth":
+                    # Key-level failure: this key is dead for every model.
+                    for m in self.gemini_models:
+                        self._gemini_mark_down(self._gemini_down, key, m, 600)
+                    last_err = f"key dead: HTTP {code} {message[:160]}"
+                    print(f"Gemini key khong hop le (HTTP {code}) — bo qua toan bo model cua key nay.")
+                    break  # next key
+
+                if kind == "quota":
+                    # Per-minute quota: park this pair only, keep rotating.
+                    self._gemini_mark_down(self._gemini_down, key, model, 120)
+                    rate_limited = True
+                    last_err = f"{model}: HTTP 429 {message[:100]}"
+                    print(f"Gemini {key[:6]}.../{model} bi rate-limit, thu model/tiep key ke...")
+                    continue
+
+                if kind == "notfound":
+                    # Model does not exist for this project — drop it, keep the key.
+                    last_err = f"{model}: HTTP 404 {message[:100]}"
+                    print(f"Gemini model {model} khong ton tai (404), bo qua model nay...")
+                    continue
+
+                if code or gstatus or message:
+                    last_err = f"{model}: HTTP {code} {message[:120]}"
+                    print(f"Gemini model {model} loi HTTP {code}, thu model ke tiep...")
+                    continue
+
+                text = self._gemini_extract_text(data)
+                if text:
+                    return text
+                last_err = f"{model}: empty text response"
+                print(f"Gemini model {model} tra ve empty response, thu model ke tiep...")
+
+        if rate_limited:
+            raise RuntimeError(
+                f"Gemini quota exhausted (429): {last_err or 'all keys/models rate-limited'}"
             )
-        except Exception as e:
-            self._chat_down_until = _time.monotonic() + 300
-            raise RuntimeError(f"Groq stream Popen failed: {type(e).__name__}: {e}")
+        raise RuntimeError(f"Gemini generation failed: {last_err or 'no key/model available'}")
 
-        try:
-            for line in proc.stdout:
-                line = line.strip()
-                if not line or not line.startswith("data: "):
+    def _chat_generate_stream(self, prompt: str, temperature=0.7, max_tokens=None, top_p=None):
+        """Yield text chunks from Gemini ``:streamGenerateContent?alt=sse``.
+
+        SSE shape: ``data: {"candidates":[{"content":{"parts":[{"text":"…"}]}}]}``
+        — each part's text is yielded as one chunk (the caller's word-by-word
+        pacing helper tolerates multi-word chunks).
+
+        Same rotation/circuit rules as ``_chat_generate``: key-outer /
+        model-inner, 429 parks a pair 120s, a dead key parks all of its pairs
+        600s + moves on, 404 drops the model, network parks the pair 300s and
+        raises so the caller falls back to the non-streaming cascade.
+        Yields nothing when every key/model failed so the caller can fall back
+        (contract unchanged: ``chat_with_rag_stream`` catches the raise).
+        """
+        if not self.has_chat:
+            raise RuntimeError(self._no_key_message())
+
+        last_err: Optional[str] = None
+
+        for key in self.gemini_keys:
+            if all(
+                time.monotonic() < self._gemini_down.get((key, m), 0.0)
+                for m in self.gemini_models
+            ):
+                continue
+            for model in self.gemini_models:
+                if time.monotonic() < self._gemini_down.get((key, model), 0.0):
                     continue
-                data_str = line[6:].strip()
-                if data_str == "[DONE]":
-                    break
+
+                url = (
+                    "https://generativelanguage.googleapis.com/v1beta"
+                    f"/models/{model}:streamGenerateContent?alt=sse"
+                )
+                body_json = json.dumps(self._gemini_payload(prompt, temperature, max_tokens, top_p), ensure_ascii=False)
+
                 try:
-                    chunk = json.loads(data_str)
-                except json.JSONDecodeError:
+                    proc = subprocess.Popen(
+                        [
+                            "curl", "--ipv4", "--insecure", "-sS", "-N",
+                            "-X", "POST", url,
+                            "-H", f"x-goog-api-key: {key}",
+                            "-H", "Content-Type: application/json",
+                            "-d", body_json,
+                            "--connect-timeout", "6",
+                            "--max-time", str(self.gemini_timeout),
+                        ],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        bufsize=1,
+                    )
+                except Exception as e:
+                    self._gemini_mark_down(self._gemini_down, key, model, 300)
+                    raise RuntimeError(f"Gemini stream Popen failed: {type(e).__name__}: {e}")
+
+                emitted = False
+                stream_err: Optional[str] = None
+                stream_kind: Optional[str] = None
+                try:
+                    for raw_line in proc.stdout:
+                        line = raw_line.strip()
+                        if not line or not line.startswith("data: "):
+                            continue
+                        data_str = line[6:].strip()
+                        if data_str == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data_str)
+                        except json.JSONDecodeError:
+                            continue
+                        code, gstatus, message = self._gemini_extract_error(chunk)
+                        if code or gstatus or message:
+                            stream_kind = self._gemini_classify(code, gstatus, message)
+                            if stream_kind == "auth":
+                                for m in self.gemini_models:
+                                    self._gemini_mark_down(self._gemini_down, key, m, 600)
+                            elif stream_kind == "quota":
+                                self._gemini_mark_down(self._gemini_down, key, model, 120)
+                            stream_err = f"{model}: {stream_kind} HTTP {code} {message[:100]}"
+                            break
+                        text = self._gemini_extract_text(chunk, strip=False)
+                        if text:
+                            emitted = True
+                            yield text
+                finally:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+
+                if emitted:
+                    return
+                if stream_err:
+                    last_err = stream_err
+                    if stream_kind == "auth":
+                        break  # whole key parked above — next key
+                    print(f"Gemini stream {model} loi ({stream_err[:80]}), thu model ke tiep...")
                     continue
-                try:
-                    delta = (chunk.get("choices") or [{}])[0].get("delta") or {}
-                except (IndexError, AttributeError):
-                    delta = {}
-                content = delta.get("content") or ""
-                if content:
-                    yield content
-        finally:
-            try:
-                proc.kill()
-            except Exception:
-                pass
+                last_err = f"{model}: empty stream response"
+                print(f"Gemini stream {model} tra ve empty, thu model ke tiep...")
+
+        raise RuntimeError(f"Gemini stream failed: {last_err or 'no key/model available'}")
 
     def _store_response_cache(self, cache_key: str, response: str) -> None:
         """Cache a successful LLM response with TTL + FIFO-LRU eviction.
@@ -477,17 +587,17 @@ class LLMService:
                 )
                 if result:
                     self._store_response_cache(_cache_key, result)
-                    print(f"  -> Groq generate OK (model={self.chat_model_name})")
+                    print(f"  -> Gemini generate OK (model={self.chat_model_name})")
                     return result
             except Exception as e:
-                errors["Groq"] = str(e)
-                print(f"Groq generate failed: {e}")
+                errors["Gemini"] = str(e)
+                print(f"Gemini generate failed: {e}")
 
         parts = []
         if not self.has_chat:
-            parts.append("Groq: không cấu hình")
-        elif errors.get("Groq"):
-            parts.append(f"Groq: {errors['Groq'][:150]}")
+            parts.append("Gemini: không cấu hình")
+        elif errors.get("Gemini"):
+            parts.append(f"Gemini: {errors['Gemini'][:150]}")
 
         raise RuntimeError("Không thể sinh nội dung. " + "; ".join(parts))
 
@@ -743,9 +853,9 @@ class LLMService:
                         ttl=3600,
                     )
                     return
-                print("Groq streaming returned empty reply, falling back to non-streaming")
+                print("Gemini streaming returned empty reply, falling back to non-streaming")
             except Exception as e:
-                print(f"Groq streaming failed, falling back to non-stream: {e}")
+                print(f"Gemini streaming failed, falling back to non-stream: {e}")
 
         if not self.is_ready:
             print("[stream] No LLM provider ready — using template fallback directly")
@@ -945,7 +1055,7 @@ class LLMService:
             return (
                 f"Thông tin kỹ năng: {skills_raw}.\n"
                 f"Hệ thống đang ở chế độ ngoại tuyến (SQLite trống hoặc không có API key)."
-                 f" Để nhận tư vấn chi tiết từ AI, hãy cấu hình GROQ_API_KEY. Lỗi: {err[:140]}"
+                 f" Để nhận tư vấn chi tiết từ AI, hãy cấu hình GEMINI_API_KEYS. Lỗi: {err[:140]}"
             )
 
 
@@ -996,7 +1106,7 @@ class LLMService:
         lines.append(
             "Lưu ý: Đây là gợi ý từ SQLite dựa trên từ khóa. Để nhận Tư vấn AI chi "
             "tiết (Roadmap JSON, kỹ năng chi tiết, chiến lược phỏng vấn), hãy "
-            "cấu hình GROQ_API_KEY."
+            "cấu hình GEMINI_API_KEYS."
         )
         return "\n".join(lines)
 
@@ -1024,7 +1134,7 @@ class LLMService:
 
         Primary:  Adzuna API (dữ liệu việc làm thật, nếu có ADZUNA_APP_ID/KEY).
         Fallback: SQLite edumap.db (jobs, career_paths — luôn có sẵn trên Space).
-         Được cấu hình bởi GROQ_API_KEY — không gọi LLM khi không có API.
+         Được cấu hình bởi GEMINI_API_KEYS — không gọi LLM khi không có API.
         """
 
         keywords = []
@@ -1208,7 +1318,7 @@ class LLMService:
 
         providers = []
         if self.has_chat:
-            providers.append((self._chat_generate, "Groq"))
+            providers.append((self._chat_generate, "Gemini"))
         for gen_fn, label in providers:
             try:
                 response = await asyncio.to_thread(gen_fn, prompt)
@@ -1708,7 +1818,7 @@ Trả về mảng JSON: [{{mentor_id, name, match_score, match_reasons: []}}]"""
         try:
             if not self.is_ready:
                 raise RuntimeError(
-                    "AI Service chưa sẵn sàng. Cấu hình GROQ_API_KEY."
+                    "AI Service chưa sẵn sàng. Cấu hình GEMINI_API_KEYS."
                 )
 
             max_results = getattr(data, "max_results", 15) or 15
@@ -1839,7 +1949,7 @@ Trả về **mảng JSON** sau:
         try:
             if not self.is_ready:
                 raise RuntimeError(
-                    "AI Service chưa sẵn sàng. Cấu hình GROQ_API_KEY."
+                    "AI Service chưa sẵn sàng. Cấu hình GEMINI_API_KEYS."
                 )
 
             max_results = getattr(data, "max_results", 15) or 15
@@ -2163,7 +2273,7 @@ Trả về **mảng JSON** sau:
                 {
                     "title": "Chưa có dữ liệu ngành nghề",
                     "match_score": 0,
-                    "explanation": "Vui lòng cấu hình GROQ_API_KEY để nhận gợi ý AI chi tiết",
+                    "explanation": "Vui lòng cấu hình GEMINI_API_KEYS để nhận gợi ý AI chi tiết",
                     "missing_skills": [],
                     "demand_level": "Chưa rảnh",
                     "radar_chart": {"Technical": 0, "Soft Skills": 0, "Problem Solving": 0, "Language": 0, "Creativity": 0},
@@ -2401,7 +2511,7 @@ Trả về **mảng JSON** sau:
         try:
             if not self.is_ready:
                 raise RuntimeError(
-                    "AI Service chưa sẵn sàng. Cấu hình GROQ_API_KEY."
+                    "AI Service chưa sẵn sàng. Cấu hình GEMINI_API_KEYS."
                 )
             response = await asyncio.to_thread(
                 self._generate_text_with_fallback, prompt,

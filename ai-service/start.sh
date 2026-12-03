@@ -27,6 +27,8 @@ if [ -r /proc/1/environ ]; then
     # List of all env vars that might be set as platform secrets
     SECRET_VARS="OPENAI_API_KEY ADZUNA_APP_ID \
 ADZUNA_APP_KEY ADZUNA_COUNTRY ORS_API_KEY JWT_SECRET \
+GEMINI_API_KEY GEMINI_API_KEYS GEMINI_MODELS GEMINI_EMBED_MODEL \
+GEMINI_EMBED_DIM GEMINI_TIMEOUT_SECONDS \
 GROQ_API_KEY GROQ_BASE_URL GROQ_MODEL GROQ_TIMEOUT_SECONDS \
 JINA_API_KEY JINA_BASE_URL JINA_EMBEDDING_MODEL JINA_TIMEOUT_SECONDS \
 EMBED_BATCH_SIZE EMBED_BATCH_TIMEOUT_SECONDS \
@@ -50,8 +52,7 @@ fi
 
 
 echo "AI service env check:"
-[ -n "$GROQ_API_KEY" ] && echo "  GROQ_API_KEY: ✓ set (chat provider)" || echo "  GROQ_API_KEY: ✗ NOT set (chat falls back to templates)"
-[ -n "$JINA_API_KEY" ] && echo "  JINA_API_KEY: ✓ set (embedding provider)" || echo "  JINA_API_KEY: ✗ NOT set (RAG semantic search disabled)"
+[ -n "$GEMINI_API_KEYS$GEMINI_API_KEY" ] && echo "  GEMINI_API_KEYS: ✓ set (chat + embedding provider)" || echo "  GEMINI_API_KEYS: ✗ NOT set (chat falls back to templates, RAG disabled)"
 [ -n "$OWM_API_KEY" ] && echo "  OWM_API_KEY: ✓ set (OpenWeatherMap for Climate Guardian)" || echo "  OWM_API_KEY: ✗ NOT set"
 [ -n "$GOOGLE_TTS_API_KEY" ] && echo "  GOOGLE_TTS_API_KEY: ✓ set (Google Cloud TTS for Language Bridge)" || echo "  GOOGLE_TTS_API_KEY: ✗ NOT set (will use edge-tts / gTTS fallback)"
 [ -n "$TAVILY_API_KEY" ] && echo "  TAVILY_API_KEY: ✓ set (crawlers: jobs, internships, events, etc.)" || echo "  TAVILY_API_KEY: ✗ NOT set (crawlers degrade to curated snapshot / 0 rows)"
