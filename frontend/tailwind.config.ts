@@ -32,6 +32,13 @@ const config: Config = {
         sidebar: "hsl(var(--sidebar))",
         "sidebar-foreground": "hsl(var(--sidebar-foreground))",
         ring: "hsl(var(--ring))",
+        success: "hsl(var(--success))",
+        "success-foreground": "hsl(var(--success-foreground))",
+        info: "hsl(var(--info))",
+        "info-foreground": "hsl(var(--info-foreground))",
+        warning: "hsl(var(--warning))",
+        "warning-foreground": "hsl(var(--warning-foreground))",
+        surface: { muted: "hsl(var(--surface-muted))" },
 
       },
 
@@ -49,10 +56,32 @@ const config: Config = {
         "slide-up": "slide-up 0.4s ease-out",
         "border-beam": "border-beam calc(var(--duration)*1s) infinite linear",
         "shimmer": "shimmer 2s linear infinite",
+        "stat-rise": "stat-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "card-pop": "card-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "aura-pulse": "aura-pulse 3.2s ease-in-out infinite",
+        "count-glow": "count-glow 1.4s ease-out both",
       },
       keyframes: {
         "fade-in": { "0%": { opacity: "0" }, "100%": { opacity: "1" } },
         "slide-up": { "0%": { opacity: "0", transform: "translateY(8px)" }, "100%": { opacity: "1", transform: "translateY(0)" } },
+        "stat-rise": {
+          "0%": { opacity: "0", transform: "translateY(18px) scale(0.96)" },
+          "60%": { opacity: "1", transform: "translateY(-3px) scale(1.01)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+        "card-pop": {
+          "0%": { opacity: "0", transform: "translateY(24px) scale(0.97)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
+        "aura-pulse": {
+          "0%, 100%": { opacity: "0.18", transform: "scale(1)" },
+          "50%": { opacity: "0.34", transform: "scale(1.06)" },
+        },
+        "count-glow": {
+          "0%": { textShadow: "0 0 0 transparent" },
+          "40%": { textShadow: "0 0 14px hsl(var(--primary) / 0.55)" },
+          "100%": { textShadow: "0 0 0 transparent" },
+        },
         "border-beam": {
           "100%": {
             "offset-distance": "100%",

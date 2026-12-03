@@ -28,6 +28,13 @@
     --muted-foreground: 25 5% 36%;       
     --accent: 158 54% 28%;               
     --accent-foreground: 0 0% 100%;
+    --success: 158 54% 32%;
+    --success-foreground: 0 0% 100%;
+    --info: 13 67.5% 62.5%;
+    --info-foreground: 0 0% 100%;
+    --warning: 38 88% 45%;
+    --warning-foreground: 0 0% 100%;
+    --surface-muted: 44 30% 90%;
     --destructive: 350 63% 55%;          
     --destructive-foreground: 0 0% 100%;
   }
@@ -53,6 +60,13 @@
     --muted-foreground: 38 12% 65%;
     --accent: 152 48% 55%;              
     --accent-foreground: 20 13% 10%;
+    --success: 152 48% 55%;
+    --success-foreground: 20 13% 10%;
+    --info: 38 88% 54%;
+    --info-foreground: 20 13% 10%;
+    --warning: 38 88% 54%;
+    --warning-foreground: 20 13% 10%;
+    --surface-muted: 35 12% 14%;
     --destructive: 350 63% 55%;
     --destructive-foreground: 0 0% 100%;
   }
@@ -375,4 +389,16 @@ html {
 }
 .dark::view-transition-new(root) {
   z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stat-rise,
+  .animate-card-pop,
+  .animate-aura-pulse,
+  .animate-count-glow {
+    animation: none !important;
+  }
+  .role-card-hover:hover {
+    transform: none !important;
+  }
 }

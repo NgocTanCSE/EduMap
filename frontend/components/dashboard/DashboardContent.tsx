@@ -8,6 +8,12 @@ import { dashboardService } from "../../src/services/dashboard.service";
 import { PersonalHub } from "@/components/dashboard/PersonalHub";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import { avatarFallback, onImageError } from "@/src/lib/illustrations";
+import { UserRole } from "@/src/types/auth-types";
+import { SchoolDashboard } from "@/components/dashboard/roles/SchoolDashboard";
+import { TeacherDashboard } from "@/components/dashboard/roles/TeacherDashboard";
+import { SponsorDashboard } from "@/components/dashboard/roles/SponsorDashboard";
+import { ModeratorDashboard } from "@/components/dashboard/roles/ModeratorDashboard";
+import { AdminDashboard } from "@/components/dashboard/roles/AdminDashboard";
 export type DashboardVariant = "page" | "drawer";
 export function DashboardContent({ variant = "page" }: {
     variant?: DashboardVariant;
@@ -70,6 +76,25 @@ export function DashboardContent({ variant = "page" }: {
     const mentoring = Array.isArray(overview?.upcoming_mentoring)
         ? overview.upcoming_mentoring
         : [];
+    const roleDashboardProps = { user, variant };
+    switch (user.role) {
+        case UserRole.SCHOOL_REP:
+        case UserRole.UNIVERSITY_REP:
+        case UserRole.BUSINESS_PARTNER:
+            return <SchoolDashboard {...roleDashboardProps}/>;
+        case UserRole.TEACHER:
+        case UserRole.MENTOR:
+            return <TeacherDashboard {...roleDashboardProps}/>;
+        case UserRole.SPONSOR:
+            return <SponsorDashboard {...roleDashboardProps}/>;
+        case UserRole.MODERATOR:
+            return <ModeratorDashboard {...roleDashboardProps}/>;
+        case UserRole.ADMIN:
+        case UserRole.SUPER_ADMIN:
+            return <AdminDashboard {...roleDashboardProps}/>;
+        default:
+            break;
+    }
     const STAT_CARDS = [
         { title: "Học liệu đã xem", value: stats.learning_materials ?? 0, icon: BookOpen, subtext: "Tài liệu & đề tài" },
         { title: "Kỹ năng rèn luyện", value: stats.skills_mastered ?? 0, icon: Award, subtext: "Năng lực cốt lõi" },
@@ -92,7 +117,7 @@ export function DashboardContent({ variant = "page" }: {
         <InteractiveGridPattern className="opacity-35 [mask-image:radial-gradient(450px_circle_at_top_right,white,transparent)]"/>
         <div className="relative z-10">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span className="inline-block h-2 w-2 rounded-full bg-emerald-600 animate-pulse"/>
+            <span className="inline-block h-2 w-2 rounded-full bg-success animate-pulse"/>
             <span>{todayDateStr}</span>
           </div>
           <h1 className={`mt-1 font-extrabold tracking-tight text-foreground ${isDrawer ? "text-xl" : "text-2xl sm:text-3xl"}`}>
@@ -119,13 +144,13 @@ export function DashboardContent({ variant = "page" }: {
               <div className="flex items-center gap-4">
                 <div className="relative">
                   <img src={user.avatar_url || avatarFallback(user.fullName)} onError={onImageError(avatarFallback(user.fullName))} alt={user.fullName} className="h-16 w-16 shrink-0 rounded-2xl border-2 border-primary/20 object-cover shadow-sm"/>
-                  <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-card bg-emerald-600"/>
+                  <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-card bg-success"/>
                 </div>
                 <div>
                   <h2 className="text-xl font-bold tracking-tight text-foreground">{user.fullName || "Người dùng EduMap"}</h2>
                   <p className="text-xs text-muted-foreground">{user.email}</p>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success border border-success/20">
                       ● Đang hoạt động
                     </span>
                     {user.role && (<span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary border border-primary/20">
@@ -197,7 +222,7 @@ export function DashboardContent({ variant = "page" }: {
                   </div>
                   <span className="text-xs font-bold tracking-tight text-foreground">EduMap Biên Hòa</span>
                 </div>
-                <div className="h-5 w-8 rounded bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-[9px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                <div className="h-5 w-8 rounded bg-primary/20 border border-primary/40 flex items-center justify-center text-[9px] font-mono font-bold text-primary">
                   CHIP
                 </div>
               </div>
@@ -210,7 +235,7 @@ export function DashboardContent({ variant = "page" }: {
 
               <div className="pt-3 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Khu vực: Biên Hòa</span>
-                <span className="text-emerald-600 font-bold">● Hợp lệ</span>
+                <span className="text-success font-bold">● Hợp lệ</span>
               </div>
             </div>
 
@@ -305,7 +330,7 @@ export function DashboardContent({ variant = "page" }: {
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-600">
+                <div className="h-8 w-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                   <Sparkles className="h-4 w-4"/>
                 </div>
                 <div>
@@ -313,14 +338,14 @@ export function DashboardContent({ variant = "page" }: {
                   <p className="text-xs text-muted-foreground">Gợi ý lộ trình cá nhân hóa</p>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-500/20">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary border border-primary/20">
                 AI Agent
               </span>
             </div>
 
-            {insight?.motivation_message || insight?.suggested_action ? (<div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-2">
+            {insight?.motivation_message || insight?.suggested_action ? (<div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-2">
                 {insight.motivation_message && (<p className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500"/>
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary"/>
                     {insight.motivation_message}
                   </p>)}
                 {insight.suggested_action && (<p className="text-xs leading-relaxed text-muted-foreground">

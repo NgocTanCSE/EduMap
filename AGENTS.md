@@ -3140,3 +3140,80 @@ gộp vào `admin`.
 
 Kiểm chứng: 55 file `.rs` balanced · 0 `super_admin` · 0 `fn ensure_admin` local ·
 enum FE = 12 dòng · FE parse OK · seed map 6 role. Runtime truth = host sau deploy.
+
+## 38. UI theo role + hệ màu 60/30/10 + motion mạnh (2026-12-04)
+
+Reference: video "Code & Chill — Retail store sales dashboard" (@code_and_chill_,
+`#dashboard #analytics #dataviz #uianimation #webdesign #frontend`). Xem qua 3 ảnh
+chụp: card analytics, số lớn font-mono + label nhỏ uppercase, kanban count badge,
+progress bar, và **chính đoạn code trong video là theme toggle `startViewTransition`
++ clip-path ripple** — trùng với `AnimatedThemeToggler` đã có trong repo.
+
+### 38.1 Token màu — 3 màu chính, 60/30/10
+
+Giữ nguyên hue chủ repo chốt (`--primary` terracotta light / amber dark). Thêm
+semantic token mới vào `globals.css` (`:root` + `.dark`) và map vào
+`tailwind.config.ts`:
+
+| Nhóm | Tỉ lệ | Token |
+|---|---|---|
+| Nền | 60% | `--background`, `--card` |
+| Khối phụ | 30% | `--secondary`, `--muted`, `--surface-muted`, `--border` |
+| Nhấn | 10% | `--primary` (CTA, số liệu, icon AI) |
+| Trạng thái | ≤2% | `--success`, `--warning`, `--info`, `--destructive` |
+
+Đã bỏ 2 accent tự phát: `amber-500` (AI Insight) → `primary`; `emerald-600`
+(trạng thái) → `success`. Kiểm chứng: `grep -c "amber-\|emerald-"` trong
+`components/dashboard/*.tsx` = **0** (7 file). DOM `DashboardContent` = 140 thẻ
+mở trước/sau — bố cục student **không đổi**.
+
+### 38.2 Motion mạnh (CSS keyframes — không thêm dependency)
+
+4 keyframe mới trong `tailwind.config.ts`:
+- `stat-rise` — số liệu/card bật lên (translateY 18px + scale 0.96 → overshoot -3px → 0)
+- `card-pop` — panel nảy vào (translateY 24px + scale 0.97)
+- `aura-pulse` — hào quang `bg-primary/20 blur-3xl` nhấp nháy vô hạn ở góc header
+- `count-glow` — text-shadow primary phát sáng khi số đếm chạy
+
+Stagger bằng `animationDelay: index * 90ms` (stat) / `* 80ms` (panel).
+`useCountUp` (`src/lib/useMotion.ts`) đếm số thật bằng `requestAnimationFrame`
+(bỏ qua khi `prefers-reduced-motion`). Block `@media (prefers-reduced-motion:
+reduce)` trong `globals.css` tắt cả 4 animation + hover lift.
+
+Hover: `hover:-translate-y-1 hover:shadow-xl hover:ring-1 hover:ring-primary/20`
+(stat card) — có tactile feedback.
+
+### 38.3 Trang dashboard riêng theo role
+
+`DashboardContent.tsx` switch theo `user.role` **sau** khối chưa-đăng-nhập,
+trước khi render dashboard student:
+
+| Role | Component | Ghi chú |
+|---|---|---|
+| school_rep / university_rep / business_partner | `SchoolDashboard` | học bổng, sự kiện, điểm giáo dục, tuyển sinh |
+| teacher / mentor | `TeacherDashboard` | học liệu, mentoring, học viên, chứng chỉ |
+| sponsor | `SponsorDashboard` | nhu cầu, đã ghép, chiến dịch, tác động |
+| moderator | `ModeratorDashboard` | chờ duyệt, báo cáo, bài viết |
+| admin / super_admin | `AdminDashboard` | người dùng, sự kiện, học bổng, bài viết |
+| student / guest / volunteer | **dashboard cũ nguyên vẹn** | theo yêu cầu chủ repo |
+
+7 file mới: `src/lib/role-dashboard.ts` (config 6 role, `getRoleDashboard`),
+`components/dashboard/roles/{RoleDashboardShell,SchoolDashboard,TeacherDashboard,
+SponsorDashboard,ModeratorDashboard,AdminDashboard}.tsx`. Shell dùng chung:
+header + stat grid 4 cột + 2 panel; list rỗng → empty state dashed (không bịa số).
+
+Dữ liệu: `scholarshipService.getScholarships`, `eventsService.getAllEvents`,
+`mentorService.getMyBookings`, `impactMatchService.getNeeds/getCachedRankings`,
+`donateService.getAllCampaigns`, `communityService.getPosts`,
+`adminService.getStats/getUsers/getAuditLogs`, `certificateService.getPortfolio`,
+`libraryService.searchMaterials`. Thiếu service → `fetch` thô với token
+(`/api/map/stats`, `/api/admin/content/pending`) — đều nằm trong `PUBLIC_PATHS`
+hoặc rewrite Next.js. Mọi call `Promise.allSettled`, lỗi → 0/[].
+
+**Path note:** đặt dưới `frontend/components/dashboard/roles/` (không phải
+`frontend/src/...`) vì `tsconfig` map `@/*` → `frontend/*` và sibling component
+(`PersonalHub.tsx`) cũng nằm ở `frontend/components/dashboard/`.
+
+Kiểm chứng: 9/9 file parse OK · 0 màu hardcode ngoài token · export khớp tên file ·
+`animate-*` có mặt trong shell. Runtime truth = host sau deploy (chưa chạy tsc thật
+vì không có node_modules local).
