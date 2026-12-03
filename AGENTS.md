@@ -3071,3 +3071,72 @@ Theo báo cáo "thừa/thiếu" — đợt 1 (B1.1 + B1.2 + A1):
   forgot-password mailer, ChromaDB seed failure (RAG đang chết), Sentry thật,
   dọn root Dockerfile/compose legacy (compose còn service mobile/nginx/grafana —
   chờ chủ repo quyết), xoá 93 dead Rust route (CONSTRAINTS giữ reservable).
+
+## 37. Gộp role 12 → 6 (2026-12-03)
+
+Khảo sát: 3 định nghĩa role lệch nhau (DB enum 12 · FE enum 15 · bảng `roles`
+12 tên khác kiểu). **Phát hiện**: bảng `roles`/`permissions`/`role_permissions`
+là khung template NestJS — `role_permissions` **0 dòng**, `permissions.resource`
+= `resource_0..resource_9` (placeholder), **0 hit** code đọc để phân quyền,
+`users.role` là enum (không FK `roles.id`), `role.rs` chỉ CRUD list/create.
+Phân quyền thật nằm ở so chuỗi trong `ensure_admin`/`require_admin_db`.
+
+Chuẩn ngành (Bộ GD NZ, Skoolia, openSIS, Schoolyi, NIST SP 800-162 §2.1 role
+explosion, Amplitude/Retort RBAC): 5–7 role là lành mạnh; nhóm theo chức năng
+công việc, phạm vi dữ liệu là **scope** không phải role.
+
+**Quyết định chủ repo:** giữ `moderator` riêng · bỏ `parent` · **giữ nguyên**
+trang `/admin/roles` + 3 bảng template (chấp nhận nợ, xử lý sau) · `super_admin`
+gộp vào `admin`.
+
+### 37.1 Đã sửa
+- `frontend/src/types/auth-types.ts`: enum 15 → **12**, khớp chính xác
+  `user_role_enum`; bỏ PARENT/DONOR/EMPLOYER/COMMUNITY_COORD/SUPPORT_STAFF/PARTNER;
+  thêm `BUSINESS_PARTNER = 'business_partner'`.
+- `frontend/app/auth/login/page.tsx`: **bỏ hẳn chọn role** (mảng ROLES, state
+  `selectedRole`, khối UI, dòng "Đang chọn"). Google login gửi `role: UserRole.STUDENT`
+  cố định; dev-login gọi `authService.devLogin()` không role. Thêm dòng
+  "Tài khoản mới mặc định là Học sinh. Vai trò khác do quản trị viên cấp."
+  (Trước đây UI bắt chọn 1 trong 7 role rồi gửi lên — BE bỏ qua → UI nói dối.)
+- **`super_admin` → `admin`** toàn bộ backend: `common/auth.rs` (`ensure_admin`,
+  `require_admin_db`), `mentor/intl/scholar/notifications/career/gamification/
+  pin/summer/payment`. Grep `super_admin` trong `backend/src` = 0.
+  (7 helper từng có super_admin, 5 helper không → quyền không nhất quán.)
+- **Gom helper:** 11 `fn ensure_admin`/`is_admin` local → xoá hết, mọi call dùng
+  `crate::common::auth::ensure_admin` (chỉ còn 1 định nghĩa).
+- `backend/src/database/seed.sql`: bảng `roles` 12 dòng → **6 dòng** (name
+  snake_case khớp enum, display_name + description tiếng Việt đúng nghĩa);
+  user demo map sang 6 role (super_admin→admin, mentor→teacher, guest→student,
+  university_rep→school, …). Comment "role = 'mentor'" → 'teacher'.
+
+### 37.2 Migration (user phải chạy tay — rủi ro cao)
+- `backend/src/database/migrations/consolidate_user_roles.sql`: tạo
+  `user_role_enum_v2` (6 giá trị) → DROP DEFAULT → `ALTER COLUMN role TYPE ... USING
+  CASE ...` map 12→6 → SET DEFAULT → rename → DROP enum cũ. Trong 1 transaction.
+- `consolidate_user_roles_rollback.sql`: **khôi phục được khung enum 12 nhưng MẤT
+  thông tin gộp** (không biết ai từng là super_admin/mentor/guest) → ưu tiên
+  `pg_restore` từ `pg_dump` backup.
+- **BẮT BUỘC:** `pg_dump -Fc` trước; chạy staging/replica trước; đếm user mỗi role
+  trước/sau (`SELECT role, COUNT(*) FROM users GROUP BY role`).
+- Chỉ `users.role` dùng enum (đã grep schema.sql + Rust) → DROP enum cũ an toàn.
+
+### 37.3 Kết quả 6 role
+| Role | Gộp từ | Quyền |
+|---|---|---|
+| `admin` | super_admin, admin | Toàn quyền hệ thống |
+| `moderator` | moderator | Duyệt nội dung, xử lý báo cáo |
+| `school` | school_rep, university_rep, business_partner | Quản lý dữ liệu tổ chức |
+| `teacher` | teacher, mentor | Tài liệu, hướng dẫn, tư vấn |
+| `student` | student, guest, volunteer | Người học |
+| `sponsor` | sponsor | Tài trợ, ImpactMatch |
+
+### 37.4 Nợ đã ghi nhận (chưa xử lý)
+- Trang `/admin/roles` vẫn cho tạo/sửa role **không có tác dụng** (code không đọc).
+- `DOC/API /api/roles` vẫn giữ làm reservable (CONSTRAINTS §20).
+- `frontend/app/auth/register/` là thư mục rỗng (không có UI register) — nếu cần UI
+  thì tạo, nếu không thì xoá thư mục.
+- `frontend/src/mock/seed.ts` còn role `employer`/`donor`/`partner` trong mock data —
+  chỉ là dữ liệu demo client-side, không ảnh hưởng DB.
+
+Kiểm chứng: 55 file `.rs` balanced · 0 `super_admin` · 0 `fn ensure_admin` local ·
+enum FE = 12 dòng · FE parse OK · seed map 6 role. Runtime truth = host sau deploy.

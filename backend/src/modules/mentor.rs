@@ -11,7 +11,7 @@
 //! `mentors.user_id` is the primary key (there is no `id` column), so every
 //! mentor query binds/fetches `user_id`.
 
-use crate::common::auth::{authenticated_user, AuthUser};
+use crate::common::auth::{authenticated_user, ensure_admin, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
@@ -238,16 +238,6 @@ const DB_MENTOR_BOOKINGS: &str = r#"
 // ---------------------------------------------------------------------------
 
 
-/// `ADMIN` / `MODERATOR` / `SUPER_ADMIN` (the old `RolesGuard`).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 /// Whether the actor may touch this record (`self-or-admin`).
 fn ensure_self_or_admin(user: &AuthUser, target: &str, only_self: &str) -> Result<(), AppError> {
     if user.id == target {
@@ -430,7 +420,7 @@ fn degraded_matches(student_id: &str, err: &str) -> serde_json::Value {
 /// `POST /api/mentoring/register/:userId` — đăng ký làm Mentor.
 ///
 /// Self-or-admin: một tài khoản chỉ có thể đăng ký mentor cho chính mình, trừ
-/// khi người dùng có vai trò admin/moderator/super_admin.
+/// khi người dùng có vai trò admin/moderator.
 pub async fn register_mentor(
     State(pool): State<DbPool>,
     Path(user_id): Path<String>,
@@ -876,7 +866,7 @@ pub async fn update_booking_status(
     let current = crate::db::text(&row, "status");
 
     if user.id != mentor_id && user.id != student_id {
-        ensure_admin(&user)?;
+        crate::common::auth::ensure_admin(&user)?;
     }
 
     let allowed: Vec<&str> = match current.as_str() {

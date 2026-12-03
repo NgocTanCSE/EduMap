@@ -122,7 +122,7 @@ const DB_UPDATE_BOOKING_PAYMENT: &str = r#"
 // ---------------------------------------------------------------------------
 
 fn is_staff_role(role: &str) -> bool {
-    matches!(role, "admin" | "moderator" | "super_admin")
+    matches!(role, "admin" | "moderator")
 }
 
 fn transaction_to_json(row: &sqlx::postgres::PgRow) -> Value {

@@ -23,16 +23,6 @@ use serde_json::Value;
 // ---------------------------------------------------------------------------
 
 
-/// `admin` / `moderator` chỉ (`@Roles(ADMIN, MODERATOR)` ở old backend).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string()),
-        );
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -112,7 +102,7 @@ pub async fn get_logs(
     Query(q): Query<AuditLogQuery>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let page = q.page.unwrap_or(1).max(1);
     let limit = q.limit.unwrap_or(10).clamp(1, 100);

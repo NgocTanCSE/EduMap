@@ -38,19 +38,9 @@ use serde_json::Map;
 // ---------------------------------------------------------------------------
 
 
-/// `admin` / `moderator` only (`@Roles(ADMIN, MODERATOR)` trong old backend).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
-/// Staff (admin / moderator / super_admin) được xem tiến độ của người khác.
+/// Staff (admin / moderator) được xem tiến độ của người khác.
 fn is_staff(user: &AuthUser) -> bool {
-    matches!(user.role.as_str(), "admin" | "moderator" | "super_admin")
+    matches!(user.role.as_str(), "admin" | "moderator")
 }
 
 // ---------------------------------------------------------------------------
@@ -407,7 +397,7 @@ pub async fn grant_points(
     Json(body): Json<GrantPointsForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     if body.points == 0 {
         return Err(AppError::BadRequest("Điểm cộng phải khác 0".to_string()));
@@ -436,7 +426,7 @@ pub async fn grant_achievement(
     Json(body): Json<GrantAchievementForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     if body.achievement.trim().is_empty() {
         return Err(AppError::BadRequest("Tên huy hiệu không được rỗng".to_string()));

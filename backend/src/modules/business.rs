@@ -29,16 +29,6 @@ use uuid::Uuid;
 // dịch vụ, hồ sơ) không nhận `AuthUser` từ router (`PUBLIC_PATHS`), nên các
 // handler write tự kiểm và trả `401` khi JWT thiếu.
 
-/// `admin` / `moderator` only (`@Roles(ADMIN, MODERATOR)` ở old backend).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 /// Kiểm tra người gọi có phải là chủ sở hữu của hồ sơ doanh nghiệp hay không.
 // Các thao tác CRUD sản phẩm/dịch vụ bị khoá theo `user_id` của hồ sơ —
 // tương đương với `@Roles(EMPLOYER, ADMIN)` kết hợp kiểm tra owner ở old service.
@@ -754,7 +744,7 @@ pub async fn verify_profile(
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let row = crate::db::query(DB_VERIFY_PROFILE)
         .bind(&id)

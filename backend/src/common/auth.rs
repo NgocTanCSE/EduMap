@@ -442,9 +442,9 @@ pub fn optional_user(user: Option<Extension<AuthUser>>) -> Result<Option<AuthUse
     Ok(user.map(|u| u.0))
 }
 
-/// Rejects anyone who is not admin/moderator/super_admin.
+/// Rejects anyone who is not admin/moderator.
 pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
+    if !matches!(user.role.as_str(), "admin" | "moderator") {
         return Err(crate::common::error::AppError::Forbidden(
             "Bạn không có quyền thực hiện hành động này.".to_string(),
         ));
@@ -453,7 +453,7 @@ pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppErro
 }
 
 /// Re-reads the role + status from the DB and rejects anyone who is not an
-/// active admin/moderator/super_admin (blocks downgraded/banned users whose
+/// active admin/moderator (blocks downgraded/banned users whose
 /// 24h token is still valid).
 pub async fn require_admin_db(
     pool: &sqlx::PgPool,
@@ -471,7 +471,7 @@ pub async fn require_admin_db(
     })?;
     let role = crate::db::text(&row, "role");
     let status = crate::db::text(&row, "status");
-    if !matches!(role.as_str(), "admin" | "moderator" | "super_admin") || status != "active" {
+    if !matches!(role.as_str(), "admin" | "moderator") || status != "active" {
         return Err(crate::common::error::AppError::Forbidden(
             "Bạn không có quyền thực hiện hành động này.".to_string(),
         ));

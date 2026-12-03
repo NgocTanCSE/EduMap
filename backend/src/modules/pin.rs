@@ -33,14 +33,6 @@ use serde_json::Value;
 // ---------------------------------------------------------------------------
 
 
-/// `admin` / `moderator` / `super_admin` (tương đương `@Roles(ADMIN, MODERATOR)`).
-fn is_admin(user: &AuthUser) -> bool {
-    matches!(
-        user.role.as_str(),
-        "admin" | "moderator" | "super_admin"
-    )
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -303,7 +295,7 @@ pub async fn get_pin(
         Some(u) => u.id.as_str(),
         None => "",
     };
-    let is_admin = user.as_ref().map_or(false, |u| is_admin(u));
+    let is_admin = user.as_ref().map_or(false, |u| crate::common::auth::ensure_admin(u).is_ok());
 
     let posted_by = crate::db::opt_text(&row, "posted_by").unwrap_or_default();
     if posted_by == user_id || is_admin {
@@ -374,7 +366,7 @@ pub async fn create_pin(
     Ok(Json(ApiResponse::ok(pin_to_json(&row))))
 }
 
-/// `PATCH /api/pins/{id}` — sửa pin (chủ sở hữu, hoặc admin/super_admin).
+/// `PATCH /api/pins/{id}` — sửa pin (chủ sở hữu, hoặc admin).
 pub async fn update_pin(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -396,7 +388,7 @@ pub async fn update_pin(
 
     let posted_by = crate::db::opt_text(&row, "posted_by").unwrap_or_default();
     let user_id = user.id.as_str();
-    let can_edit = posted_by == user_id || is_admin(&user);
+    let can_edit = posted_by == user_id || crate::common::auth::ensure_admin(&user).is_ok();
     if !can_edit {
         return Err(AppError::Forbidden(
             "Chỉ chủ sở hữu hoặc admin mới được sửa pin.".to_string(),
@@ -489,7 +481,7 @@ pub async fn delete_pin(
     };
 
     let posted_by = crate::db::opt_text(&row, "posted_by").unwrap_or_default();
-    if posted_by != user.id && !is_admin(&user) {
+    if posted_by != user.id && crate::common::auth::ensure_admin(&user).is_err() {
         return Err(AppError::Forbidden(
             "Chỉ chủ sở hữu hoặc admin mới được xóa pin.".to_string(),
         ));

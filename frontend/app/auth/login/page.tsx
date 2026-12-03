@@ -1,60 +1,15 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { GraduationCap, Users, User, Briefcase, Shield, Heart, Loader2, ArrowRight, Check, } from 'lucide-react';
+import { Loader2, ArrowRight, } from 'lucide-react';
 import { authService } from '../../../src/services/auth.service';
 import { configService } from '../../../src/services/config.service';
 import { UserRole } from '@/src/types/auth-types';
 import { EduMapLogo, EduMapWordmark } from '@/components/ui/Logo';
-const ROLES = [
-    {
-        id: UserRole.STUDENT,
-        label: 'Học sinh / Sinh viên',
-        desc: 'Học tập, tìm đường, thư viện tài liệu & học bổng',
-        icon: GraduationCap,
-    },
-    {
-        id: UserRole.PARENT,
-        label: 'Phụ huynh',
-        desc: 'Theo dõi lộ trình, trường học & an toàn di chuyển',
-        icon: Users,
-    },
-    {
-        id: UserRole.TEACHER,
-        label: 'Giảng viên / Giáo viên',
-        desc: 'Chia sẻ tài liệu, hướng dẫn và kết nối người học',
-        icon: User,
-    },
-    {
-        id: UserRole.MENTOR,
-        label: 'Chuyên gia tư vấn (Mentor)',
-        desc: 'Tư vấn nghề nghiệp, định hướng đại học & việc làm',
-        icon: Briefcase,
-    },
-    {
-        id: UserRole.SCHOOL_REP,
-        label: 'Đại diện trường học',
-        desc: 'Quản lý điểm giáo dục, thông tin tuyển sinh & sự kiện',
-        icon: Shield,
-    },
-    {
-        id: UserRole.EMPLOYER,
-        label: 'Đơn vị tuyển dụng',
-        desc: 'Tìm kiếm nhân tài, cấp cơ hội thực tập & việc làm',
-        icon: Briefcase,
-    },
-    {
-        id: UserRole.DONOR,
-        label: 'Mạnh thường quân',
-        desc: 'Tài trợ học bổng, chiến dịch thiện nguyện & thiết bị',
-        icon: Heart,
-    },
-];
 function GoogleLoginContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const redirectUrl = searchParams.get('redirect') || '/map';
-    const [selectedRole, setSelectedRole] = useState<UserRole>(UserRole.STUDENT);
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [checking, setChecking] = useState(true);
@@ -170,7 +125,7 @@ function GoogleLoginContent() {
             await authService.loginWithGoogle({
                 credential: response.credential,
                 email: '',
-                role: selectedRole,
+                role: UserRole.STUDENT,
             });
             router.replace(redirectUrl);
         }
@@ -185,7 +140,7 @@ function GoogleLoginContent() {
         setLoading(true);
         setErrorMessage('');
         try {
-            await authService.devLogin(selectedRole);
+            await authService.devLogin();
             router.replace(redirectUrl);
         }
         catch (err: any) {
@@ -203,7 +158,6 @@ function GoogleLoginContent() {
         </div>
       </div>);
     }
-    const selectedRoleObj = ROLES.find(r => r.id === selectedRole) || ROLES[0];
     return (<div className="min-h-screen w-full flex items-center justify-center bg-background px-4 py-12">
       <div className="absolute top-[-15%] left-[20%] w-[400px] h-[400px] bg-primary/5 rounded-full blur-[120px] pointer-events-none"/>
       <div className="absolute bottom-[-15%] right-[20%] w-[400px] h-[400px] bg-primary/5 rounded-full blur-[120px] pointer-events-none"/>
@@ -221,7 +175,7 @@ function GoogleLoginContent() {
               Đăng nhập qua Google
             </h1>
             <p className="text-sm text-muted-foreground">
-              Chọn vai trò của bạn và đăng nhập một cách an toàn với tài khoản Google của bạn.
+              Đăng nhập một cách an toàn với tài khoản Google của bạn.
             </p>
           </div>
 
@@ -229,48 +183,6 @@ function GoogleLoginContent() {
               <span>{errorMessage}</span>
             </div>)}
 
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Chọn vai trò của bạn
-              </label>
-              <span className="text-xs text-primary font-medium">
-                Đang chọn: {selectedRoleObj.label}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1 scrollbar-hide">
-              {ROLES.map((role) => {
-            const isSelected = selectedRole === role.id;
-            const IconComponent = role.icon;
-            return (<button key={role.id} type="button" onClick={() => setSelectedRole(role.id)} className={`p-3.5 rounded-xl border text-left transition-all duration-200 flex items-start gap-3 relative group ${isSelected
-                    ? 'bg-primary/10 border-primary ring-2 ring-primary/40'
-                    : 'bg-muted/30 border-border hover:bg-card hover:border-primary/30'}`}>
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${isSelected
-                    ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'bg-muted text-muted-foreground group-hover:text-primary'}`}>
-                      <IconComponent className="w-5 h-5"/>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs font-bold truncate ${isSelected ? 'text-foreground' : 'text-muted-foreground'}`}>
-                          {role.label}
-                        </span>
-                        {isSelected && (<div className="w-4 h-4 rounded-full bg-primary flex items-center justify-center shrink-0 ml-1">
-                            <Check className="w-2.5 h-2.5 text-primary-foreground stroke-[3]"/>
-                          </div>)}
-                      </div>
-                      <p className="text-[11px] text-muted-foreground/60 line-clamp-1 mt-0.5">
-                        {role.desc}
-                      </p>
-                    </div>
-                  </button>);
-        })}
-            </div>
-          </div>
-
-          
           <div className="space-y-4 pt-2 border-t border-border">
 
 
@@ -284,8 +196,7 @@ function GoogleLoginContent() {
               </p>)}
 
             <p className="text-center text-[11px] text-muted-foreground">
-              Vai trò đã chọn:{' '}
-              <span className="text-primary font-medium">{selectedRoleObj.label}</span>
+              Tài khoản mới mặc định là <span className="text-primary font-medium">Học sinh</span>. Vai trò khác do quản trị viên cấp.
             </p>
 
             {errorMessage && !googleReady && (<div className="text-center text-[11px] text-muted-foreground">

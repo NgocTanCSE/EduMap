@@ -25,16 +25,6 @@ use std::convert::Infallible;
 // ---------------------------------------------------------------------------
 
 
-/// `admin` / `moderator` (tương đương `@Roles(ADMIN, MODERATOR)`).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -112,7 +102,7 @@ pub async fn send_notification(
     Json(body): Json<SendNotificationRequest>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let kind = body.kind.trim();
     let kind = if kind.is_empty() {
@@ -195,10 +185,9 @@ pub async fn get_notifications_for_user(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Chỉ chủ sở hữu / admin / super_admin được đọc thông báo của người khác.
+    // Chỉ chủ sở hữu / admin / moderator được đọc thông báo của người khác.
     if user.id != user_id
         && user.role != "admin"
-        && user.role != "super_admin"
         && user.role != "moderator"
     {
         return Err(AppError::Forbidden(
@@ -237,7 +226,6 @@ pub async fn mark_as_read(
         Some(owner_id)
             if owner_id != user.id
                 && user.role != "admin"
-                && user.role != "super_admin"
                 && user.role != "moderator" =>
         {
             return Err(AppError::Forbidden(

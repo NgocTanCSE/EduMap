@@ -151,16 +151,6 @@ fn generate_verify_code() -> String {
 }
 
 
-/// Admin hoặc moderator mới được cấp chứng chỉ.
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 /// Ký số chứng chỉ qua module blockchain.
 fn sign_with_blockchain(
     user_id: &str,
@@ -194,7 +184,7 @@ pub async fn issue_certificate(
     Json(body): Json<IssueCertificateBody>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     if body.user_id.is_empty() || body.template_id.is_empty() {
         return Err(AppError::BadRequest(

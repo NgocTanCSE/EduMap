@@ -35,17 +35,6 @@ use serde_json::Value;
 // ---------------------------------------------------------------------------
 
 
-/// `admin` / `moderator` (tương đương `@Roles(ADMIN, MODERATOR)` của old
-/// backend).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -417,7 +406,7 @@ pub async fn create_scholarship(
     Json(body): Json<CreateScholarshipRequest>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let title = match body.title.as_ref() {
         Some(t) if !t.trim().is_empty() => t,
@@ -448,7 +437,7 @@ pub async fn update_scholarship(
     Json(body): Json<CreateScholarshipRequest>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let row = crate::db::query(DB_SELECT_SCHOLARSHIP_BY_ID)
         .bind(&id)

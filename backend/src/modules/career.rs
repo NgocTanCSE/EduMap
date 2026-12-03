@@ -33,16 +33,6 @@ fn uploads_dir() -> PathBuf {
 }
 
 
-/// Career paths are admin/moderator only (`@Roles(ADMIN, MODERATOR)`).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -803,7 +793,7 @@ pub async fn create_path(
     Json(form): Json<CreateCareerPathForm>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
     let skills = from_json_array(&form.skills_required);
     let roadmap = from_json_array(&form.roadmap_json);
     let created = crate::db::query(DB_INSERT_CAREER_PATH)

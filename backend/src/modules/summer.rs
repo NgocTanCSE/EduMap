@@ -32,16 +32,6 @@ use serde_json::Value;
 // ---------------------------------------------------------------------------
 
 
-/// `admin` / `moderator` (tương đương `@Roles(ADMIN, MODERATOR)`).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -192,7 +182,7 @@ pub async fn create_campaign(
     Json(body): Json<CreateCampaignForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let name = match body.name.as_deref() {
         Some(v) if !v.trim().is_empty() => v,
@@ -223,7 +213,7 @@ pub async fn add_activity(
     Json(body): Json<CreateActivityForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let campaign = crate::db::query(DB_SELECT_CAMPAIGN_BY_ID)
         .bind(&id)
@@ -373,7 +363,7 @@ pub async fn update_registration_status(
     Json(body): Json<StatusForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let row = crate::db::query(DB_SELECT_REGISTRATION_BY_ID)
         .bind(&id)

@@ -186,17 +186,6 @@ fn alumni_to_json(row: &sqlx::postgres::PgRow) -> Value {
 // Guards
 // ---------------------------------------------------------------------------
 
-/// `admin` / `moderator` (tương đương `@Roles(ADMIN, MODERATOR)` của old
-/// backend).
-fn ensure_admin(user: &AuthUser) -> Result<(), AppError> {
-    if !matches!(user.role.as_str(), "admin" | "moderator") {
-        return Err(AppError::Forbidden(
-            "Bạn không có quyền thực hiện hành động này.".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
@@ -253,7 +242,7 @@ pub async fn create_program(
     Json(form): Json<CreateProgramForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    ensure_admin(&user)?;
+    crate::common::auth::ensure_admin(&user)?;
 
     let benefits = form.benefits
         .as_deref()
