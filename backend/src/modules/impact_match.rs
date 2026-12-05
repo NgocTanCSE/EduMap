@@ -420,6 +420,43 @@ pub async fn create_need(
     }))))
 }
 
+/// `DELETE /api/impact-match/needs/{id}` — xoá mềm nhu cầu. Người tạo hoặc staff.
+pub async fn delete_need(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let row = crate::db::query(DB_SELECT_NEED_BY_ID)
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .ok_or_else(|| AppError::NotFound("Nhu cầu không tồn tại.".to_string()))?;
+
+    let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
+    if !is_staff {
+        let creator = crate::db::opt_text(&row, "created_by");
+        if creator.as_deref() != Some(user.id.as_str()) {
+            return Err(AppError::Forbidden(
+                "Bạn chỉ có thể xoá nhu cầu do mình tạo.".to_string(),
+            ));
+        }
+    }
+
+    crate::db::query("UPDATE sponsor_needs SET deleted_at = NOW(), updated_at = NOW() WHERE id::text = $1")
+        .bind(&id)
+        .execute(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": id,
+        "message": "Đã xoá nhu cầu.",
+    }))))
+}
+
 /// `GET /api/impact-match/sponsors` — danh sách nhà tài trợ (phân trang, lọc
 /// theo focus_area/location/is_verified). Public (like old `@Get('sponsors')`).
 pub async fn get_sponsors(

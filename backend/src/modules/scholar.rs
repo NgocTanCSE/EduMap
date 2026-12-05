@@ -59,14 +59,15 @@ const DB_SELECT_SCHOLARSHIP_BY_ID: &str = r#"
            to_jsonb(scholarships)->>'image_url'        AS image_url,
            to_jsonb(scholarships)->>'source_url'       AS source_url,
            to_jsonb(scholarships)->>'published_at'     AS published_at,
+           to_jsonb(scholarships)->>'owner_id'         AS owner_id,
            created_at
     FROM scholarships WHERE id::text = $1
 "#;
 
 const DB_INSERT_SCHOLARSHIP: &str = r#"
     INSERT INTO scholarships (title, description, provider, value_amount,
-                              deadline, eligibility_criteria, apply_url, status)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                              deadline, eligibility_criteria, apply_url, status, owner_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid)
     RETURNING id::text AS id, title, description, provider, value_amount, deadline,
               CAST(status AS TEXT) AS status,
               CAST(eligibility_criteria AS TEXT) AS eligibility_criteria,
@@ -422,6 +423,7 @@ pub async fn create_scholarship(
         .bind(body.eligibility_criteria.as_ref().map(|v| v.to_string()))
         .bind(body.apply_url.as_deref())
         .bind(body.status.as_deref().unwrap_or("active"))
+        .bind(&user.id)
         .fetch_one(pool.db())
         .await
         .map_err(AppError::from)?;
@@ -445,10 +447,22 @@ pub async fn update_scholarship(
         .await
         .map_err(AppError::from)?;
 
-    let _row = match row {
+    let existing = match row {
         Some(row) => row,
         None => return Err(AppError::NotFound("Học bổng không tồn tại.".to_string())),
     };
+
+    // Ownership: chỉ staff hoặc người tạo được sửa. Học bổng cũ chưa có
+    // owner_id (NULL) → chỉ staff.
+    let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
+    if !is_staff {
+        let owner = crate::db::opt_text(&existing, "owner_id");
+        if owner.as_deref() != Some(user.id.as_str()) {
+            return Err(AppError::Forbidden(
+                "Bạn chỉ có thể sửa học bổng do mình tạo.".to_string(),
+            ));
+        }
+    }
 
     let updated_id: String = crate::db::query(DB_UPDATE_SCHOLARSHIP)
         .bind(body.title.as_deref())
@@ -472,6 +486,44 @@ pub async fn update_scholarship(
         .map_err(AppError::from)?;
 
     Ok(Json(ApiResponse::ok(scholarship_to_json(&row))))
+}
+
+/// `DELETE /api/scholarships/{id}` — xoá mềm (soft-delete). Staff hoặc người tạo.
+pub async fn delete_scholarship(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::ensure_content_author(&user)?;
+
+    let existing = crate::db::query(DB_SELECT_SCHOLARSHIP_BY_ID)
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .ok_or_else(|| AppError::NotFound("Học bổng không tồn tại.".to_string()))?;
+
+    let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
+    if !is_staff {
+        let owner = crate::db::opt_text(&existing, "owner_id");
+        if owner.as_deref() != Some(user.id.as_str()) {
+            return Err(AppError::Forbidden(
+                "Bạn chỉ có thể xoá học bổng do mình tạo.".to_string(),
+            ));
+        }
+    }
+
+    crate::db::query("UPDATE scholarships SET deleted_at = NOW(), updated_at = NOW() WHERE id::text = $1")
+        .bind(&id)
+        .execute(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": id,
+        "message": "Đã xoá học bổng.",
+    }))))
 }
 
 /// Helper: gửi thông báo in-app cho người dùng (các admin mới gửi).

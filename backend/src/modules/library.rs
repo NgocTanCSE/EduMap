@@ -194,7 +194,9 @@ pub async fn get_resources(
 pub async fn search_resources(
     State(pool): State<DbPool>,
     Query(q): Query<ResourceSearchQuery>,
+    user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let viewer = user.map(|Extension(u)| u);
     // `category` cũ trả về `subject`: cả 2 tham số được chấp nhận.
     let subject = q.subject.or(q.category);
     let query = q.q;
@@ -212,17 +214,32 @@ pub async fn search_resources(
     }
     if let Some(cat) = subject.as_ref().filter(|v| !v.trim().is_empty()) {
         let cat = cat.replace('\'', "''");
-        clauses.push(format!("type = '{}' OR subject = '{}'", cat, cat));
+        clauses.push(format!("(type = '{}' OR subject = '{}')", cat, cat));
     }
     if let Some(ty) = q.resource_type.as_ref().filter(|v| !v.trim().is_empty()) {
         let ty = ty.replace('\'', "''");
         clauses.push(format!("type = '{}'", ty));
     }
+    // Tài liệu mới tạo ở `status='draft'`: chỉ tác giả và staff thấy được.
+    // Khách/tác giả khác chỉ thấy `published`/`active`.
+    let is_staff = viewer.as_ref().map_or(false, |u| {
+        matches!(u.role.as_str(), "admin" | "moderator")
+    });
+    let viewer_id = viewer.as_ref().map(|u| u.id.clone());
+    match viewer_id.as_deref() {
+        Some(uid) if !is_staff => clauses.push(format!(
+            "(COALESCE(status, 'published') <> 'draft' OR author_id::text = '{}')",
+            uid.replace('\'', "''")
+        )),
+        None => clauses.push("COALESCE(status, 'published') <> 'draft'".to_string()),
+        _ => {}
+    }
+
     let where_clause = clauses.join(" AND ");
     let where_clause = if where_clause.is_empty() {
         String::new()
     } else {
-        format!("AND {}", where_clause)
+        format!("AND ({})", where_clause)
     };
 
     let sql = DB_SELECT_SEARCH.replace("{where}", &where_clause);
@@ -366,5 +383,42 @@ pub async fn create_resource(
 
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "resource": resource_to_json(&row),
+    }))))
+}
+
+/// `DELETE /api/library/resources/{id}` — xoá mềm tài liệu. Tác giả hoặc staff.
+pub async fn delete_resource(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let row = crate::db::query(DB_SELECT_RESOURCE_BY_ID)
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .ok_or_else(|| AppError::NotFound("Tài liệu không tồn tại.".to_string()))?;
+
+    let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
+    if !is_staff {
+        let author = crate::db::opt_text(&row, "author_id");
+        if author.as_deref() != Some(user.id.as_str()) {
+            return Err(AppError::Forbidden(
+                "Bạn chỉ có thể xoá học liệu do mình đăng.".to_string(),
+            ));
+        }
+    }
+
+    crate::db::query("UPDATE learning_materials SET deleted_at = NOW(), updated_at = NOW() WHERE id::text = $1")
+        .bind(&id)
+        .execute(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": id,
+        "message": "Đã xoá học liệu.",
     }))))
 }

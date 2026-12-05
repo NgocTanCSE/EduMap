@@ -181,7 +181,7 @@ pub fn create_router(pool: DbPool) -> Router {
     // kiểm JWT.
     let events_routes = Router::new()
         .route("/api/events", get(events::get_events).post(events::create_event))
-        .route("/api/events/{id}", get(events::get_event_by_id).put(events::update_event))
+        .route("/api/events/{id}", get(events::get_event_by_id).put(events::update_event).delete(events::cancel_event))
         .route("/api/events/{id}/register", post(events::register_event))
         .with_state(pool.clone());
 
@@ -331,7 +331,7 @@ pub fn create_router(pool: DbPool) -> Router {
     // JWT và trả 401 khi thiếu.
     let impact_match_routes = Router::new()
         .route("/api/impact-match/needs", get(impact_match::get_needs).post(impact_match::create_need))
-        .route("/api/impact-match/needs/{id}", get(impact_match::get_need_by_id))
+        .route("/api/impact-match/needs/{id}", get(impact_match::get_need_by_id).delete(impact_match::delete_need))
         .route("/api/impact-match/sponsors", get(impact_match::get_sponsors).post(impact_match::create_sponsor))
         .route("/api/impact-match/sponsors/{id}", get(impact_match::get_sponsor_by_id))
         .route("/api/impact-match/rank", post(impact_match::rank))
@@ -351,7 +351,7 @@ pub fn create_router(pool: DbPool) -> Router {
     // tự kiểm JWT.
     let library_routes = Router::new()
         .route("/api/library/resources", get(library::get_resources).post(library::create_resource))
-        .route("/api/library/resources/{id}", get(library::get_resource_by_id))
+        .route("/api/library/resources/{id}", get(library::get_resource_by_id).delete(library::delete_resource))
         .route("/api/library/resources/{id}/summary", get(library::summarize_resource))
         .route("/api/library/search", get(library::search_resources))
         .with_state(pool.clone());
@@ -453,7 +453,7 @@ pub fn create_router(pool: DbPool) -> Router {
     // Các endpoint đọc là public; write handler tự kiểm JWT.
     let scholar_routes = Router::new()
         .route("/api/scholarships", get(scholar::get_scholarships).post(scholar::create_scholarship))
-        .route("/api/scholarships/{id}", get(scholar::get_scholarship_by_id).put(scholar::update_scholarship))
+        .route("/api/scholarships/{id}", get(scholar::get_scholarship_by_id).put(scholar::update_scholarship).delete(scholar::delete_scholarship))
         .route("/api/scholarships/{id}/check-eligibility", post(scholar::check_eligibility))
         .route("/api/scholarships/me/applications", get(scholar::get_my_applications))
         .route("/api/scholarships/{id}/apply", post(scholar::apply_scholarship))

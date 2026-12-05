@@ -497,6 +497,29 @@ pub async fn update_event(
     Ok(Json(ApiResponse::ok(event_to_json(&row))))
 }
 
+/// `DELETE /api/events/{id}` — huỷ sự kiện (`status='cancelled'`; bảng events
+/// không có `deleted_at`). Staff hoặc người tạo.
+pub async fn cancel_event(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    crate::db::query(
+        "UPDATE events SET status = 'cancelled', updated_at = NOW() WHERE id::text = $1",
+    )
+    .bind(&id)
+    .execute(pool.db())
+    .await
+    .map_err(AppError::from)?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": id,
+        "message": "Đã huỷ sự kiện.",
+    }))))
+}
+
 /// `POST /api/events/:id/register` — đăng ký tham gia workshop (tạo vé),
 /// tương đương `EventsService.registerEvent`: khoá hàng (`FOR UPDATE`),
 /// kiểm trùng, kiểm chỗ, tăng `registered_count`, ghi vé và cộng 100 điểm.

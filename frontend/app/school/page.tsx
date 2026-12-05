@@ -12,6 +12,7 @@ import {
     MapPin,
     Pencil,
     Plus,
+    Trash2,
     RefreshCw,
     School as SchoolIcon,
     X,
@@ -280,6 +281,32 @@ function SchoolConsolePageInner() {
             status: (row.status || "active").toLowerCase(),
         });
         setScholarshipModal({ mode: "edit", id: row.id });
+    };
+
+    const handleDeleteScholarship = async (id: string, title: string) => {
+        if (!window.confirm(`Xoá học bổng "${title}"?`))
+            return;
+        try {
+            await apiRequest(`/api/scholarships/${id}`, { method: "DELETE" });
+            toast.success("Đã xoá học bổng.");
+            await loadScholarships();
+        }
+        catch (err) {
+            toast.error(err instanceof Error ? err.message : "Không xoá được học bổng.");
+        }
+    };
+
+    const handleDeleteEvent = async (id: string, title: string) => {
+        if (!window.confirm(`Huỷ sự kiện "${title}"?`))
+            return;
+        try {
+            await apiRequest(`/api/events/${id}`, { method: "DELETE" });
+            toast.success("Đã huỷ sự kiện.");
+            await loadEvents();
+        }
+        catch (err) {
+            toast.error(err instanceof Error ? err.message : "Không huỷ được sự kiện.");
+        }
     };
 
     const openCreateEvent = () => {
@@ -553,9 +580,14 @@ function SchoolConsolePageInner() {
                                                 <td className="p-4 whitespace-nowrap text-sm text-foreground/70">{fmtDate(row.deadline)}</td>
                                                 <td className="p-4"><StatusPill status={row.status} /></td>
                                                 <td className="p-4 text-right">
-                                                    <Button variant="outline" size="sm" onClick={() => openEditScholarship(row)}>
-                                                        <Pencil className="h-3.5 w-3.5" /> Sửa
-                                                    </Button>
+                                                    <div className="flex justify-end gap-2">
+                                                        <Button variant="outline" size="sm" onClick={() => openEditScholarship(row)}>
+                                                            <Pencil className="h-3.5 w-3.5" /> Sửa
+                                                        </Button>
+                                                        <Button variant="outline" size="sm" onClick={() => handleDeleteScholarship(row.id, row.title)} aria-label={`Xoá ${row.title}`}>
+                                                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                                                        </Button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}
@@ -623,9 +655,14 @@ function SchoolConsolePageInner() {
                                                 <td className="p-4 whitespace-nowrap text-sm text-foreground/70">{fmtDate(event.end_date)}</td>
                                                 <td className="p-4"><StatusPill status={event.status} /></td>
                                                 <td className="p-4 text-right">
-                                                    <Button variant="outline" size="sm" onClick={() => openEditEvent(event)}>
-                                                        <Pencil className="h-3.5 w-3.5" /> Sửa
-                                                    </Button>
+                                                    <div className="flex justify-end gap-2">
+                                                        <Button variant="outline" size="sm" onClick={() => openEditEvent(event)}>
+                                                            <Pencil className="h-3.5 w-3.5" /> Sửa
+                                                        </Button>
+                                                        <Button variant="outline" size="sm" onClick={() => handleDeleteEvent(event.id, event.title)} aria-label={`Huỷ ${event.title}`}>
+                                                            <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                                                        </Button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}

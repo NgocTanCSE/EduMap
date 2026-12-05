@@ -3379,3 +3379,46 @@ Nợ ghi nhận: ownership theo tổ chức chưa enforced (bảng chưa có c�
 vào user) — hiện bất kỳ role công bố nào cũng tạo/sửa được mọi học bổng.
 
 `feature-catalog.ts`: xoá bộ 3 entry `*-console` bị thêm trùng (giữ 1 bộ).
+
+### 40.8 Ownership + DELETE + draft visibility (2026-12-05)
+
+Xử lý 3 nợ từ §40.7:
+
+**1. Ownership scholarship (#4 — Cao).** `scholarships` trước đây không có cột
+chủ sở hữu → bất kỳ role công bố nào sửa được học bổng của người khác.
+- Migration `add_scholarship_owner.sql` (idempotent): `owner_id UUID REFERENCES
+  users(id)` + index + backfill cho học bổng cũ (gán admin đầu tiên; không có
+  admin → NULL, BE coi NULL = chỉ staff sửa được).
+- `DB_INSERT_SCHOLARSHIP` bind `owner_id` = user tạo.
+- `update_scholarship` + `delete_scholarship`: nếu **không** phải staff thì phải
+  khớp `owner_id`, ngược lại 403 "Bạn chỉ có thể sửa/xoá học bổng do mình tạo."
+
+**2. DELETE endpoints (#1).** 4 route mới mount trong `router.rs`:
+| Route | Hành vi |
+|---|---|
+| `DELETE /api/scholarships/{id}` | soft-delete (`deleted_at=NOW()`), staff hoặc owner |
+| `DELETE /api/events/{id}` | `status='cancelled'` (bảng events **không có** deleted_at) |
+| `DELETE /api/library/resources/{id}` | soft-delete, staff hoặc `author_id` match |
+| `DELETE /api/impact-match/needs/{id}` | soft-delete, staff hoặc `created_by` match |
+
+**3. Draft visibility (#5).** `learning_materials` tạo ở `status='draft'` trước
+đây **ai cũng thấy** trong `GET /api/library/search`. Nay `search_resources` nhận
+`Option<Extension<AuthUser>>` (public path, AuthLayer vẫn decode token — §24.1) và
+thêm điều kiện: staff thấy tất cả; tác giả thấy draft của mình; người khác/khách
+chỉ thấy `status <> 'draft'`.
+
+**Bug phụ sửa luôn:** filter `subject`/`category` thiếu ngoặc —
+`type = 'x' OR subject = 'x'` ghép `AND` với filter khác sẽ sai precedence →
+nay `(type = 'x' OR subject = 'x')` và toàn bộ where bọc `AND (...)`.
+
+**FE:** `/school` thêm nút Xoá (icon Trash2 + confirm) cho học bổng và sự kiện,
+gọi DELETE mới. **Không** thêm `/school`/`/teacher`/`/sponsor` vào `sitemap.ts` —
+đây là trang quản trị cần đăng nhập, không phải nội dung công khai.
+
+**Nợ còn lại:** `POST /api/donations/campaigns` **đã mount đúng** ở router.rs:171
+(subagent §40.7 báo 405 là **sai**) — chỉ thiếu `createCampaign` trong
+`donate.service.ts` (FE chưa dùng). Duyệt nội dung (`/admin/content`) vẫn read-only
+vì chưa có endpoint đổi status.
+
+Kiểm chứng: Rust 58 file balanced · 0 `sqlx::query!` · 0 `pub fn` trùng ·
+FE parse OK. Runtime truth = host sau deploy.
