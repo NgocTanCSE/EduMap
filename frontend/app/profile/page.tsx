@@ -91,13 +91,13 @@ export default function ProfilePage() {
         authService.logout();
     };
     if (loading) {
-        return (<div className="min-h-screen bg-background flex items-center justify-center">
+        return (<div className="min-h-dvh bg-background flex items-center justify-center">
         <Loader2 className="w-10 h-10 text-primary animate-spin"/>
       </div>);
     }
     if (!user)
         return null;
-    return (<div className="min-h-screen bg-background text-foreground pb-12 w-full">
+    return (<div className="min-h-dvh bg-background text-foreground pb-12 w-full">
       <div className="relative h-36 sm:h-56 md:h-64 w-full bg-gradient-to-r from-primary/30 via-primary/15 to-accent/20 overflow-hidden border-b border-border/80">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(217,119,6,0.15),rgba(255,255,255,0))]"/>
         <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-2">
@@ -219,7 +219,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex border-b border-border/80 mb-6 gap-2 sm:gap-4 overflow-x-auto scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
+        <div className="flex border-b border-border/80 mb-6 gap-2 sm:gap-4 overflow-x-auto scrollbar-hide -mx-3 px-3 sm:mx-0 sm:px-0">
           {[
             { id: 'overview', icon: User, label: 'Tổng quan' },
             { id: 'gamification', icon: Award, label: 'Tiến độ & Huy hiệu' },

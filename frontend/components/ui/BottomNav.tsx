@@ -25,7 +25,7 @@ function isActive(pathname: string, href: string) {
 
 export function BottomNav({ className }: { className?: string }) {
     const pathname = usePathname() || "";
-    return (<nav aria-label="Điều hướng chính" className={cn("fixed inset-x-0 bottom-0 z-[55] md:hidden border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]", className)}>
+    return (<nav aria-label="Điều hướng chính" className={cn("fixed inset-x-0 bottom-0 z-nav md:hidden border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]", className)}>
       <div className="grid grid-cols-5">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);

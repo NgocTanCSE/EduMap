@@ -803,13 +803,13 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
       
       {menuSlot && routingVisible ? createPortal(routingPanel, menuSlot) : null}
       {standaloneMode && routingVisible ? routingPanel : null}
-      {standaloneMode && !routingVisible ? (<button onClick={() => startRouting('setting_origin')} className="fixed top-4 right-4 z-40 bg-primary text-primary-foreground px-4 py-2 rounded-lg shadow-lg hover:bg-primary/80 transition-colors flex items-center gap-2">
+      {standaloneMode && !routingVisible ? (<button onClick={() => startRouting('setting_origin')} className="fixed top-4 right-4 z-nav bg-primary text-primary-foreground px-4 py-2 rounded-lg shadow-lg hover:bg-primary/80 transition-colors flex items-center gap-2">
           <Navigation className="w-4 h-4"/>
           Chỉ đường
         </button>) : null}
 
       
-      <MapContainer center={defaultCenter} zoom={13} zoomControl={false} style={{ height: '100%', width: '100%' }} className="z-0">
+      <MapContainer center={defaultCenter} zoom={13} zoomControl={false} style={{ height: '100%', width: '100%' }} className="z-base">
         <TileLayer url={getTileUrl()} attribution={getTileAttribution()} subdomains={MAP_TILE_SUBDOMAINS} />
 
         {routeGeometry && safeRoutes && safeRoutes.length > 1

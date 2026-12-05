@@ -108,15 +108,15 @@ export default function AdminDataQualityPage() {
     }
     return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
       <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex justify-between items-end">
+        <div className="flex flex-wrap gap-3 justify-between items-end">
           <div className="flex items-center gap-4">
             <div className="p-3 bg-primary rounded-lg">
               <Database className="w-6 h-6 text-foreground"/>
             </div>
             <div>
-              <h1 className="text-3xl font-bold flex items-center gap-3 text-primary">
-                <AlertTriangle className="w-8 h-8"/>
-                Chất lượng Dữ liệu (AI Anomaly Detector)
+              <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-primary">
+                <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 shrink-0"/>
+                <span className="break-words">Chất lượng Dữ liệu (AI Anomaly Detector)</span>
               </h1>
               <p className="text-sm text-muted-foreground/60 mt-1">
                 Phát hiện điểm dữ liệu sai, trùng lặp, lỗi thời, tọa độ bất thường
@@ -170,7 +170,7 @@ export default function AdminDataQualityPage() {
           </>)}
 
         
-        <div className="flex items-center gap-4 p-4 bg-card/30 rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-4 p-4 bg-card/30 rounded-xl border border-border">
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-muted-foreground"/>
             <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="bg-card border border-border rounded-lg px-3 py-2 text-base sm:text-sm outline-none focus:border-primary">

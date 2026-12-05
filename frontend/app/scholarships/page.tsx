@@ -183,7 +183,7 @@ export default function ScholarshipPage() {
     return (<ContentShell>
       <HubTabBar hubId="learn"/>
       
-      {showApplyModal && selectedScholarship && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
+      {showApplyModal && selectedScholarship && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="bg-card border border-border rounded-xl p-8 max-w-2xl w-full shadow-lg relative">
             <button onClick={() => setShowApplyModal(false)} className="absolute top-6 right-6 text-muted-foreground/60 hover:text-foreground">
               <X className="w-5 h-5"/>

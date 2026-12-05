@@ -23,8 +23,8 @@ export function DashboardDrawer({ open, onClose }: {
         };
     }, [open, onClose]);
     return (<>
-      {open && <div className="fixed inset-0 z-[55]" onClick={onClose} aria-hidden="true"/>}
-      <aside role="dialog" aria-modal="true" aria-label="Bảng điều khiển" aria-hidden={!open} className={cn("fixed inset-y-0 right-0 z-[60] flex w-[min(480px,100vw)] flex-col border-l border-border/80 bg-background shadow-pop transition-transform duration-300", open ? "translate-x-0" : "translate-x-full")}>
+      {open && <div className="fixed inset-0 z-overlay" onClick={onClose} aria-hidden="true"/>}
+      <aside role="dialog" aria-modal="true" aria-label="Bảng điều khiển" aria-hidden={!open} className={cn("fixed inset-y-0 right-0 z-drawer flex w-[min(480px,100vw)] flex-col border-l border-border/80 bg-background shadow-pop transition-transform duration-300", open ? "translate-x-0" : "translate-x-full")}>
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4">
           <h2 className="text-sm font-semibold text-foreground">Bảng điều khiển</h2>
           <button type="button" onClick={onClose} aria-label="Đóng bảng điều khiển" className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-secondary/70">

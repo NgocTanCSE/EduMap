@@ -89,7 +89,7 @@ export default function VolunteerPage() {
     const progress = Math.min(100, (totalHours / 50) * 100);
     return (<div className="relative min-h-dvh w-full">
       <HubTabBar hubId="community"/>
-      {showForm && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
+      {showForm && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="bg-card border border-border rounded-xl p-8 max-w-md w-full relative">
             <button onClick={() => setShowForm(false)} className="absolute top-4 right-4 rounded-lg p-1 text-muted-foreground/60 hover:text-foreground hover:bg-muted/50 transition-colors">
               <X className="w-4 h-4"/>

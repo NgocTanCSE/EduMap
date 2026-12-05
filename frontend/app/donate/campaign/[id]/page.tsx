@@ -96,7 +96,7 @@ export default function DonationDetailPage({ params }: {
         return date.toLocaleDateString('vi-VN');
     };
     return (<div className="min-h-dvh bg-background text-foreground py-8">
-      <div className="w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-10">
+      <div className="w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
         <div className="lg:col-span-2 space-y-8">
           <div className="rounded-xl overflow-hidden border border-border aspect-video relative">
             <Thumb src={undefined} alt={campaign.title} aspect="16/10"/>

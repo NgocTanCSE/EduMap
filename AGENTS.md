@@ -3298,3 +3298,30 @@ lệch tile và panel rail `absolute inset-y-0`).
   `primary`/`success`/`danger`.
 - Bottom nav 5 mục chỉ phủ hub chính; hub phụ (features, admin) vẫn vào qua QuickDock.
 - Chưa test thật trên thiết bị — runtime truth = host sau deploy.
+
+### 40.5 Z-index scale 12 bậc (2026-12-05)
+
+Trước đây z-index dùng tuỳ ý (`z-0/10/20/40/50/55/60/90/100`) không có scale →
+gốc của "chồng chéo". Nay: `@layer utilities` trong `globals.css`:
+
+| Class | z | Vai trò |
+|---|---|---|
+| `.z-base` | 0 | nền |
+| `.z-content` | 10 | nội dung |
+| `.z-sticky` | 20 | sticky bar (dự phòng) |
+| `.z-dock` | 40 | QuickDock FAB |
+| `.z-nav` | 45 | BottomNav, MapMenu, RoutingPanel standalone |
+| `.z-overlay` | 50 | lớp phủ (modal backdrop, drawer backdrop, admin click-catcher) |
+| `.z-modal` | 60 | modal form (11 trang) |
+| `.z-drawer` | 70 | DetailPopup panel, DashboardDrawer, AI panel map |
+| `.z-popover` | 80 | dropdown, legend, voice results, admin menu btn |
+| `.z-toast` | 90 | Toast |
+| `.z-voice` | 95 | VoiceSearchPopup |
+| `.z-debug` | 100 | dev overlay (dự phòng) |
+
+**Xung đột đã hết:** nav(45) < overlay(50) < modal(60) → modal phủ trọn nav;
+Toast 90 nổi trên nav + safe-area; admin aside drawer(70) > nav(45), click-catcher
+overlay(50) > nav chặn click xuyên.
+
+**Chưa dùng:** `z-content`, `z-sticky`, `z-debug` (dự phòng).
+**Cố ý giữ `z-0`:** `admin/data-quality` MapContainer, `PersonalStorage` ảnh link.

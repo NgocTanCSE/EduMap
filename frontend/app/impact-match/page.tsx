@@ -399,7 +399,7 @@ export default function ImpactMatchPage() {
         </div>
       </div>
 
-      {showNeedModal && (<div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
+      {showNeedModal && (<div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-modal">
           <div className="bg-card border border-border rounded-xl p-6 w-full max-w-lg mx-4">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold">Thêm nhu cầu cần tài trợ</h3>
@@ -465,7 +465,7 @@ export default function ImpactMatchPage() {
           </div>
         </div>)}
 
-      {showSponsorModal && (<div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
+      {showSponsorModal && (<div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-modal">
           <div className="bg-card border border-border rounded-xl p-6 w-full max-w-lg mx-4">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold">Thêm hồ sơ nhà tài trợ</h3>

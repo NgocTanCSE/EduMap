@@ -123,7 +123,7 @@ export default function IntlPage() {
     return (<div className="min-h-dvh bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8 relative">
       <HubTabBar hubId="learn"/>
 
-      {showJoinModal && (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      {showJoinModal && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
             <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 max-w-md w-full relative shadow-xl">
                 <button onClick={() => setShowJoinModal(false)} className="absolute top-5 right-5 text-muted-foreground/60 hover:text-foreground">✕</button>
                 <h3 className="text-xl font-bold mb-1">Tham gia Mạng lưới</h3>

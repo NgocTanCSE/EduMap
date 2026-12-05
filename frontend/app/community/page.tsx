@@ -183,7 +183,7 @@ export default function CommunityPage() {
           </header>
 
           
-          {isCreating && (<div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+          {isCreating && (<div className="fixed inset-0 z-modal flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
                   <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 w-full max-w-2xl relative shadow-xl">
                       <button onClick={() => setIsCreating(false)} className="absolute top-5 right-5 text-muted-foreground hover:text-foreground">
                         <X size={20}/>

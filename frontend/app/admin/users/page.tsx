@@ -50,10 +50,10 @@ export default function AdminUsersPage() {
     return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
       <div className="max-w-7xl mx-auto space-y-8">
 
-        <div className="flex justify-between items-end">
+        <div className="flex flex-wrap gap-3 justify-between items-end">
           <div>
-            <h1 className="text-3xl font-bold flex items-center gap-3 text-primary">
-              <Users className="w-8 h-8"/>
+            <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-primary">
+              <Users className="w-6 h-6 sm:w-8 sm:h-8 shrink-0"/>
               Quản lý Người dùng
             </h1>
             <p className="text-muted-foreground/60 text-sm mt-1">Quản trị toàn bộ tài khoản người dùng trong hệ thống.</p>
@@ -67,7 +67,7 @@ export default function AdminUsersPage() {
         </div>
 
         <div className="flex flex-wrap gap-4 items-center p-4 rounded-xl bg-card/50 border border-border">
-          <form onSubmit={handleSearch} className="flex-1 min-w-[300px] relative">
+          <form onSubmit={handleSearch} className="flex-1 w-full sm:w-auto min-w-0 sm:min-w-[300px] relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/45"/>
             <input type="text" placeholder="Tìm kiếm theo tên hoặc email..." className="w-full bg-card border border-border rounded-lg py-3 pl-12 pr-4 text-base sm:text-sm outline-none focus:border-primary transition-colors" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
           </form>
@@ -93,16 +93,16 @@ export default function AdminUsersPage() {
               <table className="w-full min-w-[760px] text-left border-collapse">
                 <thead>
                   <tr className="bg-card/50">
-                    <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase">Người dùng</th>
-                    <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase">Vai trò</th>
-                    <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase">Trạng thái</th>
-                    <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase">Ngày gia nhập</th>
-                    <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase text-right">Thao tác</th>
+                    <th className="p-3 sm:p-6 text-xs font-bold text-muted-foreground/60 uppercase">Người dùng</th>
+                    <th className="p-3 sm:p-6 text-xs font-bold text-muted-foreground/60 uppercase">Vai trò</th>
+                    <th className="p-3 sm:p-6 text-xs font-bold text-muted-foreground/60 uppercase">Trạng thái</th>
+                    <th className="p-3 sm:p-6 text-xs font-bold text-muted-foreground/60 uppercase">Ngày gia nhập</th>
+                    <th className="p-3 sm:p-6 text-xs font-bold text-muted-foreground/60 uppercase text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {users.map(user => (<tr key={user.id} className="hover:bg-card/20 transition-colors">
-                      <td className="p-6">
+                      <td className="p-3 sm:p-6">
                         <div className="flex items-center gap-4">
                           <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-sm font-bold border border-border">
                             {user.full_name?.charAt(0) || user.email.charAt(0)}
@@ -113,21 +113,21 @@ export default function AdminUsersPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="p-6">
+                      <td className="p-3 sm:p-6">
                         <span className="px-2 py-1 rounded bg-primary/10 text-primary text-[10px] font-bold border border-primary/20">
                           {user.role}
                         </span>
                       </td>
-                      <td className="p-6">
+                      <td className="p-3 sm:p-6">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${user.status === 'active' ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive'}`}>
                           {user.status === 'active' ? <CheckCircle className="w-3 h-3"/> : <XCircle className="w-3 h-3"/>}
                           {user.status}
                         </span>
                       </td>
-                      <td className="p-6 text-xs text-muted-foreground/60">
+                      <td className="p-3 sm:p-6 text-xs text-muted-foreground/60">
                         {new Date(user.created_at).toLocaleDateString('vi-VN')}
                       </td>
-                      <td className="p-6 text-right">
+                      <td className="p-3 sm:p-6 text-right">
                         <div className="flex justify-end gap-2">
                           {user.status === 'active' ? (<button onClick={() => handleUpdateStatus(user.id, 'banned')} className="p-2 rounded-lg bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors title='Chặn người dùng'">
                               <XCircle className="w-4 h-4"/>
@@ -145,7 +145,7 @@ export default function AdminUsersPage() {
               </div>
 
               
-              <div className="p-6 border-t border-border flex justify-between items-center">
+              <div className="p-4 sm:p-6 border-t border-border flex flex-wrap gap-3 justify-between items-center">
                 <p className="text-xs text-muted-foreground/60">
                   Hiển thị {users.length} trên {meta.total} người dùng
                 </p>

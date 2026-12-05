@@ -52,7 +52,7 @@ interface ToastContainerProps {
     onDismiss: (id: string) => void;
 }
 export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
-    return (<div className="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm">
+    return (<div className="fixed bottom-[calc(env(safe-area-inset-bottom)+4rem)] right-4 md:bottom-4 z-toast space-y-2 max-w-sm">
       {toasts.map((toast) => (<Toast key={toast.id} toast={toast} onDismiss={onDismiss}/>))}
     </div>);
 }

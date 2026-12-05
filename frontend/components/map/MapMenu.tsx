@@ -40,7 +40,7 @@ export default function MapMenu({ open, onOpenChange, title, groups, children }:
             root.style.removeProperty("--edumap-map-panel-w");
         };
     }, [open, panelSize.width]);
-    return (<div className="pointer-events-none absolute inset-y-0 right-0 z-[50] flex items-stretch">
+    return (<div className="pointer-events-none absolute inset-y-0 right-0 z-nav flex items-stretch">
       <div className="pointer-events-auto flex h-full w-14 shrink-0 flex-col items-center gap-1 py-3">
         {groups.map((group, groupIndex) => (<React.Fragment key={groupIndex}>
             {groupIndex > 0 && <span className="my-1 h-px w-6 shrink-0 bg-border/70"/>}

@@ -604,7 +604,7 @@ function CreateResourceModal({ form, setForm, onSave, onClose, }: {
             .map((t) => t.trim())
             .filter(Boolean),
     });
-    return (<div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    return (<div className="fixed inset-0 z-modal bg-black/50 flex items-center justify-center p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-lg p-6">
         <h3 className="h3-card mb-4">Đăng nguồn lực (cung cấp)</h3>
         <div className="grid grid-cols-2 gap-3">
@@ -636,7 +636,7 @@ function CreateRequestModal({ form, setForm, onSave, onClose, }: {
     onSave: () => void;
     onClose: () => void;
 }) {
-    return (<div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    return (<div className="fixed inset-0 z-modal bg-black/50 flex items-center justify-center p-4">
       <div className="bg-card border border-border rounded-xl w-full max-w-lg p-6">
         <h3 className="h3-card mb-4">Đăng yêu cầu (cần nhận)</h3>
         <div className="grid grid-cols-2 gap-3">

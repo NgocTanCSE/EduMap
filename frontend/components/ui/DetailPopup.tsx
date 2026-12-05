@@ -41,8 +41,8 @@ export function DetailPopup({ open, onClose, title, subtitle, children, contentC
     }, [open, onClose]);
     if (!open)
         return null;
-    return (<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div className={cn("fixed inset-y-0 right-0 z-[100] w-full bg-card border-l border-border shadow-2xl transform transition-transform duration-300 ease-out flex flex-col", MAX_WIDTH_CLASS[maxWidth], maxWidth === "2xl" ? "max-w-[40rem]" : "")} onClick={(e) => e.stopPropagation()} style={{
+    return (<div className="fixed inset-0 z-overlay flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+      <div className={cn("fixed inset-y-0 right-0 z-drawer w-full bg-card border-l border-border shadow-2xl transform transition-transform duration-300 ease-out flex flex-col", MAX_WIDTH_CLASS[maxWidth], maxWidth === "2xl" ? "max-w-[40rem]" : "")} onClick={(e) => e.stopPropagation()} style={{
             width: "min(100% - 2rem, var(--popup-w, 640px))",
             maxWidth: "var(--popup-w, 640px)",
         }}>

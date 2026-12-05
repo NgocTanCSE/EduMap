@@ -250,25 +250,25 @@ export default function LanguageBridgePage() {
 
       <div className="bg-card p-1.5 sm:p-2 rounded-2xl border border-border/80 shadow-sm">
         <div className="grid grid-cols-3 gap-1 sm:gap-2">
-          <button onClick={() => setMode('simplify')} className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'simplify'
+          <button onClick={() => setMode('simplify')} className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'simplify'
             ? 'bg-primary text-primary-foreground shadow-sm'
             : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}>
             <BookOpen className="w-4 h-4 shrink-0"/>
-            <span className="truncate">Đơn giản hóa</span>
+            <span className="sm:truncate">Đơn giản hóa</span>
           </button>
 
-          <button onClick={() => setMode('translate')} className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'translate'
+          <button onClick={() => setMode('translate')} className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'translate'
             ? 'bg-primary text-primary-foreground shadow-sm'
             : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}>
             <Globe className="w-4 h-4 shrink-0"/>
-            <span className="truncate">Dịch thuật</span>
+            <span className="sm:truncate">Dịch thuật</span>
           </button>
 
-          <button onClick={() => setMode('tts')} className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-2 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'tts'
+          <button onClick={() => setMode('tts')} className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-1.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm transition-all ${mode === 'tts'
             ? 'bg-primary text-primary-foreground shadow-sm'
             : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'}`}>
             <Volume2 className="w-4 h-4 shrink-0"/>
-            <span className="truncate">Giọng đọc AI</span>
+            <span className="sm:truncate">Giọng đọc AI</span>
           </button>
         </div>
       </div>

@@ -114,7 +114,7 @@ function SearchResults({ results, onSelect, }: {
 }) {
     if (results.length === 0)
         return null;
-    return (<div className="absolute top-full left-0 right-0 z-50 mt-1 max-h-64 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg scrollbar-hide">
+    return (<div className="absolute top-full left-0 right-0 z-popover mt-1 max-h-64 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg scrollbar-hide">
       {results.map((loc) => (<button key={loc.id} onClick={() => onSelect(loc)} className="w-full flex items-start gap-3 p-3 text-left hover:bg-muted/50 transition-colors first:rounded-t-lg last:rounded-b-lg">
           <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
             {React.createElement(facilityIconFor(loc.category).Icon, { className: "w-4 h-4 text-primary" })}
@@ -153,7 +153,7 @@ function AiPanel({ open, onClose, analysis, loading }: {
 }) {
     if (!open)
         return null;
-    return (<div className="fixed inset-y-0 right-0 z-[100] w-96 max-w-[95vw] bg-card border-l border-border flex flex-col">
+    return (<div className="fixed inset-y-0 right-0 z-drawer w-96 max-w-[95vw] bg-card border-l border-border flex flex-col">
       <div className="flex items-center justify-between p-4 border-b border-border">
         <h3 className="font-semibold text-foreground flex items-center gap-2">
           <BrainCircuit className="w-5 h-5 text-primary"/> Phân tích khu vực AI
@@ -834,7 +834,7 @@ export default function MapPage() {
         return null;
     return (<div className="h-dvh w-full bg-background relative overflow-hidden">
       
-      <main className="absolute inset-0 z-0">
+      <main className="absolute inset-0 z-base">
         <InteractiveMap points={hideBase || !isLayerOn("poi") ? [] : filteredLocations} selectedPoint={selectedLocation} onSelectPoint={setSelectedLocation} onMapClick={handleMapClick} showHeatmap={showHeatmap} onBoundsChange={handleBoundsChange} apiBaseUrl="/api" nearbyPoints={nearbyPois} geoJsonData={geoJsonData} featuredPins={featuredPins} onFeaturedPinClick={handleFeaturedPinClick} overlay={overlayNode} activeToolId={activeTool === "home" ? null : activeTool} visiblePinCategories={visiblePinCategories} hiddenPinCategories={hiddenPinCategories} menuSlot={directionsSlot} menuTab={menuTab} onDirectionsOpen={openDirections} directionsTarget={directionsTarget} focusTarget={focusTarget}/>
       </main>
 
@@ -1000,7 +1000,7 @@ export default function MapPage() {
       </div>
 
       
-      {showPinLegend && (<div className="absolute bottom-6 right-[calc(var(--edumap-map-panel-w,3.5rem)+0.5rem)] z-[60] w-64 max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-xl shadow-xl overflow-hidden animate-in slide-in-from-bottom fade-in duration-200">
+      {showPinLegend && (<div className="absolute bottom-6 right-[calc(var(--edumap-map-panel-w,3.5rem)+0.5rem)] z-popover w-64 max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-xl shadow-xl overflow-hidden animate-in slide-in-from-bottom fade-in duration-200">
           <div className="p-2.5 border-b border-border flex items-center justify-between">
             <h4 className="text-xs font-semibold text-foreground">Chú giải ghim bản đồ</h4>
             <button onClick={() => setShowPinLegend(false)} className="p-0.5 rounded hover:bg-muted text-muted-foreground">
@@ -1022,7 +1022,7 @@ export default function MapPage() {
         </div>)}
 
       
-      {showVoiceResults && voiceResults.length > 0 && (<div className="absolute bottom-6 right-[calc(var(--edumap-map-panel-w,3.5rem)+0.5rem)] z-[60] w-80 max-w-[calc(100vw-1.5rem)] max-h-96 overflow-y-auto rounded-xl border bg-card shadow-xl">
+      {showVoiceResults && voiceResults.length > 0 && (<div className="absolute bottom-6 right-[calc(var(--edumap-map-panel-w,3.5rem)+0.5rem)] z-popover w-80 max-w-[calc(100vw-1.5rem)] max-h-96 overflow-y-auto rounded-xl border bg-card shadow-xl">
           <div className="p-3 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Mic className="w-4 h-4 text-primary"/>
