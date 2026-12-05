@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, ArrowRight, } from 'lucide-react';
 import { authService } from '../../../src/services/auth.service';
@@ -12,6 +13,11 @@ function GoogleLoginContent() {
     const redirectUrl = searchParams.get('redirect') || '/map';
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [credLoading, setCredLoading] = useState(false);
+    const [requires2fa, setRequires2fa] = useState(false);
+    const [twoFactorCode, setTwoFactorCode] = useState('');
     const [checking, setChecking] = useState(true);
     const [googleReady, setGoogleReady] = useState(false);
     const [isEmbedded, setIsEmbedded] = useState(false);
@@ -136,6 +142,35 @@ function GoogleLoginContent() {
             setLoading(false);
         }
     };
+    const handleCredentialLogin = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setErrorMessage('');
+        if (!email.trim() || !password) {
+            setErrorMessage('Vui lòng nhập email và mật khẩu.');
+            return;
+        }
+        setCredLoading(true);
+        try {
+            if (requires2fa) {
+                await authService.verify2fa(email.trim(), password, twoFactorCode.trim());
+                router.replace(redirectUrl);
+                return;
+            }
+            const result: any = await authService.loginWithCredentials(email.trim(), password);
+            if (result?.requires_2fa) {
+                setRequires2fa(true);
+                return;
+            }
+            router.replace(redirectUrl);
+        }
+        catch (err: any) {
+            setErrorMessage(err?.message || 'Đăng nhập thất bại.');
+        }
+        finally {
+            setCredLoading(false);
+        }
+    };
+
     const handleDevLogin = async () => {
         setLoading(true);
         setErrorMessage('');
@@ -172,10 +207,10 @@ function GoogleLoginContent() {
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-              Đăng nhập qua Google
+              Đăng nhập EduMap
             </h1>
             <p className="text-sm text-muted-foreground">
-              Đăng nhập một cách an toàn với tài khoản Google của bạn.
+              Dùng email và mật khẩu, hoặc tiếp tục với Google.
             </p>
           </div>
 
@@ -183,7 +218,46 @@ function GoogleLoginContent() {
               <span>{errorMessage}</span>
             </div>)}
 
-          <div className="space-y-4 pt-2 border-t border-border">
+          <form onSubmit={handleCredentialLogin} className="space-y-3">
+            {requires2fa ? (
+              <>
+                <p className="rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-foreground">
+                  Tài khoản đã bật xác thực 2 bước. Nhập mã 6 số từ ứng dụng xác thực.
+                </p>
+                <label className="block space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Mã xác thực</span>
+                  <input value={twoFactorCode} onChange={(e) => setTwoFactorCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" className="form-input text-base tracking-[0.4em] sm:text-sm" />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="block space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Email</span>
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="ban@truong.edu.vn" className="form-input text-base sm:text-sm" />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Mật khẩu</span>
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="••••••••" className="form-input text-base sm:text-sm" />
+                </label>
+              </>
+            )}
+            <button type="submit" disabled={credLoading} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50">
+              {credLoading ? (<Loader2 className="h-4 w-4 animate-spin" />) : (<ArrowRight className="h-4 w-4" />)}
+              {requires2fa ? "Xác nhận mã 2FA" : "Đăng nhập"}
+            </button>
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <Link href="/auth/forgot-password" className="hover:text-primary hover:underline">Quên mật khẩu?</Link>
+              <Link href="/auth/register" className="hover:text-primary hover:underline">Chưa có tài khoản?</Link>
+            </div>
+          </form>
+
+          <div className="my-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
+            <span className="h-px flex-1 bg-border" />
+            hoặc
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <div className="space-y-4">
 
 
             {!googleReady && (<p className="text-center text-xs text-muted-foreground">
@@ -225,7 +299,7 @@ function GoogleLoginContent() {
             <div className="border-t border-border pt-4 mt-2">
               <button type="button" onClick={handleDevLogin} disabled={loading} className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-3 px-4 rounded-xl text-sm transition-all shadow-sm active:scale-[0.98] disabled:opacity-50">
                 {loading ? (<Loader2 className="w-4 h-4 animate-spin"/>) : (<ArrowRight className="w-4 h-4"/>)}
-                <span>Đăng nhập</span>
+                <span>Đăng nhập nhanh (dev)</span>
               </button>
             </div>
           </div>

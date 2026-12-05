@@ -3487,3 +3487,36 @@ Giữ nguyên có chủ ý: `profile/page.tsx:-mt-12` (card đè cover) và
 
 Kiểm chứng: parse OK 6 file, 0 `max-h-[9xvh]`, 0 `truncate text-[10px]` trong shell.
 Runtime truth = host sau deploy.
+
+### 40.11 Login form + register page + forgot-password trung thực (2026-12-05)
+
+**Bug thật (P0 UX):** `/auth/login` **không có form email/mật khẩu** — chỉ có nút
+Google và nút dev-login. `authService.loginWithCredentials()` tồn tại từ lâu nhưng
+**không UI nào gọi** → người dùng đăng ký bằng email/mật khẩu **không thể đăng nhập**.
+`/auth/register` là thư mục rỗng nhưng login page có link "Chưa có tài khoản?" → 404.
+
+**Đã sửa:**
+- `/auth/login`: thêm form email + mật khẩu (label trên input, `form-input`, 16px
+  mobile chống iOS autozoom), nút "Đăng nhập", link "Quên mật khẩu?" +
+  "Chưa có tài khoản?", dải phân cách "hoặc" trước nút Google. Nút dev-login đổi
+  nhãn thành "Đăng nhập nhanh (dev)".
+- **2FA flow FE**: nếu BE trả `requires_2fa` → hiện ô nhập mã 6 số, gọi
+  `authService.verify2fa(email, password, token)`. Trước đó FE sẽ gãy vì
+  `loginWithCredentials` lưu `access_token` rỗng (thực ra còn throw lỗi khó hiểu).
+  `loginWithCredentials` nay trả `{requires_2fa:true}` sớm và throw message rõ nếu
+  thiếu token.
+- `/auth/register`: trang mới (thư mục trước đó rỗng) — họ tên/email/mật khẩu/nhập
+  lại, validate ≥6 ký tự + khớp, POST `/api/auth/register`, thành công →
+  `/auth/login?registered=1`. Ghi rõ "tài khoản mới mặc định là Học sinh".
+- `auth.rs::forgot_password`: **trước đây nói dối** — luôn trả "đã gửi email" nhưng
+  container không có mailer (`Config` đọc `smtp_host/smtp_port` nhưng **không client
+  nào dùng**). Nay: không cấu hình SMTP và không bật `RESET_TOKEN_IN_RESPONSE` →
+  trả `mail_sent:false` + message nói rõ chưa gửi được, hướng dẫn liên hệ admin.
+  Khi `RESET_TOKEN_IN_RESPONSE=true` (dev) → trả `reset_token` để đặt lại được.
+
+Kiểm chứng: login/register/service parse OK, tsc scoped 0 lỗi thật, auth.rs balanced.
+Runtime truth = host sau deploy.
+
+**Nợ ghi nhận (cần BE mới, chưa làm):** gửi email thật cần thêm mail client trong
+Rust (lettre) + SMTP secret; 2FA UI bật/tắt trong `/profile` (BE đã có
+`/api/auth/2fa/generate` + `verify`).

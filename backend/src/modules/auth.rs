@@ -893,15 +893,39 @@ pub async fn forgot_password(
         .execute(pool.db())
         .await
         .map_err(AppError::from)?;
-    let _token = crate::db::query(DB_SELECT_RESET_TOKEN)
+    let stored = crate::db::query(DB_SELECT_RESET_TOKEN)
         .bind(&token)
         .fetch_optional(pool.db())
         .await
         .map_err(AppError::from)?
         .ok_or_else(|| AppError::Internal("Token creation failed".to_string()))?;
+    let _ = stored;
+
+    // Không có SMTP/mailer trong container (config.rs đọc `smtp_*` nhưng không có
+    // client gửi mail). Trả token thẳng cho FE **chỉ khi** bật cờ dev để người
+    // dùng thật sự đặt lại được mật khẩu; production giữ nguyên việc không lộ token
+    // và nói rõ là chưa gửi được email.
+    let mailer_configured = std::env::var("SMTP_HOST")
+        .map(|v| !v.trim().is_empty())
+        .unwrap_or(false);
+    let expose_token = std::env::var("RESET_TOKEN_IN_RESPONSE")
+        .map(|v| v == "true")
+        .unwrap_or(false);
+
+    if !mailer_configured && !expose_token {
+        return Ok(
+            axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
+                "message": "Chưa cấu hình dịch vụ gửi email nên hệ thống không gửi được liên kết đặt lại. Vui lòng liên hệ quản trị viên.",
+                "mail_sent": false,
+            }))).into_response(),
+        );
+    }
+
     Ok(
         axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
-            "message": "Hướng dẫn đặt lại mật khẩu đã được gửi đến email của bạn.",
+            "message": if mailer_configured { "Hướng dẫn đặt lại mật khẩu đã được gửi đến email của bạn." } else { "Đặt lại mật khẩu (chế độ dev): dùng token bên dưới." },
+            "mail_sent": mailer_configured,
+            "reset_token": if expose_token { serde_json::Value::String(token) } else { serde_json::Value::Null },
         }))).into_response(),
     )
 }

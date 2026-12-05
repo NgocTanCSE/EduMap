@@ -252,11 +252,49 @@ class AuthService {
             throw new Error(data.message || 'Đăng nhập thất bại.');
         }
         const authData = unwrapApiResponse<any>(data);
+        if (authData?.requires_2fa) {
+            return { requires_2fa: true, userId: authData.userId };
+        }
+        if (!authData?.access_token) {
+            throw new Error('Máy chủ không trả về phiên đăng nhập. Vui lòng thử lại.');
+        }
         this.setTokens(authData.access_token, authData.refresh_token);
         const userInfo: CurrentUser = {
             id: authData.userId || authData.id,
             email: authData.email,
             fullName: authData.full_name || authData.fullName || 'Học sinh EduMap',
+            role: (authData.role || UserRole.STUDENT) as UserRole,
+            avatar_url: sanitizeAvatarUrl(authData.avatar_url),
+            phone: authData.phone || '',
+            bio: authData.bio || '',
+            date_of_birth: authData.date_of_birth || '',
+            major: authData.major || '',
+        };
+        this.setUserInfo(userInfo);
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('edumap-auth-login'));
+        }
+        return userInfo;
+    }
+    async verify2fa(email: string, password: string, token: string): Promise<CurrentUser> {
+        const response = await fetchWithRetry('/api/auth/2fa/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, token }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            throw new Error((data as any)?.message || 'Mã xác thực không hợp lệ.');
+        }
+        const authData = unwrapApiResponse<any>(data);
+        if (!authData?.access_token) {
+            throw new Error('Máy chủ không trả về phiên đăng nhập.');
+        }
+        this.setTokens(authData.access_token, authData.refresh_token);
+        const userInfo: CurrentUser = {
+            id: authData.userId || authData.id,
+            email: authData.email,
+            fullName: authData.full_name || authData.fullName || 'Người dùng EduMap',
             role: (authData.role || UserRole.STUDENT) as UserRole,
             avatar_url: sanitizeAvatarUrl(authData.avatar_url),
             phone: authData.phone || '',
