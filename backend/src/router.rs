@@ -251,6 +251,7 @@ pub fn create_router(pool: DbPool) -> Router {
         .route("/api/admin/users/{id}/status", put(admin::update_user_status))
         .route("/api/admin/users/{id}/restore", post(admin::restore_user))
         .route("/api/admin/content/pending", get(admin::get_pending_content))
+        .route("/api/admin/content/{kind}/{id}", patch(admin::update_content_status))
         .route("/api/admin/data-quality/report", post(admin::data_quality_report))
         .route("/api/admin/question-gaps", get(admin::get_question_gaps))
         .route("/api/admin/auto-scheduler/health", get(admin::get_auto_scheduler_health))

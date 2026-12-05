@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Award, Calendar, Check, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Award, Calendar, Check, Loader2, ShieldCheck, X } from "lucide-react";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { UserRole } from "@/src/types/auth-types";
 import { authService } from "@/src/services/auth.service";
@@ -57,6 +57,7 @@ export default function AdminContentPage() {
     const [rows, setRows] = useState<Record<string, PendingRow[]>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [busyId, setBusyId] = useState<string | null>(null);
 
     const canUse = isLoggedIn && user?.role && STAFF_ROLES.includes(user.role);
 
@@ -83,6 +84,27 @@ export default function AdminContentPage() {
         if (!canUse) { setLoading(false); return; }
         void load();
     }, [authLoading, canUse, load]);
+
+    const setStatus = async (kind: string, id: string, status: "active" | "rejected") => {
+        const verb = status === "active" ? "duyệt" : "từ chối";
+        if (!window.confirm(`Bạn chắc chắn muốn ${verb} mục này?`))
+            return;
+        setBusyId(id);
+        try {
+            await apiFetch(`/api/admin/content/pending?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`, {
+                method: "PATCH",
+                body: JSON.stringify({ status }),
+            });
+            toast.success(status === "active" ? "Đã duyệt nội dung." : "Đã từ chối nội dung.");
+            await load();
+        }
+        catch (err) {
+            toast.error(err instanceof Error ? err.message : `Không ${verb} được nội dung.`);
+        }
+        finally {
+            setBusyId(null);
+        }
+    };
 
     const current = useMemo(() => rows[tab] ?? [], [rows, tab]);
 
@@ -144,13 +166,13 @@ export default function AdminContentPage() {
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[680px] text-left text-sm">
+                        <table className="w-full min-w-[760px] text-left text-sm">
                             <thead>
                                 <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground">
                                     <th className="p-3">Tiêu đề</th>
                                     <th className="p-3">Thông tin</th>
                                     <th className="p-3">Thời gian</th>
-                                    <th className="p-3 text-right">ID</th>
+                                    <th className="p-3 text-right">Thao tác</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -159,7 +181,28 @@ export default function AdminContentPage() {
                                         <td className="max-w-[280px] truncate p-3 font-medium text-foreground">{r.title || "—"}</td>
                                         <td className="max-w-[200px] truncate p-3 text-muted-foreground">{r.provider || r.address || "—"}</td>
                                         <td className="p-3 font-mono text-xs text-muted-foreground">{formatDate(r.start_date || r.deadline)}</td>
-                                        <td className="p-3 text-right font-mono text-[11px] text-muted-foreground">{r.id.slice(0, 8)}</td>
+                                        <td className="p-3">
+                                            <div className="flex justify-end gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    disabled={busyId === r.id}
+                                                    onClick={() => setStatus(tab, r.id, "active")}
+                                                    className="inline-flex h-8 items-center gap-1 rounded-lg bg-success/10 px-2.5 text-[11px] font-semibold text-success hover:bg-success/20 disabled:opacity-50"
+                                                    aria-label={`Duyệt ${r.title || r.id}`}
+                                                >
+                                                    {busyId === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Duyệt
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={busyId === r.id}
+                                                    onClick={() => setStatus(tab, r.id, "rejected")}
+                                                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[11px] font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                                                    aria-label={`Từ chối ${r.title || r.id}`}
+                                                >
+                                                    <X className="h-3 w-3" /> Từ chối
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -168,7 +211,7 @@ export default function AdminContentPage() {
                 )}
 
                 <p className="mt-4 rounded-xl border border-border/70 bg-secondary/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                    Duyệt/từ chối trực tiếp cần endpoint cập nhật trạng thái ở backend (chưa có). Hiện trang này hiển thị hàng chờ để rà soát.
+                    Duyệt chuyển nội dung sang trạng thái công khai; từ chối ẩn khỏi danh sách công khai.
                 </p>
             </section>
         </div>

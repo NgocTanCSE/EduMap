@@ -131,6 +131,12 @@ pub struct ContentQuery {
     pub r#type: String,
 }
 
+/// `PATCH /api/admin/content/{type}/{id}` — duyệt / từ chối nội dung chờ duyệt.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ContentStatusForm {
+    pub status: String,
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -484,6 +490,61 @@ pub async fn get_pending_content(
         "type": q.r#type,
         "items": items,
         "count": total,
+    }))))
+}
+
+/// `PATCH /api/admin/content/{type}/{id}` — duyệt (`active`) hoặc từ chối
+/// (`rejected`) một mục đang chờ duyệt: event | campaign | scholarship.
+pub async fn update_content_status(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path((kind, id)): Path<(String, String)>,
+    Json(form): Json<ContentStatusForm>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
+
+    let status = match form.status.as_str() {
+        "active" | "approved" | "published" => "active",
+        "rejected" | "declined" => "rejected",
+        "pending" => "pending",
+        _ => {
+            return Err(AppError::BadRequest(
+                "Trạng thái không hợp lệ (active | rejected | pending).".to_string(),
+            ))
+        }
+    };
+
+    let (table, title_col) = match kind.as_str() {
+        "event" => ("events", "title"),
+        "campaign" => ("donation_campaigns", "title"),
+        "scholarship" => ("scholarships", "title"),
+        _ => {
+            return Err(AppError::BadRequest(
+                "Loại nội dung không hợp lệ (event | campaign | scholarship).".to_string(),
+            ))
+        }
+    };
+
+    let sql = format!(
+        "UPDATE {} SET status = $1, updated_at = NOW() WHERE id::text = $2 RETURNING id::text AS id, {} AS title",
+        table, title_col
+    );
+
+    let row = crate::db::query(&sql)
+        .bind(status)
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .ok_or_else(|| AppError::NotFound("Nội dung không tồn tại.".to_string()))?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": crate::db::text(&row, "id"),
+        "title": crate::db::text(&row, "title"),
+        "type": kind,
+        "status": status,
+        "message": if status == "active" { "Đã duyệt nội dung." } else { "Đã cập nhật trạng thái." },
     }))))
 }
 
