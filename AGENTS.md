@@ -3620,3 +3620,34 @@ OpenLibrary + RSS ở trên.
 
 **Nợ:** events/internships vẫn ít vì RSS không có tin dạng đó — muốn tăng thì cần
 nguồn chuyên biệt (Sở GD&ĐT, trường ĐH tự đăng) hoặc bật `TAVILY_API_KEY`.
+
+### 40.14 books_crawler crawl thật + gộp migrations (2026-12-06)
+
+**1. `crawlers/books_crawler.py` — bỏ hardcode mặc định.**
+Trước: `search_openlibrary_books()` đọc `SUBJECT_BOOKS` (danh sách tĩnh trong file),
+chỉ crawl API khi env `EDUMAP_BOOKS_LIVE=1` → production dùng sách tĩnh.
+Nay: **crawl OpenLibrary là mặc định** (`EDUMAP_BOOKS_LIVE` default `"1"`); hardcode
+chỉ còn khi đặt `=0` (offline test). Import `SUBJECTS` (18 chủ đề) + `_is_relevant`
+từ `openlibrary_seed.py`; relevance filter loại sách hư cấu bị gắn nhầm tag.
+Kiểm chứng dry-run: **173 sách thật** từ 18 chủ đề + 11 thư viện.
+
+**2. `migrations/all_migrations.sql` (MỚI) — gộp 14 file.** Thứ tự:
+`add_missing_indexes` → `schema_fixes` → `analytics_setup` →
+`add_content_provenance_columns` → `add_scholarship_owner` →
+`ensure_uuid_id_defaults` → `consolidate_user_roles` → `fix_stale_content_status`
+→ `cleanup_synthetic_education_stats` → `seed_scholarships` → `seed_career_paths`
+→ `seed_gamification` → `seed_overpass_locations` → `seed_openlibrary_books`.
+273 KB, 561 statement, header mỗi phần ghi nguồn + số dòng.
+Kiểm chứng: 191 câu đều dùng `CREATE ... IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`
+→ idempotent; mọi phần kết thúc bằng `;`; 30 `$$` (15 DO block, chẵn).
+`consolidate_user_roles_rollback.sql` **không** gộp (chỉ dùng khi rollback).
+
+**3. `.github/workflows/crawl-nightly.yml`**: thay 2 lệnh psql riêng
+(`add_content_provenance_columns` + `seed_overpass_locations`) bằng 1 lệnh
+`-f backend/src/database/migrations/all_migrations.sql`.
+
+**Cách chạy (một lần trên Supabase):**
+```
+pg_dump -Fc "$SUPABASE_URL" > backup.dump      # bắt buộc trước
+psql "$SUPABASE_URL" -f backend/src/database/migrations/all_migrations.sql
+```

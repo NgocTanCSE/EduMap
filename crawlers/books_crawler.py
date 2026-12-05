@@ -10,6 +10,12 @@ from typing import List, Dict
 
 from crawl_scope import crawl_years, year_scope_range, LOCATION_LAYERS
 
+try:
+    from openlibrary_seed import SUBJECTS as LIVE_SUBJECTS, _is_relevant
+except Exception:
+    LIVE_SUBJECTS = {}
+    _is_relevant = None
+
 COVER_BASE = "https://covers.openlibrary.org/b/OLID"
 
 
@@ -21,12 +27,13 @@ class BooksCrawler:
         self.books_data = []
 
     def search_openlibrary_books(self, subject: str, limit: int = 20) -> List[Dict]:
+        """Crawl sống từ OpenLibrary API (MẶC ĐỊNH).
+
+        Snapshot hardcoded chỉ dùng khi `EDUMAP_BOOKS_LIVE=0` (offline test) vì
+        nó là dữ liệu tĩnh, không phản ánh catalog hiện tại. Filter relevance
+        loại sách hư cấu bị gắn nhầm tag (xem openlibrary_seed._is_relevant).
         """
-        Tìm sách theo chủ đề. Mặc định dùng snapshot hardcoded (nhanh, offline,
-        không bị rate-limit). Để bật crawl sống thực tế từ OpenLibrary API,
-        bật biến môi trường EDUMAP_BOOKS_LIVE=1.
-        """
-        if os.getenv("EDUMAP_BOOKS_LIVE", "").lower() in ("1", "true", "yes"):
+        if os.getenv("EDUMAP_BOOKS_LIVE", "1").lower() in ("1", "true", "yes", ""):
             try:
                 url = f"{self.openlibrary_base}/subjects/{subject.lower()}.json?limit={limit}"
                 resp = requests.get(url, headers={"User-Agent": "EduMapBooks/1.0", "Accept": "application/json"}, timeout=15)
@@ -34,6 +41,8 @@ class BooksCrawler:
                     data = resp.json()
                     books = []
                     for work in data.get("works", []):
+                        if _is_relevant is not None and not _is_relevant(work, subject.lower()):
+                            continue
                         title = work.get("title", "")
                         authors = ", ".join(a.get("name", "") for a in work.get("authors", []))
                         link = f"{self.openlibrary_base}{work.get('key', '')}"
@@ -102,7 +111,7 @@ class BooksCrawler:
         (crawl_years). Location scope: sách giáo dục cho toàn VN + ĐNA, tag
         location_scope='vietnam'.
         """
-        subjects = list(SUBJECT_BOOKS.keys())
+        subjects = list(LIVE_SUBJECTS.keys()) or list(SUBJECT_BOOKS.keys())
         all_books = []
         _CY = crawl_years()
         print(f"  [books] crawl_years={_CY} | layers={[l['label'] for l in LOCATION_LAYERS]}")
