@@ -81,6 +81,22 @@ const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
     NEED_CATEGORIES.map((option) => [option.value, option.label]),
 );
 
+type CampaignForm = {
+    title: string;
+    description: string;
+    target_amount: string;
+    start_date: string;
+    end_date: string;
+};
+
+const EMPTY_CAMPAIGN_FORM: CampaignForm = {
+    title: "",
+    description: "",
+    target_amount: "",
+    start_date: "",
+    end_date: "",
+};
+
 const EMPTY_NEED_FORM: NeedForm = {
     title: "",
     description: "",
@@ -149,6 +165,10 @@ function SponsorConsolePageInner() {
     const [loadingMatches, setLoadingMatches] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
 
+    const [campaignModal, setCampaignModal] = useState(false);
+    const [campaignForm, setCampaignForm] = useState<CampaignForm>(EMPTY_CAMPAIGN_FORM);
+    const [campaignErrors, setCampaignErrors] = useState<Record<string, string>>({});
+    const [campaignSubmitting, setCampaignSubmitting] = useState(false);
     const [needModal, setNeedModal] = useState(false);
     const [needForm, setNeedForm] = useState<NeedForm>(EMPTY_NEED_FORM);
     const [needErrors, setNeedErrors] = useState<Record<string, string>>({});
@@ -240,6 +260,43 @@ function SponsorConsolePageInner() {
         setNeedErrors({});
         setNeedForm(EMPTY_NEED_FORM);
         setNeedModal(true);
+    };
+
+    const openCampaignModal = () => {
+        setCampaignErrors({});
+        setCampaignForm(EMPTY_CAMPAIGN_FORM);
+        setCampaignModal(true);
+    };
+
+    const submitCampaign = async () => {
+        const errors: Record<string, string> = {};
+        if (!campaignForm.title.trim()) errors.title = "Vui lòng nhập tên chiến dịch.";
+        if (!campaignForm.description.trim()) errors.description = "Vui lòng mô tả chiến dịch.";
+        const target = Number(campaignForm.target_amount);
+        if (!campaignForm.target_amount || !Number.isFinite(target) || target <= 0) {
+            errors.target_amount = "Mục tiêu phải là số lớn hơn 0.";
+        }
+        setCampaignErrors(errors);
+        if (Object.keys(errors).length > 0) return;
+
+        setCampaignSubmitting(true);
+        try {
+            await donateService.createCampaign({
+                title: campaignForm.title.trim(),
+                description: campaignForm.description.trim(),
+                target_amount: target,
+                start_date: campaignForm.start_date || null,
+                end_date: campaignForm.end_date || null,
+            });
+            toast.success("Đã tạo chiến dịch quyên góp.");
+            setCampaignModal(false);
+            setCampaignForm(EMPTY_CAMPAIGN_FORM);
+            await loadCampaigns();
+        } catch (error: any) {
+            toast.error(error?.message || "Không tạo được chiến dịch.");
+        } finally {
+            setCampaignSubmitting(false);
+        }
     };
 
     const submitNeed = async () => {
@@ -592,12 +649,17 @@ function SponsorConsolePageInner() {
                             <div>
                                 <h2 className="h2-section">Chiến dịch gây quỹ đang mở</h2>
                                 <p className="text-xs text-foreground/55">
-                                    Danh sách chỉ đọc — ủng hộ được thực hiện trên trang quyên góp của bản đồ.
+                                    Đăng chiến dịch mới hoặc mở trang ủng hộ để theo dõi tiến độ.
                                 </p>
                             </div>
-                            <Link href="/map?tool=donate" className="form-button px-3">
-                                <Wallet className="h-4 w-4" /> Mở trang ủng hộ
-                            </Link>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button onClick={openCampaignModal}>
+                                    <Plus className="h-4 w-4" /> Tạo chiến dịch
+                                </Button>
+                                <Link href="/map?tool=donate" className="form-button px-3">
+                                    <Wallet className="h-4 w-4" /> Mở trang ủng hộ
+                                </Link>
+                            </div>
                         </div>
 
                         {loading ? (
@@ -826,6 +888,55 @@ function SponsorConsolePageInner() {
                             </button>
                             <Button className="flex-1" onClick={submitNeed} loading={submitting} loadingText="Đang đăng…">
                                 Đăng nhu cầu
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {campaignModal && (
+                <div className="fixed inset-0 z-modal flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
+                    <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6">
+                        <div className="mb-4 flex items-start justify-between gap-3">
+                            <div>
+                                <h3 className="text-lg font-bold">Tạo chiến dịch quyên góp</h3>
+                                <p className="text-xs text-foreground/55">Chiến dịch sẽ hiển thị trên bản đồ để người dùng ủng hộ.</p>
+                            </div>
+                            <button type="button" onClick={() => setCampaignModal(false)} aria-label="Đóng" className="form-button h-8 w-8 p-0">
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <div className="space-y-3">
+                            <label className="block space-y-1.5">
+                                <span className="label-form">Tên chiến dịch</span>
+                                <input value={campaignForm.title} onChange={(e) => setCampaignForm({ ...campaignForm, title: e.target.value })} className="form-input" placeholder="Ví dụ: Trao 100 suất học bổng" />
+                                {campaignErrors.title && <span className="text-[11px] text-destructive">{campaignErrors.title}</span>}
+                            </label>
+                            <label className="block space-y-1.5">
+                                <span className="label-form">Mục tiêu (VNĐ)</span>
+                                <input type="number" value={campaignForm.target_amount} onChange={(e) => setCampaignForm({ ...campaignForm, target_amount: e.target.value })} className="form-input" placeholder="50000000" />
+                                {campaignErrors.target_amount && <span className="text-[11px] text-destructive">{campaignErrors.target_amount}</span>}
+                            </label>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <label className="block space-y-1.5">
+                                    <span className="label-form">Bắt đầu</span>
+                                    <input type="date" value={campaignForm.start_date} onChange={(e) => setCampaignForm({ ...campaignForm, start_date: e.target.value })} className="form-input" />
+                                </label>
+                                <label className="block space-y-1.5">
+                                    <span className="label-form">Kết thúc</span>
+                                    <input type="date" value={campaignForm.end_date} onChange={(e) => setCampaignForm({ ...campaignForm, end_date: e.target.value })} className="form-input" />
+                                </label>
+                            </div>
+                            <label className="block space-y-1.5">
+                                <span className="label-form">Mô tả</span>
+                                <textarea rows={4} value={campaignForm.description} onChange={(e) => setCampaignForm({ ...campaignForm, description: e.target.value })} className="form-textarea" placeholder="Mục đích, đối tượng thụ hưởng, cách sử dụng quỹ…" />
+                                {campaignErrors.description && <span className="text-[11px] text-destructive">{campaignErrors.description}</span>}
+                            </label>
+                        </div>
+                        <div className="mt-5 flex justify-end gap-2">
+                            <Button variant="outline" onClick={() => setCampaignModal(false)}>Hủy</Button>
+                            <Button onClick={submitCampaign} disabled={campaignSubmitting}>
+                                {campaignSubmitting && <Loader2 className="h-4 w-4 animate-spin" />} Tạo chiến dịch
                             </Button>
                         </div>
                     </div>

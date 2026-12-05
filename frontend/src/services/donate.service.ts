@@ -67,6 +67,42 @@ class DonateService {
             throw error;
         }
     }
+    async createCampaign(payload: {
+        title: string;
+        description: string;
+        target_amount: number;
+        start_date?: string | null;
+        end_date?: string | null;
+        latitude?: string | null;
+        longitude?: string | null;
+    }): Promise<DonationCampaign> {
+        const token = authService.getAccessToken();
+        if (!payload.title.trim())
+            throw new Error('Tên chiến dịch không được để trống');
+        if (!Number.isFinite(payload.target_amount) || payload.target_amount <= 0)
+            throw new Error('Mục tiêu quyên góp phải lớn hơn 0');
+        const response = await fetch(`${this.API_URL}/campaigns`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+                title: payload.title.trim(),
+                description: payload.description ?? '',
+                target_amount: String(payload.target_amount),
+                start_date: payload.start_date || null,
+                end_date: payload.end_date || null,
+                latitude: payload.latitude || null,
+                longitude: payload.longitude || null,
+            }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            throw new Error((data as any)?.message || 'Không tạo được chiến dịch quyên góp');
+        }
+        return unwrapApiResponse<DonationCampaign>(data);
+    }
     async processDonation(campaign_id: string, amount: number, is_anonymous: boolean): Promise<DonationResponse> {
         const token = authService.getAccessToken();
         if (!campaign_id)
