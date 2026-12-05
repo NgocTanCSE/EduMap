@@ -619,3 +619,145 @@ pub async fn crawl_map(
         "degraded": true,
     }))))
 }
+// ---------------------------------------------------------------------------
+// Analytics (real counts + provenance)
+// ---------------------------------------------------------------------------
+
+const DB_ANALYTICS_CONTENT_COUNTS: &str = r#"
+SELECT
+    (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL)                   AS users,
+    (SELECT COUNT(*) FROM map_points WHERE deleted_at IS NULL)              AS map_points,
+    (SELECT COUNT(*) FROM locations)                                       AS locations,
+    (SELECT COUNT(*) FROM scholarships WHERE deleted_at IS NULL)            AS scholarships,
+    (SELECT COUNT(*) FROM events)                                          AS events,
+    (SELECT COUNT(*) FROM donation_campaigns)                              AS campaigns,
+    (SELECT COUNT(*) FROM donations)                                       AS donations,
+    (SELECT COUNT(*) FROM posts)                                           AS posts,
+    (SELECT COUNT(*) FROM learning_materials WHERE deleted_at IS NULL)      AS materials,
+    (SELECT COUNT(*) FROM internships)                                     AS internships,
+    (SELECT COUNT(*) FROM jobs)                                            AS jobs,
+    (SELECT COUNT(*) FROM opportunities)                                    AS opportunities
+"#;
+
+const DB_ANALYTICS_POI_BY_CATEGORY: &str = r#"
+SELECT COALESCE(type_id, 0) AS type_id, COUNT(*) AS c
+FROM map_points WHERE deleted_at IS NULL
+GROUP BY COALESCE(type_id, 0) ORDER BY c DESC
+"#;
+
+const DB_ANALYTICS_SOURCE_COVERAGE: &str = r#"
+SELECT
+    (SELECT COUNT(*) FROM map_points WHERE deleted_at IS NULL) AS poi_total,
+    (SELECT COUNT(*) FROM map_points WHERE deleted_at IS NULL
+       AND to_jsonb(map_points)->>'source_url' IS NOT NULL) AS poi_sourced,
+    (SELECT COUNT(*) FROM locations) AS loc_total,
+    (SELECT COUNT(*) FROM locations WHERE source_url IS NOT NULL) AS loc_sourced,
+    (SELECT COUNT(*) FROM scholarships WHERE deleted_at IS NULL) AS sch_total,
+    (SELECT COUNT(*) FROM scholarships WHERE deleted_at IS NULL
+       AND source_url IS NOT NULL) AS sch_sourced,
+    (SELECT COUNT(*) FROM education_stats) AS edu_total,
+    (SELECT COUNT(*) FROM education_stats WHERE source IS NOT NULL AND source <> '') AS edu_sourced
+"#;
+
+const DB_ANALYTICS_DAILY: &str = r#"
+SELECT CAST(created_at AS DATE)::text AS day, COUNT(*) AS c
+FROM (
+    SELECT created_at FROM posts
+    UNION ALL
+    SELECT created_at FROM donations
+    UNION ALL
+    SELECT created_at FROM learning_materials
+) t
+WHERE created_at >= NOW() - INTERVAL '30 days'
+GROUP BY 1 ORDER BY 1
+"#;
+
+const DB_ANALYTICS_ROLES: &str = r#"
+SELECT role::text AS role, COUNT(*) AS c FROM users
+WHERE deleted_at IS NULL GROUP BY 1 ORDER BY c DESC
+"#;
+
+/// `GET /api/admin/analytics` — thống kê vận hành từ dữ liệu THẬT.
+/// Mỗi nhóm trả kèm provenance: bao nhiêu bản ghi có nguồn / tổng.
+pub async fn get_analytics(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
+
+    let counts = crate::db::query(DB_ANALYTICS_CONTENT_COUNTS)
+        .fetch_one(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    let coverage = crate::db::query(DB_ANALYTICS_SOURCE_COVERAGE)
+        .fetch_one(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    let poi_rows = crate::db::query(DB_ANALYTICS_POI_BY_CATEGORY)
+        .fetch_all(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    let role_rows = crate::db::query(DB_ANALYTICS_ROLES)
+        .fetch_all(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    let daily_rows = crate::db::query(DB_ANALYTICS_DAILY)
+        .fetch_all(pool.db())
+        .await
+        .unwrap_or_default();
+
+    let categories: Vec<serde_json::Value> = poi_rows
+        .iter()
+        .map(|row| serde_json::json!({
+            "type_id": crate::db::int(&row, "type_id"),
+            "count": crate::db::int(&row, "c"),
+        }))
+        .collect();
+
+    let roles: Vec<serde_json::Value> = role_rows
+        .iter()
+        .map(|row| serde_json::json!({
+            "role": crate::db::text(&row, "role"),
+            "count": crate::db::int(&row, "c"),
+        }))
+        .collect();
+
+    let daily: Vec<serde_json::Value> = daily_rows
+        .iter()
+        .map(|row| serde_json::json!({
+            "day": crate::db::opt_text(&row, "day"),
+            "count": crate::db::int(&row, "c"),
+        }))
+        .collect();
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "content": {
+            "users": crate::db::int(&counts, "users"),
+            "map_points": crate::db::int(&counts, "map_points"),
+            "locations": crate::db::int(&counts, "locations"),
+            "scholarships": crate::db::int(&counts, "scholarships"),
+            "events": crate::db::int(&counts, "events"),
+            "campaigns": crate::db::int(&counts, "campaigns"),
+            "donations": crate::db::int(&counts, "donations"),
+            "posts": crate::db::int(&counts, "posts"),
+            "materials": crate::db::int(&counts, "materials"),
+            "internships": crate::db::int(&counts, "internships"),
+            "jobs": crate::db::int(&counts, "jobs"),
+            "opportunities": crate::db::int(&counts, "opportunities"),
+        },
+        "provenance": {
+            "poi": { "sourced": crate::db::int(&coverage, "poi_sourced"), "total": crate::db::int(&coverage, "poi_total") },
+            "locations": { "sourced": crate::db::int(&coverage, "loc_sourced"), "total": crate::db::int(&coverage, "loc_total") },
+            "scholarships": { "sourced": crate::db::int(&coverage, "sch_sourced"), "total": crate::db::int(&coverage, "sch_total") },
+            "education_stats": { "sourced": crate::db::int(&coverage, "edu_sourced"), "total": crate::db::int(&coverage, "edu_total") },
+        },
+        "categories": categories,
+        "roles": roles,
+        "daily": daily,
+    }))))
+}

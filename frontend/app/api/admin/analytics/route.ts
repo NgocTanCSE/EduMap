@@ -1,0 +1,24 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getBackendUrl } from '@/src/lib/api-config';
+import { unwrapApiResponse } from '@/src/lib/api-utils';
+
+export async function GET(req: NextRequest) {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+        return NextResponse.json({ message: 'Bạn cần đăng nhập để xem thống kê.' }, { status: 401 });
+    }
+    try {
+        const response = await fetch(`${getBackendUrl()}/admin/analytics`, {
+            headers: { 'Content-Type': 'application/json', 'Authorization': authHeader },
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            return NextResponse.json({ message: (data as any)?.message || 'Không thể tải thống kê' }, { status: response.status });
+        }
+        return NextResponse.json(unwrapApiResponse(data));
+    }
+    catch (error) {
+        console.error('API Route Error:', error);
+        return NextResponse.json({ message: 'Lỗi kết nối tới dịch vụ thống kê' }, { status: 500 });
+    }
+}

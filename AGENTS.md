@@ -3520,3 +3520,44 @@ Runtime truth = host sau deploy.
 **Nợ ghi nhận (cần BE mới, chưa làm):** gửi email thật cần thêm mail client trong
 Rust (lettre) + SMTP secret; 2FA UI bật/tắt trong `/profile` (BE đã có
 `/api/auth/2fa/generate` + `verify`).
+
+### 40.12 Trang /admin/analytics với dữ liệu thật (2026-12-06)
+
+**Bối cảnh:** panel bản đồ hiện chỉ hiện **8 tool**; 5 tool "Phân tích"
+(`data-hunter`, `gap-predictor`, `resource-optimizer`, `geo-vision`,
+`survey-planner`) đã archive khỏi UI từ §22 nhưng code + API vẫn giữ
+(`ARCHIVED_TOOL_META`) — đúng thiết kế "archived ≠ xoá".
+
+**`/admin/analytics` không tồn tại** (menu admin không trỏ tới, gõ URL = 404).
+Chủ repo yêu cầu tạo **không mock**.
+
+**Backend** `admin.rs::get_analytics` → `GET /api/admin/analytics`
+(guard `require_admin_db`):
+- `DB_ANALYTICS_CONTENT_COUNTS`: đếm thật 12 bảng (users, map_points, locations,
+  scholarships, events, donation_campaigns, donations, posts, learning_materials,
+  internships, jobs, opportunities).
+- `DB_ANALYTICS_POI_BY_CATEGORY`: `map_points` group by `type_id`.
+- `DB_ANALYTICS_SOURCE_COVERAGE`: provenance từng nguồn —
+  `map_points.source_url`, `locations.source_url`, `scholarships.source_url`,
+  `education_stats.source` → trả `{sourced, total}` mỗi nhóm.
+- `DB_ANALYTICS_DAILY`: UNION posts/donations/learning_materials 30 ngày gần nhất.
+- `DB_ANALYTICS_ROLES`: users group by role.
+Mọi query đọc qua `crate::db::query` + `db::int/text` (§24), không `query!`.
+
+**Frontend:** `app/admin/analytics/page.tsx` + BFF `app/api/admin/analytics/route.ts`
+(401 khi thiếu token). Trang hiển thị: 8 stat card (số đếm thật), điểm bản đồ theo
+loại (thanh tỉ lệ), **độ phủ nguồn dữ liệu** (sourced/total + %), hoạt động 30 ngày
+(bar chart SVG thuần), người dùng theo vai trò. **Không một con số nào được bịa**:
+- Nếu `education_stats.sourced === 0` → hiện cảnh báo amber "chỉ số giáo dục chưa
+  có nguồn chính thức nên KHÔNG hiển thị" + nhắc chạy `cleanup_synthetic_education_stats.sql`
+  (đúng thực trạng production: 60 dòng, 0 nguồn).
+- Không hiển thị metric_value của education_stats (vì 60/60 không nguồn = dữ liệu bịa §26).
+
+Menu admin (`app/admin/layout.tsx`): thêm mục "Thống kê" → `/admin/analytics`
+(icon `BarChart3`).
+
+**Dọn dẹp:** xoá `backend/target/` (5,2 GB) — không tracked (`.gitignore:100`),
+không cần cho deploy (Render build từ `backend/Dockerfile`), repo còn 160 MB.
+
+Kiểm chứng: parse OK 3 file FE, tsc scoped 0 lỗi thật, Rust balanced, 9/9 bảng SQL
+tồn tại, 3 cột `created_at` + `users.deleted_at` tồn tại.

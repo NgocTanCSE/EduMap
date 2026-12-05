@@ -246,6 +246,7 @@ pub fn create_router(pool: DbPool) -> Router {
     // skips those routes joins `PUBLIC_PATHS`.
     let admin_routes = Router::new()
         .route("/api/admin/dashboard", get(admin::get_stats))
+        .route("/api/admin/analytics", get(admin::get_analytics))
         .route("/api/admin/users", get(admin::get_users))
         .route("/api/admin/users/{id}", get(admin::get_user_by_id).delete(admin::soft_delete_user))
         .route("/api/admin/users/{id}/status", put(admin::update_user_status))

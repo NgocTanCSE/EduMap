@@ -2,10 +2,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Users, Shield, Activity, LayoutDashboard, Settings, LogOut, ChevronRight, Globe, Lock, Database, BrainCircuit, Menu, X } from 'lucide-react';
+import { Users, Shield, Activity, BarChart3, LayoutDashboard, Settings, LogOut, ChevronRight, Globe, Lock, Database, BrainCircuit, Menu, X } from 'lucide-react';
 import { authService } from '../../src/services/auth.service';
 const menuItems = [
     { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Thống kê', href: '/admin/analytics', icon: BarChart3 },
     { name: 'Người dùng', href: '/admin/users', icon: Users },
     { name: 'Vai trò & Quyền', href: '/admin/roles', icon: Shield },
     { name: 'Nhật ký hệ thống', href: '/admin/reports', icon: Activity },
