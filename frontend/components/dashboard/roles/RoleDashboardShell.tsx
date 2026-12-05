@@ -86,7 +86,7 @@ export function RoleDashboardShell({
     return (
         <div className={isDrawer ? "space-y-4" : "space-y-6"}>
             <section
-                className={`rounded-[22px] border border-border bg-card shadow-orvel ${
+                className={`relative overflow-hidden rounded-[22px] border border-border bg-card shadow-orvel ${
                     isDrawer ? "p-5" : "p-6 sm:p-8"
                 }`}
             >
@@ -151,7 +151,7 @@ export function RoleDashboardShell({
                         <div
                             key={stat.key}
                             style={{ animationDelay: `${statIndex * 90}ms` }}
-                            className="animate-stat-rise rounded-[22px] border border-border bg-card p-5 shadow-orvel transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-1 hover:ring-primary/20"
+                            className="animate-stat-rise rounded-[22px] border border-border bg-card p-4 shadow-orvel transition-shadow duration-300 hover:shadow-xl sm:p-5"
                         >
                             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
                                 <Icon className="h-4 w-4 text-primary" />
@@ -160,7 +160,7 @@ export function RoleDashboardShell({
                             <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                                 {stat.label}
                             </p>
-                            <p className="truncate text-[10px] text-muted-foreground/70">
+                            <p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground/70">
                                 {stat.subtext}
                             </p>
                         </div>
@@ -177,25 +177,25 @@ export function RoleDashboardShell({
                         <div
                             key={panel.id}
                             style={{ animationDelay: `${(index + config.stats.length) * 80}ms` }}
-                            className="animate-card-pop rounded-[22px] border border-border bg-card p-6 shadow-orvel transition-shadow duration-300 hover:shadow-lg"
+                            className="animate-card-pop min-w-0 rounded-[22px] border border-border bg-card p-5 shadow-orvel transition-shadow duration-300 hover:shadow-lg sm:p-6"
                         >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                                <div className="flex min-w-0 flex-1 items-center gap-3">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                                         <PanelIcon className="h-4 w-4" />
                                     </div>
-                                    <div>
-                                        <h2 className="text-base font-bold text-foreground">
+                                    <div className="min-w-0">
+                                        <h2 className="truncate text-base font-bold text-foreground">
                                             {panel.title}
                                         </h2>
-                                        <p className="text-xs text-muted-foreground">
+                                        <p className="line-clamp-2 text-xs text-muted-foreground">
                                             {panel.subtitle}
                                         </p>
                                     </div>
                                 </div>
                                 <Link
                                     href={panel.href}
-                                    className="shrink-0 text-xs font-semibold text-primary hover:underline"
+                                    className="shrink-0 self-start text-xs font-semibold text-primary hover:underline"
                                 >
                                     {panel.hrefLabel}
                                 </Link>
@@ -222,11 +222,11 @@ export function RoleDashboardShell({
                                             key={item.id}
                                             className="rounded-xl border border-border/70 bg-secondary/40 p-3.5 transition-colors hover:bg-secondary/70"
                                         >
-                                            <p className="line-clamp-1 text-sm font-semibold text-foreground">
+                                            <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">
                                                 {item.title}
                                             </p>
                                             {item.sub ? (
-                                                <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">
+                                                <p className="mt-0.5 line-clamp-2 break-words text-[11px] text-muted-foreground">
                                                     {item.sub}
                                                 </p>
                                             ) : null}

@@ -3457,3 +3457,33 @@ badge, mentor call end button), `bg-warning text-foreground` → `text-warning-f
 
 Kiểm chứng: 0 màu ngoài palette trong `app/` + `components/`, 17 file parse OK,
 Rust balanced, tsc scoped 0 lỗi thật.
+
+### 40.10 Fix vỡ layout card header→content (2026-12-05)
+
+Chủ repo báo: "từ card header đến content khá nhiều chỗ vỡ nội dung, chồng chéo
+chú thích", xảy ra ở **mọi role** với **cả 4 kiểu lỗi** (mảng sáng tràn, badge đè
+tiêu đề, chữ chú thích chồng/cắt, header dính content). Tìm được 4 nguyên nhân gốc:
+
+| # | Lỗi gốc | File | Hậu quả |
+|---|---|---|---|
+| 1 | `<section>` header có `absolute -right-24 -top-24 h-64 w-64 blur-3xl` (aura 256px) nhưng **thiếu `relative overflow-hidden`** | `components/dashboard/roles/RoleDashboardShell.tsx:88` | Quầng sáng 256px thoát khỏi card, đè chữ của phần content bên dưới → đúng triệu chứng "chồng chéo chú thích" |
+| 2 | `InteractiveGridPattern` dùng `pointer-events-auto` + `absolute inset-0` | `components/ui/magic/InteractiveGridPattern.tsx:24` | SVG phủ toàn card chặn click → nút/CTA trong hero card không bấm được |
+| 3 | `animate-stat-rise`/`animate-card-pop` dùng `animation-fill-mode: both` → giữ `transform: translateY(0) scale(1)` **vĩnh viễn** sau khi chạy | `tailwind.config.ts:59-60` | Ghi đè `hover:-translate-y-1` → hover không nhấc lên; đồng thời transform bị khoá có thể gây lệch/nhoè ở một số trình duyệt |
+| 4 | Panel header `flex items-start justify-between` (không `flex-wrap`, không `min-w-0`) | `RoleDashboardShell.tsx` | Tiêu đề dài + link "Xem tất cả" bên phải → chữ tràn/chen vào nhau; `truncate` subtext cắt mất nghĩa |
+
+**Đã sửa:**
+- `RoleDashboardShell`: `relative overflow-hidden` cho section header; panel header →
+  `flex-wrap ... min-w-0 flex-1` + `truncate` title + `line-clamp-2` subtitle; subtext
+  stat card `truncate` → `line-clamp-2 leading-snug`; card padding `p-4 sm:p-5` (mobile
+  gọn hơn, tránh chật 2 cột); `min-w-0` cho panel.
+- `InteractiveGridPattern`: `pointer-events-auto` → `pointer-events-none`.
+- `tailwind.config.ts`: `stat-rise`/`card-pop` `both` → `backwards`; `count-glow` bỏ
+  fill-mode.
+- 3 file modal role CRUD: `max-h-[90vh]` → `max-h-[90dvh]` (iOS Safari `vh` lớn hơn
+  viewport thật → modal bị cắt đáy).
+
+Giữ nguyên có chủ ý: `profile/page.tsx:-mt-12` (card đè cover) và
+`opportunities/page.tsx:-mx-6 -mt-6` (ảnh tràn viền) — đây là thiết kế, không phải lỗi.
+
+Kiểm chứng: parse OK 6 file, 0 `max-h-[9xvh]`, 0 `truncate text-[10px]` trong shell.
+Runtime truth = host sau deploy.

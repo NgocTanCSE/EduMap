@@ -56,10 +56,10 @@ const config: Config = {
         "slide-up": "slide-up 0.4s ease-out",
         "border-beam": "border-beam calc(var(--duration)*1s) infinite linear",
         "shimmer": "shimmer 2s linear infinite",
-        "stat-rise": "stat-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both",
-        "card-pop": "card-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "stat-rise": "stat-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards",
+        "card-pop": "card-pop 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards",
         "aura-pulse": "aura-pulse 3.2s ease-in-out infinite",
-        "count-glow": "count-glow 1.4s ease-out both",
+        "count-glow": "count-glow 1.4s ease-out",
       },
       keyframes: {
         "fade-in": { "0%": { opacity: "0" }, "100%": { opacity: "1" } },

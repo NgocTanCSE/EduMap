@@ -21,7 +21,7 @@ export function InteractiveGridPattern({ width = 40, height = 40, squares = [24,
     const handleMouseLeave = useCallback(() => {
         setHoveredSquare(null);
     }, []);
-    return (<svg width={width * horizontal} height={height * vertical} className={cn("pointer-events-auto absolute inset-0 h-full w-full stroke-border/40 [mask-image:radial-gradient(ellipse_at_center,white_30%,transparent_80%)]", className)} {...props}>
+    return (<svg width={width * horizontal} height={height * vertical} className={cn("pointer-events-none absolute inset-0 h-full w-full stroke-border/40 [mask-image:radial-gradient(ellipse_at_center,white_30%,transparent_80%)]", className)} {...props}>
       <g>
         {Array.from({ length: horizontal }).map((_, i) => Array.from({ length: vertical }).map((_, j) => {
             const key = `${i}-${j}`;

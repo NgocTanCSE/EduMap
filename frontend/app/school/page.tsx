@@ -676,7 +676,7 @@ function SchoolConsolePageInner() {
 
             {scholarshipModal && (
                 <div className="fixed inset-0 z-modal flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-                    <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6">
+                    <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6">
                         <div className="mb-4 flex items-start justify-between gap-3">
                             <div>
                                 <h3 className="text-lg font-bold">
@@ -803,7 +803,7 @@ function SchoolConsolePageInner() {
 
             {eventModal && (
                 <div className="fixed inset-0 z-modal flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-                    <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6">
+                    <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-6">
                         <div className="mb-4 flex items-start justify-between gap-3">
                             <div>
                                 <h3 className="text-lg font-bold">
