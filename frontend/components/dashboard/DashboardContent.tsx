@@ -222,7 +222,7 @@ export function DashboardContent({ variant = "page" }: {
                   </div>
                   <span className="text-xs font-bold tracking-tight text-foreground">EduMap Biên Hòa</span>
                 </div>
-                <div className="h-5 w-8 rounded bg-primary/20 border border-primary/40 flex items-center justify-center text-[9px] font-mono font-bold text-primary">
+                <div className="h-5 w-8 rounded bg-primary/20 border border-primary/40 flex items-center justify-center text-[10px] font-mono font-bold text-primary">
                   CHIP
                 </div>
               </div>

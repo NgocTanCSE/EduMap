@@ -120,18 +120,18 @@ export default function ImpactMeasurementPage() {
                 const y = pad + innerH - t * innerH;
                 return (<g key={t}>
               <line x1={pad} y1={y} x2={pad + innerW} y2={y} stroke="#e5e71f2" strokeWidth={1}/>
-              <text x={pad - 4} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[9px]">{fmtPct(t)}</text>
+              <text x={pad - 4} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[11px]">{fmtPct(t)}</text>
             </g>);
             })}
         <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
         <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
         <rect x={pad} y={pad + innerH - beforeH} width={barW} height={beforeH} rx={3} className="fill-amber-400/80"/>
-        <text x={pad + barW / 2} y={pad + innerH - beforeH - 4} textAnchor="middle" className="fill-foreground text-[9px] font-medium">{fmtPct(b?.access_rate)}</text>
-        <text x={pad + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[9px]">Trước</text>
+        <text x={pad + barW / 2} y={pad + innerH - beforeH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(b?.access_rate)}</text>
+        <text x={pad + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Trước</text>
         <rect x={pad + gap} y={pad + innerH - afterH} width={barW} height={afterH} rx={3} className="fill-sky-400/90"/>
-        <text x={pad + gap + barW / 2} y={pad + innerH - afterH - 4} textAnchor="middle" className="fill-foreground text-[9px] font-medium">{fmtPct(a?.access_rate)}</text>
-        <text x={pad + gap + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[9px]">Sau</text>
-        <text x={pad - 8} y={pad - 6} textAnchor="middle" className="fill-muted-foreground text-[9px]" transform={`rotate(-90 ${pad - 8} ${pad - 6})`}>Tỉ lệ tiếp cận</text>
+        <text x={pad + gap + barW / 2} y={pad + innerH - afterH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(a?.access_rate)}</text>
+        <text x={pad + gap + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Sau</text>
+        <text x={pad - 8} y={pad - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]" transform={`rotate(-90 ${pad - 8} ${pad - 6})`}>Tỉ lệ tiếp cận</text>
       </svg>);
     };
     const TrendSvg = () => {
@@ -158,11 +158,11 @@ export default function ImpactMeasurementPage() {
             })}
         <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
         <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
-        <text x={pad} y={pad - 6} className="fill-muted-foreground text-[9px]">Tích lũy cơ sở giáo dục</text>
-        {trendPoints.map((p, i) => (<text key={(p as any).month} x={x(i)} y={pad + innerH + 12} textAnchor="middle" className="fill-muted-foreground text-[8px]">
+        <text x={pad} y={pad - 6} className="fill-muted-foreground text-[11px]">Tích lũy cơ sở giáo dục</text>
+        {trendPoints.map((p, i) => (<text key={(p as any).month} x={x(i)} y={pad + innerH + 12} textAnchor="middle" className="fill-muted-foreground text-[10px]">
             {(p as any).month}
           </text>))}
-        <text x={pad + innerW} y={pad - 6} textAnchor="end" className="fill-muted-foreground text-[9px]">
+        <text x={pad + innerW} y={pad - 6} textAnchor="end" className="fill-muted-foreground text-[11px]">
           Tăng trưởng {fmtPct(report?.trend?.growth_rate_pct, 1)}
         </text>
       </svg>);
@@ -173,7 +173,7 @@ export default function ImpactMeasurementPage() {
             return (<svg width="140" height="140" viewBox="0 0 140 140">
         <circle cx={70} cy={70} r={54} fill="none" stroke="#e5e71f3" strokeWidth="12"/>
         <text x={70} y={70} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground font-bold text-xl">—</text>
-        <text x={70} y={88} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[9px]">Chưa có baseline</text>
+        <text x={70} y={88} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[11px]">Chưa có baseline</text>
       </svg>);
         }
         const pct = Math.max(-100, Math.min(100, raw));
@@ -189,7 +189,7 @@ export default function ImpactMeasurementPage() {
         <circle cx={cx} cy={cy} r={r} fill="none" stroke={track} strokeWidth="12"/>
         <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="12" strokeDasharray={`${len} ${len}`} strokeDashoffset={off} transform={`rotate(180 ${cx} ${cy})`} strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.6s ease" }}/>
         <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-bold text-2xl">{sign}{Math.round(pct)}%</text>
-        <text x={cx} y={cy + 18} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[9px]">Cải thiện phủ sóng</text>
+        <text x={cx} y={cy + 18} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[11px]">Cải thiện phủ sóng</text>
       </svg>);
     };
     const applyBbox = () => {
@@ -214,7 +214,7 @@ export default function ImpactMeasurementPage() {
           <button onClick={fetchReport} disabled={loading || !user} className="inline-flex items-center justify-center rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2.5 text-xs font-bold shadow-sm transition-all disabled:opacity-50">
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`}/>
             Làm mới báo cáo
-            {fromCache && !loading && (<span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-accent/20 text-accent text-[9px] font-bold uppercase">
+            {fromCache && !loading && (<span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-accent/20 text-accent text-[11px] font-bold uppercase">
                 Tự động
               </span>)}
           </button>
@@ -228,23 +228,23 @@ export default function ImpactMeasurementPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div>
             <label className="text-[10px] text-muted-foreground font-semibold block mb-1">Vĩ độ min</label>
-            <input type="number" step="0.001" placeholder="10.850" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-xs focus:border-primary outline-none" value={params.minLat ?? ""} onChange={e => setParams({ ...params, minLat: e.target.value ? +e.target.value : undefined })}/>
+            <input type="number" step="0.001" placeholder="10.850" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none" value={params.minLat ?? ""} onChange={e => setParams({ ...params, minLat: e.target.value ? +e.target.value : undefined })}/>
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground font-semibold block mb-1">Vĩ độ max</label>
-            <input type="number" step="0.001" placeholder="11.050" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-xs focus:border-primary outline-none" value={params.maxLat ?? ""} onChange={e => setParams({ ...params, maxLat: e.target.value ? +e.target.value : undefined })}/>
+            <input type="number" step="0.001" placeholder="11.050" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none" value={params.maxLat ?? ""} onChange={e => setParams({ ...params, maxLat: e.target.value ? +e.target.value : undefined })}/>
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground font-semibold block mb-1">Kinh độ min</label>
-            <input type="number" step="0.001" placeholder="106.750" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-xs focus:border-primary outline-none" value={params.minLng ?? ""} onChange={e => setParams({ ...params, minLng: e.target.value ? +e.target.value : undefined })}/>
+            <input type="number" step="0.001" placeholder="106.750" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none" value={params.minLng ?? ""} onChange={e => setParams({ ...params, minLng: e.target.value ? +e.target.value : undefined })}/>
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground font-semibold block mb-1">Kinh độ max</label>
-            <input type="number" step="0.001" placeholder="106.950" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-xs focus:border-primary outline-none" value={params.maxLng ?? ""} onChange={e => setParams({ ...params, maxLng: e.target.value ? +e.target.value : undefined })}/>
+            <input type="number" step="0.001" placeholder="106.950" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none" value={params.maxLng ?? ""} onChange={e => setParams({ ...params, maxLng: e.target.value ? +e.target.value : undefined })}/>
           </div>
           <div>
             <label className="text-[10px] text-muted-foreground font-semibold block mb-1">Ngày triển khai</label>
-            <input type="date" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-xs focus:border-primary outline-none" value={params.deploymentDate ?? ""} onChange={e => setParams({ ...params, deploymentDate: e.target.value })}/>
+            <input type="date" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none" value={params.deploymentDate ?? ""} onChange={e => setParams({ ...params, deploymentDate: e.target.value })}/>
           </div>
           <div className="flex items-end">
             <button onClick={applyBbox} type="button" className="w-full h-9 px-3 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-all flex items-center justify-center gap-1.5 border border-primary/20">
@@ -357,7 +357,7 @@ export default function ImpactMeasurementPage() {
             </div>
 
             
-            <div className="grid grid-cols-3 gap-3 mb-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
               <div className="bg-muted/40 p-3.5 rounded-xl border border-border/60 text-center">
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">Trước</span>
                 <span className="text-lg sm:text-2xl font-bold text-foreground">{fmtNumber(report.people_in_radius?.before)}</span>

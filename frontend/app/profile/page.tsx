@@ -346,7 +346,7 @@ export default function ProfilePage() {
                       </div>
                       <p className="text-xs font-bold text-foreground truncate w-full">{b.badge?.name || 'Huy hiệu'}</p>
                       <p className="text-[10px] text-muted-foreground line-clamp-2 mt-1">{b.badge?.description || 'Thành tích đạt được'}</p>
-                      <span className="text-[9px] text-primary/80 mt-2 block font-medium">
+                      <span className="text-[10px] text-primary/80 mt-2 block font-medium">
                         {new Date(b.earned_at).toLocaleDateString('vi-VN')}
                       </span>
                     </div>))}

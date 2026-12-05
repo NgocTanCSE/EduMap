@@ -178,7 +178,7 @@ export default function DonationDetailPage({ params }: {
               </div>
 
               <div className="space-y-2">
-                <input type="text" value={customAmount} onChange={e => setCustomAmount(e.target.value)} placeholder="Số tiền khác (VNĐ)..." className="w-full bg-card border border-border rounded-xl py-3 px-4 text-sm focus:border-primary outline-none text-primary"/>
+                <input type="text" value={customAmount} onChange={e => setCustomAmount(e.target.value)} placeholder="Số tiền khác (VNĐ)..." className="w-full bg-card border border-border rounded-xl py-3 px-4 text-base sm:text-sm focus:border-primary outline-none text-primary"/>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox checked={isAnonymous} onCheckedChange={(v) => setIsAnonymous(v)} className="bg-card"/>
                   <span className="text-[10px] text-muted-foreground/65">

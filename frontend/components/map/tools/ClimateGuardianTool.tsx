@@ -146,16 +146,16 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
         <div>
           <label className="text-sm font-medium text-foreground">Vùng (bounding box)</label>
           <div className="grid grid-cols-2 gap-2 mt-1">
-            <input type="number" step="0.001" value={bbox.minLat} onChange={(e) => setBbox({ ...bbox, minLat: clampBboxValue(e.target.value, -90, 90, bbox.minLat) })} className="form-input text-xs" placeholder="minLat"/>
-            <input type="number" step="0.001" value={bbox.maxLat} onChange={(e) => setBbox({ ...bbox, maxLat: clampBboxValue(e.target.value, -90, 90, bbox.maxLat) })} className="form-input text-xs" placeholder="maxLat"/>
-            <input type="number" step="0.001" value={bbox.minLng} onChange={(e) => setBbox({ ...bbox, minLng: clampBboxValue(e.target.value, -180, 180, bbox.minLng) })} className="form-input text-xs" placeholder="minLng"/>
-            <input type="number" step="0.001" value={bbox.maxLng} onChange={(e) => setBbox({ ...bbox, maxLng: clampBboxValue(e.target.value, -180, 180, bbox.maxLng) })} className="form-input text-xs" placeholder="maxLng"/>
+            <input type="number" step="0.001" value={bbox.minLat} onChange={(e) => setBbox({ ...bbox, minLat: clampBboxValue(e.target.value, -90, 90, bbox.minLat) })} className="form-input text-base sm:text-xs" placeholder="minLat"/>
+            <input type="number" step="0.001" value={bbox.maxLat} onChange={(e) => setBbox({ ...bbox, maxLat: clampBboxValue(e.target.value, -90, 90, bbox.maxLat) })} className="form-input text-base sm:text-xs" placeholder="maxLat"/>
+            <input type="number" step="0.001" value={bbox.minLng} onChange={(e) => setBbox({ ...bbox, minLng: clampBboxValue(e.target.value, -180, 180, bbox.minLng) })} className="form-input text-base sm:text-xs" placeholder="minLng"/>
+            <input type="number" step="0.001" value={bbox.maxLng} onChange={(e) => setBbox({ ...bbox, maxLng: clampBboxValue(e.target.value, -180, 180, bbox.maxLng) })} className="form-input text-base sm:text-xs" placeholder="maxLng"/>
           </div>
         </div>
 
         <div>
           <label className="text-sm font-medium text-foreground">Ngày (tùy chọn)</label>
-          <input type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} className="form-select mt-1 text-sm"/>
+          <input type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} className="form-select mt-1 text-base sm:text-sm"/>
         </div>
 
         <button onClick={fetchRisk} disabled={loading} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 disabled:opacity-60">
@@ -234,10 +234,10 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <input type="number" step="0.001" value={altCenter.lat} onChange={(e) => setAltCenter({ ...altCenter, lat: clampBboxValue(e.target.value, -90, 90, altCenter.lat) })} className="form-input text-xs" placeholder="lat"/>
-          <input type="number" step="0.001" value={altCenter.lng} onChange={(e) => setAltCenter({ ...altCenter, lng: clampBboxValue(e.target.value, -180, 180, altCenter.lng) })} className="form-input text-xs" placeholder="lng"/>
-          <input type="number" step="1" value={altRadius} onChange={(e) => setAltRadius(Math.min(50, Math.max(1, parseInt(e.target.value) || 10)))} className="form-input text-xs" placeholder="km"/>
-          <select value={altCategory} onChange={(e) => setAltCategory(e.target.value)} className="form-select text-sm">
+          <input type="number" step="0.001" value={altCenter.lat} onChange={(e) => setAltCenter({ ...altCenter, lat: clampBboxValue(e.target.value, -90, 90, altCenter.lat) })} className="form-input text-base sm:text-xs" placeholder="lat"/>
+          <input type="number" step="0.001" value={altCenter.lng} onChange={(e) => setAltCenter({ ...altCenter, lng: clampBboxValue(e.target.value, -180, 180, altCenter.lng) })} className="form-input text-base sm:text-xs" placeholder="lng"/>
+          <input type="number" step="1" value={altRadius} onChange={(e) => setAltRadius(Math.min(50, Math.max(1, parseInt(e.target.value) || 10)))} className="form-input text-base sm:text-xs" placeholder="km"/>
+          <select value={altCategory} onChange={(e) => setAltCategory(e.target.value)} className="form-select text-base sm:text-sm">
             {CATEGORY_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
           </select>
         </div>
@@ -395,7 +395,7 @@ function ClimateGuardianOverlayMap({ result, points }: {
                       {formatPct(pct)} · {r.risk_level || "rất thấp"}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-1 text-[10px] text-muted-foreground/80">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[10px] text-muted-foreground/80">
                     <span>Ngập: {formatPct((r.flood_risk || 0) * 100)}</span>
                     <span>Thời tiết: {formatPct((r.weather_risk || 0) * 100)}</span>
                     <span>Tiếp cận: {formatPct((r.access_risk || 0) * 100)}</span>

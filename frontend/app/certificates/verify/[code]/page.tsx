@@ -95,7 +95,7 @@ export default function VerifyCertificatePage() {
                     </div>
                 </div>
 
-                {details.blockchain && (<div className="absolute bottom-8 left-8 text-left text-[8px] text-muted-foreground/60 font-mono max-w-xs">
+                {details.blockchain && (<div className="absolute bottom-8 left-8 text-left text-[10px] text-muted-foreground/60 font-mono max-w-xs">
                         <p>Secured on {details.blockchain.network}</p>
                         <p>Block: {details.blockchain.block_height}</p>
                         <p>Tx: {details.blockchain.tx_hash}</p>

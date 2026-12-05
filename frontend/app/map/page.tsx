@@ -215,7 +215,7 @@ function ToolTab({ tool, isActive, onClick, count, }: {
             : "border-border/60 bg-background/40 text-muted-foreground hover:border-primary/30 hover:bg-muted/40 hover:text-foreground"}`}>
       <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"}`}/>
       <span className="w-full break-words line-clamp-2">{tool.label}</span>
-      {showCount && (<span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[8px] font-bold text-destructive-foreground">
+      {showCount && (<span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
           {count}
         </span>)}
     </button>);
@@ -843,7 +843,7 @@ export default function MapPage() {
         <div className="flex h-full flex-col">
           <div className={menuTab === "map" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
             <div className="shrink-0 space-y-2 border-b border-border/70 p-3">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             <ToolTab tool={{
                 id: "home", label: "Tổng quan", longLabel: "Bản đồ chính",
                 icon: HomeIcon, description: "Duyệt POI, tìm kiếm, phân tích AI",

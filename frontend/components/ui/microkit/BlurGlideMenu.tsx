@@ -32,7 +32,7 @@ export function BlurGlideMenu({ items, className, activeId, onSelect, }: BlurGli
                     : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground")} title={item.label}>
             <Icon className={cn("h-5 w-5 transition-transform duration-200", isHovered && "scale-115", isActive && "scale-105")}/>
 
-            {item.badge !== undefined && (<span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-white shadow-sm">
+            {item.badge !== undefined && (<span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white shadow-sm">
                 {item.badge}
               </span>)}
           </button>);

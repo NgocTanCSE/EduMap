@@ -38,7 +38,8 @@ export default function AdminAuditLogsPage() {
 
         <div className="rounded-xl overflow-hidden border border-border bg-card/30">
           {loading ? (<div className="p-20 text-center text-muted-foreground/60">Đang tải dữ liệu...</div>) : (<>
-              <table className="w-full text-left border-collapse">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left border-collapse">
                 <thead>
                   <tr className="bg-card/50">
                     <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase">Thời gian</th>
@@ -84,6 +85,7 @@ export default function AdminAuditLogsPage() {
                     </tr>))}
                 </tbody>
               </table>
+              </div>
 
               <div className="p-6 border-t border-border flex justify-between items-center">
                 <p className="text-xs text-muted-foreground/60">

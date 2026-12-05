@@ -37,10 +37,10 @@ export function FocusInput({ value, onChange, placeholder = "Tìm kiếm...", sh
         <Icon className={cn("h-4 w-4 transition-transform duration-200", isFocused && "scale-110 text-primary")}/>
       </div>
 
-      <input ref={inputRef} type="text" value={value} onChange={(e) => onChange(e.target.value)} onFocus={() => setIsFocused(true)} onBlur={() => setIsFocused(false)} placeholder={placeholder} className="h-11 w-full bg-transparent pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground/60" {...props}/>
+      <input ref={inputRef} type="text" value={value} onChange={(e) => onChange(e.target.value)} onFocus={() => setIsFocused(true)} onBlur={() => setIsFocused(false)} placeholder={placeholder} className="h-11 w-full bg-transparent pr-3 text-base sm:text-sm text-foreground outline-none placeholder:text-muted-foreground/60" {...props}/>
 
       <div className="flex items-center gap-1.5 pr-3">
-        {value ? (<button type="button" onClick={handleClear} className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" aria-label="Xóa nội dung">
+        {value ? (<button type="button" onClick={handleClear} className="flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" aria-label="Xóa nội dung">
             <X className="h-3.5 w-3.5"/>
           </button>) : shortcut ? (<kbd className="pointer-events-none hidden items-center rounded border border-border/70 bg-secondary/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-sm sm:inline-flex">
             {shortcut}

@@ -112,14 +112,14 @@ export function ResourceOptimizerPanel({ viewport, result, onResult, loading, se
       <div className="space-y-3">
         <div>
           <label className="text-sm font-medium text-foreground">Ngân sách: {budgetMillion} triệu VND</label>
-          <select value={budgetMillion} onChange={(e) => setBudgetMillion(parseInt(e.target.value, 10))} className="form-select mt-1 w-full text-sm">
+          <select value={budgetMillion} onChange={(e) => setBudgetMillion(parseInt(e.target.value, 10))} className="form-select mt-1 w-full text-base sm:text-sm">
             {BUDGET_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
           </select>
         </div>
 
         <div>
           <label className="text-sm font-medium text-foreground">Bán kính phủ sóng</label>
-          <select value={coverageRadiusKm} onChange={(e) => setCoverageRadiusKm(parseFloat(e.target.value))} className="form-select mt-1 w-full text-sm">
+          <select value={coverageRadiusKm} onChange={(e) => setCoverageRadiusKm(parseFloat(e.target.value))} className="form-select mt-1 w-full text-base sm:text-sm">
             {COVERAGE_RADIUS_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
           </select>
           <p className="mt-1 text-[10px] text-muted-foreground/70">
@@ -129,7 +129,7 @@ export function ResourceOptimizerPanel({ viewport, result, onResult, loading, se
 
         <div>
           <label className="text-sm font-medium text-foreground">Bán kính vùng phân tích</label>
-          <select value={regionRadiusKm} onChange={(e) => setRegionRadiusKm(parseInt(e.target.value, 10))} className="form-select mt-1 w-full text-sm">
+          <select value={regionRadiusKm} onChange={(e) => setRegionRadiusKm(parseInt(e.target.value, 10))} className="form-select mt-1 w-full text-base sm:text-sm">
             {REGION_RADIUS_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
           </select>
           <p className="mt-1 text-[10px] text-muted-foreground/70">
@@ -181,7 +181,7 @@ export function ResourceOptimizerPanel({ viewport, result, onResult, loading, se
                   </div>
                   <span className="text-[10px] text-muted-foreground">{info.pct}% ngân sách</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-[10px] text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px] text-center">
                   <div>
                     <div className="font-bold text-base text-foreground">{planData.selected ?? 0}</div>
                     <div className="text-muted-foreground/60">Cơ sở chọn</div>

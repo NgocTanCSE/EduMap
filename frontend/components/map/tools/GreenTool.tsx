@@ -87,7 +87,7 @@ export function GreenPanel({ viewport, result, onResult, loading, setLoading, er
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center text-xs">
         <div className="p-2 rounded-lg bg-muted/20">
           <div className="font-bold text-green-600">{totalCarbon} kg</div>
           <div className="text-muted-foreground/60">CO₂ tiết kiệm</div>

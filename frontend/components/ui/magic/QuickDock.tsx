@@ -50,7 +50,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
     if (collapsed) {
-        return (<div className={cn("fixed bottom-5 z-40 transition-all duration-300", onMap ? "left-5" : "right-5", className)}>
+        return (<div className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] md:bottom-5 z-40 transition-all duration-300", onMap ? "left-5" : "right-5", className)}>
         <button onClick={() => setCollapsed(false)} className="flex h-11 w-11 items-center justify-center rounded-full border border-border/80 bg-card/90 text-primary shadow-pop backdrop-blur-xl transition-all duration-200 hover:scale-105 hover:bg-card" title="Mở thanh điều hướng" aria-label="Mở thanh điều hướng">
           <SlidersHorizontal className="h-5 w-5"/>
         </button>
@@ -58,7 +58,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
     }
     const avatar = user?.avatar_url || avatarFallback(user?.fullName);
     if (isMobile) {
-        return (<div className={cn("fixed bottom-3 left-3 z-40 w-[min(310px,calc(100vw-1.5rem))] transition-all duration-300", className)}>
+        return (<div className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] md:bottom-3 left-3 z-40 w-[min(310px,calc(100vw-1.5rem))] transition-all duration-300", className)}>
         <div className="overflow-hidden rounded-2xl border border-border/80 bg-card/95 shadow-pop backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-border/70 px-3 py-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Điều hướng</span>
@@ -129,7 +129,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         </div>
       </div>);
     }
-    return (<div className={cn("fixed bottom-5 z-40 flex items-center gap-2 transition-all duration-300", onMap
+    return (<div className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] md:bottom-5 z-40 flex items-center gap-2 transition-all duration-300", onMap
             ? "left-5"
             : "left-1/2 -translate-x-1/2 max-w-[calc(100vw-1.5rem)]", className)} style={onMap ? { maxWidth: "max(2.5rem, calc(100vw - var(--edumap-map-panel-w, 3.5rem) - 2.5rem))" } : undefined}>
       <Dock className="max-w-full overflow-x-auto scrollbar-hide shadow-pop border border-border/80 bg-card/90 backdrop-blur-xl">

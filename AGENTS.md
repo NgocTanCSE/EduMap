@@ -3248,3 +3248,53 @@ Chủ repo đổi quyết định so với §32.5 ("giữ mobile/") → **xoá h
 `git checkout <sha> -- mobile/` nếu cần).
 
 **Khôi phục:** `git revert <commit>` hoặc `git checkout <sha>~1 -- mobile/`.
+
+## 40. Responsive web (thay app mobile native) — 2026-12-05
+
+Sau khi xoá `mobile/` (§39), người dùng điện thoại **chỉ còn trình duyệt** → web
+phải tự lo mobile. Chủ repo chốt: **không PWA**, **có bottom nav**, **fix iOS autozoom**.
+
+### 40.1 Lỗi thật đã sửa
+
+| # | Lỗi | Vị trí | Fix |
+|---|---|---|---|
+| 1 | `maximumScale: 1` chặn pinch-zoom (vi phạm WCAG 1.4.4) | `app/layout.tsx:18` | Xoá — giữ `width: device-width`, `initialScale: 1` |
+| 2 | 3 bảng `admin/*` thiếu `overflow-x-auto` → tràn ngang cả trang | `admin/users` (760px), `admin/data-quality` (640px), `admin/reports` (640px) | Bọc `<div className="overflow-x-auto">` + `min-w-[N]` (pattern `analytics/trends:261`) |
+| 3 | `grid-cols-3` không breakpoint | `impact`, `admin/data-quality`, `donate/campaign/[id]`, `map`, 3 map tools | `grid-cols-2 sm:grid-cols-3` (giữ 3 cột khi nội dung ngắn: nút 100k/500k, tab ngắn, số liệu) |
+| 4 | Touch target 24px | `microkit/FocusInput:43` | `h-9 w-9 sm:h-6 sm:w-6` (36px mobile) |
+| 5 | `text-[8px]`/`text-[9px]` không đọc được | `impact` (12), `profile`, `map`, `certificates/verify`, `BlurGlideMenu`, `DashboardContent` | Tăng ≥`text-[10px]`; hiện **0** chỗ <10px |
+| 6 | iOS autozoom khi focus input | toàn app | `@media (max-width: 639px)` đặt `font-size: 16px` cho `input/textarea/select` (trừ checkbox/radio) |
+| 7 | QuickDock FAB đè BottomNav | `ui/magic/QuickDock.tsx` (3 vị trí `bottom-5`/`bottom-3`) | `bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] md:bottom-*` |
+
+### 40.2 BottomNav (mới)
+
+`components/ui/BottomNav.tsx` — `md:hidden`, `fixed inset-x-0 bottom-0 z-[55]`,
+`pb-[env(safe-area-inset-bottom)]` (iPhone notch). 5 mục hub:
+
+| Label | href | Icon |
+|---|---|---|
+| Bản đồ | `/map` | Map |
+| Học tập | `/scholarships` | GraduationCap |
+| Hướng nghiệp | `/career` | Briefcase |
+| Cộng đồng | `/community` | Users |
+| Trợ lý AI | `/ai-chat` | Sparkles |
+
+Active theo `usePathname()` (prefix match), `text-primary` + `stroke-[2.2]` +
+`aria-current="page"`. Touch target `min-h-[52px]` (chuẩn Apple ≥44px),
+`active:scale-[0.96]`. Token màu thuần, 0 màu ngoài palette.
+
+`AppLayout.tsx`: render `<BottomNav/>` trước `<QuickDock/>`; `#app-content` thêm
+`pb-16 md:pb-0` — **trừ `/map`** (map là `h-dvh overflow-hidden`, padding sẽ làm
+lệch tile và panel rail `absolute inset-y-0`).
+
+### 40.3 Đã kiểm tra
+- 19 file parse OK · CSS braces 0 · 0 `text-[8px]/[9px]` · 0 `maximumScale` ·
+  0 bảng thiếu `overflow-x-auto`.
+
+### 40.4 Nợ ghi nhận (chưa sửa)
+- **Màu ngoài token 60/30/10** còn 12 chỗ: `impact` (`bg-sky-400`),
+  `BookmarkButton` (`text-rose-*`), `MapComponent` (`text-sky-400`),
+  `SurveyPlannerTool` (×2), `GeoVisionTool` (sky ×5 + red ×2). Đợt sau gom về
+  `primary`/`success`/`danger`.
+- Bottom nav 5 mục chỉ phủ hub chính; hub phụ (features, admin) vẫn vào qua QuickDock.
+- Chưa test thật trên thiết bị — runtime truth = host sau deploy.

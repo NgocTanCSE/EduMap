@@ -346,7 +346,7 @@ export default function LanguageBridgePage() {
                 <button type="button" onClick={() => setShowGlossary(!showGlossary)} className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 mb-2">
                   <span>{showGlossary ? '− Ẩn bảng thuật ngữ' : '+ Thêm bảng thuật ngữ chuyên ngành (Glossary)'}</span>
                 </button>
-                {showGlossary && (<textarea value={glossaryText} onChange={(e) => setGlossaryText(e.target.value)} placeholder="VD:&#10;STEM: STEM&#10;AI: Trí tuệ nhân tạo&#10;EduMap: EduMap" rows={3} className="w-full p-3 bg-background border border-border rounded-xl text-xs focus:border-primary outline-none resize-none font-mono"/>)}
+                {showGlossary && (<textarea value={glossaryText} onChange={(e) => setGlossaryText(e.target.value)} placeholder="VD:&#10;STEM: STEM&#10;AI: Trí tuệ nhân tạo&#10;EduMap: EduMap" rows={3} className="w-full p-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none resize-none font-mono"/>)}
               </div>
 
               <button onClick={handleTranslate} disabled={translateLoading || !text.trim()} className="w-full py-3.5 rounded-xl bg-accent hover:bg-accent/90 text-accent-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50">

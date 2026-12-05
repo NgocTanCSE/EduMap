@@ -15,7 +15,6 @@ export const viewport: Viewport = {
     themeColor: "#E07A5F",
     width: "device-width",
     initialScale: 1,
-    maximumScale: 1,
 };
 export const metadata: Metadata = {
     title: "EduMap - Bản đồ Giáo dục Thông minh Biên Hòa",

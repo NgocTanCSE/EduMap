@@ -153,7 +153,7 @@ export default function AdminDataQualityPage() {
             </div>
 
             
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               <div className={`p-4 rounded-lg border ${PRIORITY_COLORS.high}`}>
                 <div className="text-xl font-bold">{report.summary.priority_breakdown.high}</div>
                 <div className="text-xs">Ưu tiên Cao</div>
@@ -173,7 +173,7 @@ export default function AdminDataQualityPage() {
         <div className="flex items-center gap-4 p-4 bg-card/30 rounded-xl border border-border">
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-muted-foreground"/>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="bg-card border border-border rounded-lg px-3 py-2 text-sm outline-none focus:border-primary">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="bg-card border border-border rounded-lg px-3 py-2 text-base sm:text-sm outline-none focus:border-primary">
               {CATEGORY_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>))}
@@ -189,7 +189,7 @@ export default function AdminDataQualityPage() {
 
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60"/>
-            <input type="text" placeholder="Tìm kiếm theo tên, địa chỉ, loại lỗi..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-card border border-border rounded-lg pl-10 pr-3 py-2 text-sm outline-none focus:border-primary"/>
+            <input type="text" placeholder="Tìm kiếm theo tên, địa chỉ, loại lỗi..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full bg-card border border-border rounded-lg pl-10 pr-3 py-2 text-base sm:text-sm outline-none focus:border-primary"/>
           </div>
 
           <button onClick={() => {
@@ -221,10 +221,10 @@ export default function AdminDataQualityPage() {
                 {filteredAnomalies.length} / {report?.summary.total_anomalies || 0} anomaly
               </span>
             </div>
-            <div className="overflow-y-auto max-h-[520px]">
+            <div className="overflow-x-auto overflow-y-auto max-h-[520px]">
               {filteredAnomalies.length === 0 ? (<div className="p-8 text-center text-muted-foreground/60">
                   Không tìm thấy anomaly nào phù hợp.
-                </div>) : (<table className="w-full text-sm">
+                </div>) : (<table className="w-full min-w-[640px] text-sm">
                   <thead className="bg-card/50 sticky top-0">
                     <tr>
                       <th className="text-left p-3 font-bold">Ưu tiên</th>

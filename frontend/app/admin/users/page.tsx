@@ -69,12 +69,12 @@ export default function AdminUsersPage() {
         <div className="flex flex-wrap gap-4 items-center p-4 rounded-xl bg-card/50 border border-border">
           <form onSubmit={handleSearch} className="flex-1 min-w-[300px] relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/45"/>
-            <input type="text" placeholder="Tìm kiếm theo tên hoặc email..." className="w-full bg-card border border-border rounded-lg py-3 pl-12 pr-4 text-sm outline-none focus:border-primary transition-colors" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
+            <input type="text" placeholder="Tìm kiếm theo tên hoặc email..." className="w-full bg-card border border-border rounded-lg py-3 pl-12 pr-4 text-base sm:text-sm outline-none focus:border-primary transition-colors" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}/>
           </form>
 
           <div className="flex items-center gap-2 bg-card border border-border rounded-lg px-4 py-2">
             <Filter className="w-4 h-4 text-muted-foreground/45"/>
-            <select className="bg-transparent text-sm outline-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select className="bg-transparent text-base sm:text-sm outline-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Tất cả trạng thái</option>
               <option value="active">Đang hoạt động</option>
               <option value="banned">Bị chặn</option>
@@ -89,7 +89,8 @@ export default function AdminUsersPage() {
 
         <div className="rounded-xl overflow-hidden border border-border bg-card/30">
           {loading ? (<div className="p-20 text-center text-muted-foreground/60">Đang tải dữ liệu...</div>) : (<>
-              <table className="w-full text-left border-collapse">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left border-collapse">
                 <thead>
                   <tr className="bg-card/50">
                     <th className="p-6 text-xs font-bold text-muted-foreground/60 uppercase">Người dùng</th>
@@ -141,6 +142,7 @@ export default function AdminUsersPage() {
                     </tr>))}
                 </tbody>
               </table>
+              </div>
 
               
               <div className="p-6 border-t border-border flex justify-between items-center">
