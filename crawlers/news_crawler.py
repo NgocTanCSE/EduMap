@@ -94,6 +94,64 @@ def _post_row(item: dict, bucket: str) -> dict:
     }
 
 
+def _event_row(item: dict) -> dict:
+    """Tin sự kiện/hội thảo → bảng `events`. Ngày bắt đầu không xác định thì bỏ
+    dòng (cột NOT NULL) — không bịa ngày (§27)."""
+    published = item["published_at"]
+    summary = clean_text(item.get("summary") or "")[:2500]
+    content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
+    start = published
+    return {
+        "title": item["title"][:255],
+        "description": content[:6000],
+        "type": "news",
+        "start_date": start,
+        "end_date": start,
+        "status": "upcoming",
+        "source_url": item["url"],
+        "published_at": published,
+    }
+
+
+def _hackathon_row(item: dict) -> dict:
+    published = item["published_at"]
+    summary = clean_text(item.get("summary") or "")[:2500]
+    content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
+    return {
+        "title": item["title"][:255],
+        "description": content[:6000],
+        "start_date": published,
+        "end_date": published,
+        "status": "upcoming",
+    }
+
+
+def _internship_row(item: dict) -> dict:
+    published = item["published_at"]
+    summary = clean_text(item.get("summary") or "")[:2500]
+    content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
+    return {
+        "title": item["title"][:255],
+        "description": content[:6000],
+        "field": "general",
+        "status": "active",
+    }
+
+
+def _job_row(item: dict) -> dict:
+    published = item["published_at"]
+    summary = clean_text(item.get("summary") or "")[:2500]
+    content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
+    return {
+        "title": item["title"][:255],
+        "description": content[:6000],
+        "company_name": item.get("source_name") or item.get("source_id") or "Báo giáo dục",
+        "location": "Việt Nam",
+        "job_type": "full-time",
+        "status": "active",
+    }
+
+
 def _wants_feed(source_id: str) -> bool:
     return not ENABLED_FEEDS or source_id in ENABLED_FEEDS
 
@@ -109,6 +167,10 @@ def crawl():
     session = make_session()
     scholarships = {}
     posts = {}
+    events = {}
+    hackathons = {}
+    internships = {}
+    jobs = {}
     seen_urls = set()
     og_used = 0
     per_feed_stats = {}
@@ -148,22 +210,42 @@ def crawl():
                     if len(scholarships) < MAX_SCHOLARSHIPS:
                         scholarships[item["url"]] = _scholarship_row(item)
                         kept += 1
+                elif bucket == "internship":
+                    internships[item["url"]] = _internship_row(item)
+                    kept += 1
+                elif bucket == "job":
+                    jobs[item["url"]] = _job_row(item)
+                    kept += 1
+                elif bucket == "event":
+                    events[item["url"]] = _event_row(item)
+                    kept += 1
                 else:
+                    if bucket == "competition":
+                        hackathons[item["url"]] = _hackathon_row(item)
                     posts[item["url"]] = _post_row(item, bucket)
                     kept += 1
         per_feed_stats[feed["id"]] = {"scanned": scanned, "kept": kept}
         print(f"  [news] {feed['id']}: scanned={scanned} kept={kept}")
 
     print(f"  [news] feeds={per_feed_stats}")
-    print(f"  [news] scholarships={len(scholarships)} posts={len(posts)} og_images={og_used}")
-    return list(scholarships.values()), list(posts.values())
+    print(f"  [news] scholarships={len(scholarships)} posts={len(posts)} "
+          f"events={len(events)} hackathons={len(hackathons)} "
+          f"internships={len(internships)} jobs={len(jobs)} og_images={og_used}")
+    return {
+        "scholarships": list(scholarships.values()),
+        "posts": list(posts.values()),
+        "events": list(events.values()),
+        "hackathons": list(hackathons.values()),
+        "internships": list(internships.values()),
+        "jobs": list(jobs.values()),
+    }
 
 
 def run():
     print("news_crawler: start")
     print(f"  [scope] crawl_years={crawl_years()}")
-    scholarship_rows, post_rows = crawl()
-    if not scholarship_rows and not post_rows:
+    batches = crawl()
+    if not any(batches.values()):
         print("news_crawler: 0 rows (feeds unreachable — graceful)")
         return
     conn = get_conn()
@@ -175,12 +257,24 @@ def run():
         ensure_column(conn, "posts", "source_url", "TEXT")
         ensure_column(conn, "posts", "published_at", "TIMESTAMP WITH TIME ZONE")
         ensure_column(conn, "posts", "location_scope", "TEXT")
-        if scholarship_rows:
-            r = upsert_rows(conn, "scholarships", scholarship_rows, ["title"])
+        if batches.get("scholarships"):
+            r = upsert_rows(conn, "scholarships", batches["scholarships"], ["title"])
             print(f"news_crawler: scholarships {r}")
-        if post_rows:
-            r = upsert_rows(conn, "posts", post_rows, ["title", "source"])
+        if batches.get("posts"):
+            r = upsert_rows(conn, "posts", batches["posts"], ["title", "source"])
             print(f"news_crawler: posts {r}")
+        if batches.get("events"):
+            r = upsert_rows(conn, "events", batches["events"], ["title"])
+            print(f"news_crawler: events {r}")
+        if batches.get("hackathons"):
+            r = upsert_rows(conn, "hackathons", batches["hackathons"], ["title"])
+            print(f"news_crawler: hackathons {r}")
+        if batches.get("internships"):
+            r = upsert_rows(conn, "internships", batches["internships"], ["title"])
+            print(f"news_crawler: internships {r}")
+        if batches.get("jobs"):
+            r = upsert_rows(conn, "jobs", batches["jobs"], ["title", "company_name"])
+            print(f"news_crawler: jobs {r}")
     finally:
         conn.close()
 

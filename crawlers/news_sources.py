@@ -93,6 +93,26 @@ SPONSORSHIP_KEYWORDS = (
     "học sinh nghèo", "vượt khó", "quỹ hỗ trợ",
 )
 
+# Bucket mở rộng: RSS báo VN có rất nhiều tin sự kiện/tuyển sinh/việc làm mà
+# classifier cũ (chỉ 3 nhóm) bỏ hết → events/hackathons/internships/jobs trống.
+EVENT_KEYWORDS = (
+    "hội thảo", "toạ đàm", "tọa đàm", "ngày hội tuyển sinh",
+    "tư vấn tuyển sinh", "triển lãm giáo dục", "workshop",
+    "diễn đàn giáo dục", "lễ trao bằng", "khai mạc hội nghị",
+)
+
+INTERNSHIP_KEYWORDS = (
+    "thực tập sinh", "chương trình thực tập", "tuyển thực tập",
+    "cơ hội thực tập", "kỳ thực tập", "internship",
+    "sinh viên thực tập", "thực hành nghề",
+)
+
+JOB_KEYWORDS = (
+    "tuyển dụng", "việc làm", "cơ hội việc làm", "tuyển nhân viên",
+    "tuyển giáo viên", "tuyển giảng viên", "thông tin tuyển dụng",
+    "ngày hội việc làm", "kết nối việc làm",
+)
+
 _WS_RE = re.compile(r"\s+")
 _TAG_RE = re.compile(r"<[^>]+>")
 _PUBDATE_FORMATS = (
@@ -249,13 +269,20 @@ def classify(title: str, summary: str = "") -> Optional[str]:
         return "competition"
     if any(k in head for k in SPONSORSHIP_KEYWORDS):
         return "sponsorship"
+    if any(k in head for k in INTERNSHIP_KEYWORDS):
+        return "internship"
+    if any(k in head for k in JOB_KEYWORDS):
+        return "job"
+    if any(k in head for k in EVENT_KEYWORDS):
+        return "event"
     return None
 
 
 def matched_keywords(text: str) -> List[str]:
     low = (text or "").lower()
     hits = []
-    for group in (SCHOLARSHIP_KEYWORDS, COMPETITION_KEYWORDS, SPONSORSHIP_KEYWORDS):
+    for group in (SCHOLARSHIP_KEYWORDS, COMPETITION_KEYWORDS, SPONSORSHIP_KEYWORDS,
+                  INTERNSHIP_KEYWORDS, JOB_KEYWORDS, EVENT_KEYWORDS):
         for kw in group:
             if kw in low and kw not in hits:
                 hits.append(kw)

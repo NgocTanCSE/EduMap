@@ -141,6 +141,18 @@ jobs:
         run: |
           python3 crawlers/overpass_seed.py --bbox "$OVERPASS_BBOX" || echo "::warning::overpass seed failed (continuing)"
 
+      - name: Seed books from OpenLibrary (no API key)
+        if: ${{ (github.event.inputs.run_pois == 'true') || (github.event_name == 'schedule') }}
+        env:
+          DB_TYPE: postgres
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+        run: |
+          python3 crawlers/openlibrary_seed.py --limit 30 || echo "::warning::openlibrary seed failed (continuing)"
+
       - name: Fail loudly when DB secrets are missing
         if: ${{ (github.event.inputs.run_pois == 'true') || (github.event.inputs.run_overpass == 'true') || (github.event_name == 'schedule') }}
         run: |

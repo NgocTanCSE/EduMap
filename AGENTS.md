@@ -3561,3 +3561,62 @@ không cần cho deploy (Render build từ `backend/Dockerfile`), repo còn 160 
 
 Kiểm chứng: parse OK 3 file FE, tsc scoped 0 lỗi thật, Rust balanced, 9/9 bảng SQL
 tồn tại, 3 cột `created_at` + `users.deleted_at` tồn tại.
+
+### 40.13 Nạp thêm dữ liệu thật — bỏ phụ thuộc Tavily (2026-12-06)
+
+**Chẩn đoán:** production chỉ có events=6, hackathons=5, internships=10,
+opportunities=11, campaigns=7, library=16. Nguyên nhân: 5 crawler
+(`events`, `hackathons`, `internships`, `donations`, `jobs`) **đều gọi Tavily**
+(`api.tavily.com`) mà `TAVILY_API_KEY` đang 401/chưa khai → mỗi đêm trả 0 dòng.
+Chỉ RSS news + Overpass chạy được không cần key.
+
+**Đã làm:**
+
+1. **Mở rộng classifier RSS** (`crawlers/news_sources.py`) — trước chỉ 3 bucket
+   (scholarship/competition/sponsorship) nên mọi tin sự kiện/tuyển dụng bị bỏ.
+   Thêm `EVENT_KEYWORDS` (hội thảo, toạ đàm, ngày hội tuyển sinh, workshop…),
+   `INTERNSHIP_KEYWORDS` (thực tập sinh, kỳ thực tập…), `JOB_KEYWORDS` (tuyển dụng,
+   việc làm, tuyển giáo viên…). Siết lại để tránh false-positive: bỏ "lễ tốt nghiệp"
+   /"lễ khai giảng" (đó là tin, không phải sự kiện mời tham dự).
+   Kiểm chứng: "Thủ khoa bật khóc trong lễ tốt nghiệp" → None (đúng),
+   "Hội thảo hướng nghiệp" → event, "Tuyển thực tập sinh" → internship.
+
+2. **`crawlers/news_crawler.py`** ghi thêm 4 bảng: `events` (start_date =
+   published_at, **không bịa ngày**), `hackathons` (competition bucket),
+   `internships`, `jobs`. Trả dict 6 nhóm thay vì tuple. Dry-run thật:
+   16 scholarships + 43 posts + 35 hackathons + 8 jobs (events/internships = 0
+   vì RSS giáo dục hiếm tin dạng đó — giới hạn thật của nguồn).
+
+3. **`crawlers/openlibrary_seed.py` (MỚI)** — nạp sách thật từ **OpenLibrary**
+   (`openlibrary.org/subjects/{subject}.json`), **KHÔNG cần API key**, không giới
+   hạn. 18 chủ đề (education, mathematics, physics, chemistry, biology,
+   computer_science, artificial_intelligence, machine_learning, data_science,
+   engineering, economics, business, language_arts, history, geography,
+   environment, psychology, teaching). Lọc nhiễu bằng `_is_relevant()`:
+   - loại `FICTION_TAGS` (fiction/novel/stories/poetry/drama) — OpenLibrary có
+     catalog lẫn lộn (tiểu thuyết "Anne of Avonlea" mang 30 tag phụ gồm "Teaching")
+   - chỉ nhận sách có tag khớp `ACCEPT_TAGS[subject]`
+   Kết quả dry-run: **195 sách** (từ 18 subject × 25).
+
+4. **`scripts/export_openlibrary_sql.py` (MỚI)** → sinh
+   `backend/src/database/migrations/seed_openlibrary_books.sql` (**195 INSERT
+   idempotent**, `WHERE NOT EXISTS (title)`), mỗi dòng có `source_url` +
+   `Nguồn chính thức: openlibrary.org/works/... · Kiểm chứng: <ngày>`.
+   Agent không có kết nối DB production → chủ repo chạy file này trên Supabase
+   (hoặc workflow tự chạy — xem 5).
+
+5. **`.github/workflows/crawl-nightly.yml`**: thêm step `Seed books from
+   OpenLibrary (no API key)` chạy mỗi đêm (cùng điều kiện Overpass), không cần
+   secret nào.
+
+**Nguồn tự host được (đã kiểm HTTP 200, không cần key):** OpenLibrary (sách),
+8 RSS báo VN (tin/học bổng/sự kiện/việc làm), Overpass/OSM (POI), Open-Meteo
+(độ cao + thời tiết), Nominatim (geocode), OSRM demo (định tuyến), Hacker News
+Firebase (bài cộng đồng).
+
+**Vẫn cần API ngoài (không tự host trên free tier):** Groq/Gemini (LLM chat),
+Jina/Gemini (embedding) — không có GPU; Tavily (crawl search) — thay bằng
+OpenLibrary + RSS ở trên.
+
+**Nợ:** events/internships vẫn ít vì RSS không có tin dạng đó — muốn tăng thì cần
+nguồn chuyên biệt (Sở GD&ĐT, trường ĐH tự đăng) hoặc bật `TAVILY_API_KEY`.
