@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Atom, BarChart3, BookMarked, BookOpen, BrainCircuit, Briefcase, Building2, Calendar, ClipboardList, CloudOff, CloudRain, Compass, GraduationCap, HandHeart, HeartHandshake, Languages, Layers, LayoutDashboard, Leaf, Map, MapPinned, Medal, MessagesSquare, Network, Package, Plane, Radar, Rocket, Route, School, Sparkles, Store, Sun, Target, TrendingUp, Trophy, Users, Wallet, Wifi, } from "lucide-react";
+import { Atom, BarChart3, BookMarked, BookOpen, BrainCircuit, Briefcase, Building2, Calendar, ClipboardList, CloudOff, CloudRain, Compass, GraduationCap, HandHeart, HeartHandshake, Languages, Layers, LayoutDashboard, Leaf, Map, MapPinned, Medal, MessagesSquare, Network, Package, Plane, Presentation, Radar, Rocket, Route, School, Sparkles, Store, Sun, Target, TrendingUp, Trophy, Users, Wallet, Wifi, } from "lucide-react";
 export type FeatureGroupId = "personal" | "map" | "learn" | "career" | "community" | "ai" | "contribute";
 export type IconComponent = ComponentType<{
     className?: string;
@@ -388,6 +388,33 @@ export const FEATURES: Feature[] = [
         keywords: ["impact", "tài trợ", "ghép"],
     },
     {
+        id: "school-console",
+        label: "Quản lý Nhà trường",
+        href: "/school",
+        icon: School,
+        description: "Đăng và cập nhật học bổng, sự kiện của trường.",
+        group: "learn",
+        keywords: ["trường", "học bổng", "sự kiện", "tuyển sinh"],
+    },
+    {
+        id: "teacher-console",
+        label: "Không gian Giảng viên",
+        href: "/teacher",
+        icon: Presentation,
+        description: "Đăng học liệu và quản lý lịch mentoring.",
+        group: "learn",
+        keywords: ["giảng viên", "mentor", "học liệu"],
+    },
+    {
+        id: "sponsor-console",
+        label: "Bảng điều khiển Tài trợ",
+        href: "/sponsor",
+        icon: HandHeart,
+        description: "Đăng nhu cầu tài trợ và theo dõi ghép nối.",
+        group: "contribute",
+        keywords: ["tài trợ", "sponsor", "nhu cầu"],
+    },
+    {
         id: "resource-exchange",
         label: "Resource Exchange AI",
         href: "/resource-exchange",
@@ -404,6 +431,33 @@ export const FEATURES: Feature[] = [
         description: "Đo thay đổi khả năng tiếp cận trước và sau khi triển khai.",
         group: "contribute",
         keywords: ["tác động", "impact", "đo lường"],
+    },
+    {
+        id: "school-console",
+        label: "Quản lý Nhà trường",
+        href: "/school",
+        icon: School,
+        description: "Quản lý học bổng và sự kiện của trường.",
+        group: "learn",
+        keywords: ["nhà trường", "học bổng", "sự kiện", "school"],
+    },
+    {
+        id: "teacher-console",
+        label: "Không gian Giảng viên",
+        href: "/teacher",
+        icon: Presentation,
+        description: "Đăng học liệu và quản lý lịch mentoring.",
+        group: "learn",
+        keywords: ["giảng viên", "học liệu", "mentoring", "teacher"],
+    },
+    {
+        id: "sponsor-console",
+        label: "Bảng điều khiển Tài trợ",
+        href: "/sponsor",
+        icon: HandHeart,
+        description: "Đăng nhu cầu và theo dõi ghép nối tài trợ.",
+        group: "contribute",
+        keywords: ["tài trợ", "nhà tài trợ", "ghép nối", "sponsor"],
     },
 ];
 export function normalizeSearch(value: string): string {

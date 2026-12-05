@@ -3325,3 +3325,37 @@ overlay(50) > nav chặn click xuyên.
 
 **Chưa dùng:** `z-content`, `z-sticky`, `z-debug` (dự phòng).
 **Cố ý giữ `z-0`:** `admin/data-quality` MapContainer, `PersonalStorage` ảnh link.
+
+### 40.6 Fill site theo role + bottom nav theo role (2026-12-05)
+
+Chủ repo chốt **full CRUD** cho trang role và **bottom nav đổi theo role**.
+
+**3 trang CRUD mới** (dùng API thật đã verify trong `router.rs`):
+| Trang | Tab | Endpoint | Trạng thái |
+|---|---|---|---|
+| `/school` (school_rep/university_rep/business_partner/admin) | Học bổng / Sự kiện | `GET/POST /api/scholarships`, `PUT /api/scholarships/{id}`, `GET/POST /api/events`, `PUT /api/events/{id}` | **Full CRUD** |
+| `/teacher` (teacher/mentor/admin) | Học liệu / Mentoring | `GET/POST /api/library/resources`, `GET /api/mentoring/me/bookings`, `PATCH /api/mentoring/bookings/{id}/status` | **Full CRUD** (học liệu + xác nhận/hủy buổi) |
+| `/sponsor` (sponsor/admin/school_rep) | Nhu cầu / Ghép nối / Chiến dịch | `GET/POST /api/impact-match/needs`, `GET /api/impact-match/rankings/cached`, `GET /api/donations/campaigns` | CRUD nhu cầu; ghép nối + chiến dịch read-only (BE chưa có POST campaign) |
+| `/admin/content` (moderator/admin) | Sự kiện / Chiến dịch / Học bổng | `GET /api/admin/content/pending?type=` | Read-only — **sửa link chết** (ModeratorDashboard trước trỏ 404) |
+
+Payload khớp DTO Rust thật (`CreateScholarshipRequest` title/description/provider/
+value_amount/deadline/apply_url; `CreateResourceForm` type/subject/grade/file_url/
+tags; `CreateNeedForm` title/category/urgency(string)/cost_estimate/location).
+
+**BottomNav theo role** — `ROLE_NAV_ITEMS` map 8 role → 5 mục riêng:
+- school_rep/university_rep: Bản đồ · Học bổng · Sự kiện · Học liệu · Bảng điều khiển
+- teacher/mentor: Bản đồ · Học liệu · Mentoring · Học tập · Bảng điều khiển
+- sponsor: Bản đồ · Tài trợ · Ghép nối · Cộng đồng · Bảng điều khiển
+- moderator/admin/super_admin: Quản trị · Người dùng · Duyệt · Cộng đồng · Bản đồ
+- còn lại (student/guest/volunteer): 5 mục hub mặc định
+Active state xử lý được 2 mục cùng path (`/school?tab=scholarships` vs `?tab=events`):
+có `?tab=` → so tab; không có → chỉ mục đầu tiên active. `/school` và `/teacher`
+đọc `?tab=` qua `useSearchParams` (bọc `Suspense` — Next.js bắt buộc).
+
+`feature-catalog.ts` thêm 3 entry: `school-console` (/school, learn),
+`teacher-console` (/teacher, learn), `sponsor-console` (/sponsor, contribute).
+Icon `School`/`Presentation`/`HandHeart` đã có trong import.
+
+**Kiểm chứng:** tsc scoped (node_modules tham chiếu) 0 lỗi type thật ngoài môi
+trường; 6/6 file parse OK. `Suspense` thiếu import đã phát hiện + sửa.
+Runtime truth = host sau deploy.
