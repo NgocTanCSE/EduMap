@@ -452,6 +452,26 @@ pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppErro
     Ok(())
 }
 
+/// Rejects anyone who cannot publish educational content: staff (admin,
+/// moderator) plus the organisation/publisher roles (school_rep,
+/// university_rep, business_partner, teacher, mentor, sponsor) that the
+/// /school, /teacher and /sponsor consoles are built for. The consoles open
+/// for those roles, so the API must accept them too (otherwise the UI offers a
+/// button that always answers 403). Ownership beyond the role is not enforced
+/// yet (no org scope column wired into these tables).
+pub fn ensure_content_author(user: &AuthUser) -> Result<(), crate::common::error::AppError> {
+    if !matches!(
+        user.role.as_str(),
+        "admin" | "moderator" | "school_rep" | "university_rep"
+            | "business_partner" | "teacher" | "mentor" | "sponsor"
+    ) {
+        return Err(crate::common::error::AppError::Forbidden(
+            "Bạn không có quyền thực hiện hành động này.".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// Re-reads the role + status from the DB and rejects anyone who is not an
 /// active admin/moderator (blocks downgraded/banned users whose
 /// 24h token is still valid).

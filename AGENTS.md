@@ -3359,3 +3359,23 @@ Icon `School`/`Presentation`/`HandHeart` đã có trong import.
 **Kiểm chứng:** tsc scoped (node_modules tham chiếu) 0 lỗi type thật ngoài môi
 trường; 6/6 file parse OK. `Suspense` thiếu import đã phát hiện + sửa.
 Runtime truth = host sau deploy.
+
+### 40.7 Fix quyền scholarship cho role công bố (2026-12-05)
+
+Subagent phát hiện lỗi thật: trang `/school` mở cho `school_rep` / `university_rep` /
+`business_partner` / `teacher`, nhưng `scholar.rs::create_scholarship` +
+`update_scholarship` gọi `ensure_admin` (chỉ `admin|moderator`) → **mọi lần
+tạo/sửa học bổng từ trang đó trả 403**.
+
+Thêm `common/auth.rs::ensure_content_author` — cho phép `admin`, `moderator`,
+`school_rep`, `university_rep`, `business_partner`, `teacher`, `mentor`,
+`sponsor`. Áp vào `create_scholarship` + `update_scholarship`.
+
+Kiểm tra các module còn lại: `events::create_event`/`update_event`,
+`library::create_resource`, `impact_match::create_need/create_sponsor` **chỉ gọi
+`authenticated_user`** (không có ensure_admin) → không cần sửa.
+
+Nợ ghi nhận: ownership theo tổ chức chưa enforced (bảng chưa có cột org scope nối
+vào user) — hiện bất kỳ role công bố nào cũng tạo/sửa được mọi học bổng.
+
+`feature-catalog.ts`: xoá bộ 3 entry `*-console` bị thêm trùng (giữ 1 bộ).

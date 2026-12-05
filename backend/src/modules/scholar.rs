@@ -399,14 +399,14 @@ pub async fn get_my_applications(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(applications))))
 }
 
-/// `POST /api/scholarships` — tạo học bổng mới (admin/mod).
+/// `POST /api/scholarships` — tạo học bổng mới (staff + đơn vị công bố).
 pub async fn create_scholarship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
     Json(body): Json<CreateScholarshipRequest>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    crate::common::auth::ensure_admin(&user)?;
+    crate::common::auth::ensure_content_author(&user)?;
 
     let title = match body.title.as_ref() {
         Some(t) if !t.trim().is_empty() => t,
@@ -429,7 +429,7 @@ pub async fn create_scholarship(
     Ok(Json(ApiResponse::ok(scholarship_to_json(&row))))
 }
 
-/// `PUT /api/scholarships/:id` — cập nhật học bổng (admin/mod).
+/// `PUT /api/scholarships/:id` — cập nhật học bổng (staff + đơn vị công bố).
 pub async fn update_scholarship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -437,7 +437,7 @@ pub async fn update_scholarship(
     Json(body): Json<CreateScholarshipRequest>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    crate::common::auth::ensure_admin(&user)?;
+    crate::common::auth::ensure_content_author(&user)?;
 
     let row = crate::db::query(DB_SELECT_SCHOLARSHIP_BY_ID)
         .bind(&id)
