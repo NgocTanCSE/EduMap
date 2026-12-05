@@ -39,9 +39,6 @@ docs
 tests
 api
 
-# Mobile (separate deployment)
-mobile
-
 # NOTE: crawlers/ is NOT excluded — the crawler Dockerfile (crawlers/Dockerfile,
 # build context = repo root) COPYs crawlers/crontab + crawlers/entrypoint.sh.
 # The root Dockerfile only COPYs backend/frontend/ai-service/scripts/... so
@@ -72,7 +69,6 @@ frontend/src/services/admin.service.ts
 frontend/src/services/analytics.service.ts
 frontend/src/services/dashboard.service.ts
 frontend/src/services/gamification.service.ts
-frontend/src/services/mobile-unit.service.ts
 frontend/src/services/moderator.service.ts
 frontend/src/services/notification.service.ts
 frontend/app/certificates/page.tsx
@@ -81,7 +77,6 @@ frontend/app/marketplace/books/page.tsx
 frontend/app/notifications/page.tsx
 frontend/app/storage/page.tsx
 frontend/app/moderator/page.tsx
-frontend/app/mobile-unit/page.tsx
 frontend/app/career/quiz/page.tsx
 frontend/app/map/data-hunter/DataHunterMap.tsx
 frontend/app/map/gap-predictor/GapPredictorMap.tsx

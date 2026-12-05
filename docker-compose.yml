@@ -191,18 +191,6 @@ services:
       - "5000:5000"
     restart: unless-stopped
 
-  # --- MOBILE WEB ---
-  mobile:
-    build: ./mobile
-    container_name: edumap_mobile
-    environment:
-      - EXPO_PUBLIC_API_BASE_URL=http://localhost:80/api
-    ports:
-      - "3005:3005"
-    depends_on:
-      - frontend
-    restart: unless-stopped
-
 volumes:
   postgres_data:
   minio_data:

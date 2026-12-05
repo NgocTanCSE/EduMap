@@ -3217,3 +3217,34 @@ hoặc rewrite Next.js. Mọi call `Promise.allSettled`, lỗi → 0/[].
 Kiểm chứng: 9/9 file parse OK · 0 màu hardcode ngoài token · export khớp tên file ·
 `animate-*` có mặt trong shell. Runtime truth = host sau deploy (chưa chạy tsc thật
 vì không có node_modules local).
+
+## 39. Dọn app mobile (2026-12-05)
+
+Chủ repo đổi quyết định so với §32.5 ("giữ mobile/") → **xoá hẳn**.
+
+**Vì sao an toàn:**
+- `mobile/` là Expo/React Native app **không build được**: `package.json` khai
+  `"test": "jest"` nhưng **không có** `jest.config.*` lẫn jest devDependency;
+  nhánh Flutter (`lib/main.dart`, `lib/home_screen.dart`) chỉ là **1 dòng trắng**.
+- Không service nào ngoài `frontend` phụ thuộc nó; `App.tsx` + 51 screens
+  (4508 dòng) là code thật nhưng không nằm trong pipeline deploy (Render: api+ai;
+  Vercel: frontend).
+- `mobile-unit` service/page trong `.dockerignore` cũng **không còn tồn tại**
+  (entry chết).
+
+**Đã làm:**
+- `git rm -r mobile/` — **100 file, 1,3 MB** (App.tsx, app.json, Dockerfile,
+  server.js, webpack.config.js, 51 screens, 6 services, 4 navigation, assets…).
+- `docker-compose.yml`: bỏ service `mobile:` (build `./mobile`, port 3005,
+  `edumap_mobile`). Compose còn **12 service** (postgres, redis, minio, nginx,
+  backend, frontend, ai-service, db-init, crawler, prometheus, grafana, osrm).
+- `.dockerignore`: bỏ `mobile`, `frontend/src/services/mobile-unit.service.ts`,
+  `frontend/app/mobile-unit/page.tsx` (2 file sau đã không tồn tại từ trước) +
+  comment header mồ côi.
+
+**Kiểm chứng:** `docker-compose` YAML parse OK · 0 tham chiếu `mobile/` trong
+`.ts/.tsx/.rs/.py/.json/.yml/.sh/Dockerfile` (ngoài AGENTS.md lịch sử) ·
+`git ls-files mobile` = 0. Git history vẫn giữ code cũ (khôi phục bằng
+`git checkout <sha> -- mobile/` nếu cần).
+
+**Khôi phục:** `git revert <commit>` hoặc `git checkout <sha>~1 -- mobile/`.
