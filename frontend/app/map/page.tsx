@@ -77,11 +77,11 @@ const LAYER_ICONS: Record<string, {
     color: string;
 }> = {
     poi: { Icon: GraduationCap, color: "text-accent" },
-    wifi: { Icon: Wifi, color: "text-amber-400" },
-    green: { Icon: Leaf, color: "text-green-600" },
+    wifi: { Icon: Wifi, color: "text-warning" },
+    green: { Icon: Leaf, color: "text-success" },
     stem: { Icon: Atom, color: "text-destructive" },
     summer: { Icon: Sun, color: "text-orange-500" },
-    donate: { Icon: Heart, color: "text-red-500" },
+    donate: { Icon: Heart, color: "text-destructive" },
     market: { Icon: ShoppingCart, color: "text-primary" },
     "learning-space": { Icon: BookOpen, color: "text-accent" },
     climate: { Icon: CloudRain, color: "text-destructive" },
@@ -185,7 +185,7 @@ function AiPanel({ open, onClose, analysis, loading }: {
                     {name}: {String(count)}
                   </span>))}
               </div>)}
-            {analysis.degraded && (<div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-300">
+            {analysis.degraded && (<div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2 text-[11px] text-warning">
                 <AlertCircle className="w-3 h-3 mt-0.5 shrink-0"/>
                 <span>
                   {analysis.reason || "Dữ liệu còn mỏng — chỉ hiển thị số liệu đếm được, không suy diễn thêm."}

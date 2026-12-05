@@ -207,7 +207,7 @@ function GoogleLoginContent() {
             
             <div ref={googleButtonRef} id="google-signin-button" className="w-full min-h-[44px] flex items-center justify-center"/>
 
-            {isEmbedded && (<div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+            {isEmbedded && (<div className="rounded-xl border border-warning/30 bg-warning/10 p-4">
                 <p className="text-sm font-semibold text-foreground">
                   Tab mới sẽ tự mở khi bạn bấm vào trang
                 </p>

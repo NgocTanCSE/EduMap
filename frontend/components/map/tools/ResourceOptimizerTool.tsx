@@ -146,7 +146,7 @@ export function ResourceOptimizerPanel({ viewport, result, onResult, loading, se
         </button>
       </div>
 
-      {degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{degradedReason}</span>
         </div>)}
@@ -275,7 +275,7 @@ function ResourceOptimizerOverlayMap({ data, points }: {
                 }}>
             <Popup>
               <div className="font-sans text-xs text-foreground">
-                <strong className="block text-red-500">Chưa được phủ</strong>
+                <strong className="block text-destructive">Chưa được phủ</strong>
                 <span className="block opacity-80 mt-0.5">
                   {f.properties?.name || "Điểm nhu cầu"}
                 </span>

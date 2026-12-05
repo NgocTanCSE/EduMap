@@ -125,10 +125,10 @@ export default function ImpactMeasurementPage() {
             })}
         <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
         <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
-        <rect x={pad} y={pad + innerH - beforeH} width={barW} height={beforeH} rx={3} className="fill-amber-400/80"/>
+        <rect x={pad} y={pad + innerH - beforeH} width={barW} height={beforeH} rx={3} className="fill-warning/80"/>
         <text x={pad + barW / 2} y={pad + innerH - beforeH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(b?.access_rate)}</text>
         <text x={pad + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Trước</text>
-        <rect x={pad + gap} y={pad + innerH - afterH} width={barW} height={afterH} rx={3} className="fill-sky-400/90"/>
+        <rect x={pad + gap} y={pad + innerH - afterH} width={barW} height={afterH} rx={3} className="fill-info/90"/>
         <text x={pad + gap + barW / 2} y={pad + innerH - afterH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(a?.access_rate)}</text>
         <text x={pad + gap + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Sau</text>
         <text x={pad - 8} y={pad - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]" transform={`rotate(-90 ${pad - 8} ${pad - 6})`}>Tỉ lệ tiếp cận</text>
@@ -149,12 +149,12 @@ export default function ImpactMeasurementPage() {
         const pts = trendPoints.map((p, i) => `${x(i)},${y(Number((p as any).cumulative) || 0)}`).join(" ");
         const areaPts = `${pts} ${x(n - 1)},${pad + innerH} ${x(0)},${pad + innerH}`;
         return (<svg width={baseW} height={baseH} viewBox={`0 0 ${baseW} ${baseH}`} className="w-full h-auto">
-        <polygon points={areaPts} className="fill-sky-200/50"/>
+        <polygon points={areaPts} className="fill-info/50"/>
         <polyline points={pts} fill="none" stroke="#0ea5e9" strokeWidth={2}/>
         {trendPoints.map((p, i) => {
                 const cx = x(i);
                 const cy = y(Number((p as any).cumulative) || 0);
-                return <circle key={(p as any).month} cx={cx} cy={cy} r={4} className="fill-sky-500"/>;
+                return <circle key={(p as any).month} cx={cx} cy={cy} r={4} className="fill-info"/>;
             })}
         <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
         <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
@@ -290,8 +290,8 @@ export default function ImpactMeasurementPage() {
               <div className="flex justify-center my-2">{BarChartSvg()}</div>
             </div>
             <div className="flex gap-4 justify-center mt-3 text-xs text-muted-foreground pt-3 border-t border-border/60">
-              <span className="inline-flex items-center gap-1.5 font-medium"><span className="block h-2.5 w-2.5 rounded-full bg-amber-400"/> Trước: <strong>{fmtPct(b?.access_rate)}</strong></span>
-              <span className="inline-flex items-center gap-1.5 font-medium"><span className="block h-2.5 w-2.5 rounded-full bg-sky-400"/> Sau: <strong>{fmtPct(a?.access_rate)}</strong></span>
+              <span className="inline-flex items-center gap-1.5 font-medium"><span className="block h-2.5 w-2.5 rounded-full bg-warning"/> Trước: <strong>{fmtPct(b?.access_rate)}</strong></span>
+              <span className="inline-flex items-center gap-1.5 font-medium"><span className="block h-2.5 w-2.5 rounded-full bg-info"/> Sau: <strong>{fmtPct(a?.access_rate)}</strong></span>
             </div>
           </div>
 

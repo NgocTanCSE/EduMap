@@ -18,9 +18,9 @@ const CATEGORY_COLOR: Record<string, string> = {
     university: 'text-accent', school: 'text-accent',
     lab: 'text-destructive', stem: 'text-destructive',
     bookstore: 'text-destructive',
-    green: 'text-green-600', park: 'text-green-600',
+    green: 'text-success', park: 'text-success',
     cafe: 'text-orange-500',
-    wifi: 'text-amber-400', convenience: 'text-amber-400',
+    wifi: 'text-warning', convenience: 'text-warning',
     library: 'text-primary', restaurant: 'text-primary', market: 'text-primary',
 };
 const CATEGORY_ICON: Record<string, LucideIcon> = {
@@ -281,7 +281,7 @@ function HubGeoJsonLayer({ data }: {
             const cats = (props.categories || []).join(', ');
             const html = `
           <div class="font-sans text-xs text-foreground">
-            <strong class="block text-sky-400">${name}</strong>
+            <strong class="block text-info">${name}</strong>
             <span class="block opacity-80">${pointCount} cơ sở giáo dục</span>${cats ? `<span class="block opacity-80 mt-0.5">${cats}</span>` : ''}${density !== undefined ? `<span class="block opacity-80 mt-0.5">Mật độ: ${density}%</span>` : ''}
           </div>`;
             layer.bindPopup(html);

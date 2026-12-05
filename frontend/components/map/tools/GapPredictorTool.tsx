@@ -20,10 +20,10 @@ const REGIONS = [
 const STEPS_OPTIONS = [3, 5, 10];
 function riskBadge(level: string) {
     if (level === "high")
-        return { bg: "bg-red-500/15", border: "border-red-500/30", text: "text-red-400", Icon: AlertCircle };
+        return { bg: "bg-destructive/15", border: "border-destructive/30", text: "text-destructive", Icon: AlertCircle };
     if (level === "medium")
-        return { bg: "bg-amber-500/15", border: "border-amber-500/30", text: "text-amber-400", Icon: AlertCircle };
-    return { bg: "bg-green-500/15", border: "border-green-500/30", text: "text-green-400", Icon: CheckCircle2 };
+        return { bg: "bg-warning/15", border: "border-warning/30", text: "text-warning", Icon: AlertCircle };
+    return { bg: "bg-success/15", border: "border-success/30", text: "text-success", Icon: CheckCircle2 };
 }
 function formatPct(v: number): string {
     return `${Number(v).toFixed(1)}%`;
@@ -100,7 +100,7 @@ export function GapPredictorPanel({ viewport, result, onResult, loading, setLoad
       </div>
 
       
-      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{meta.reason || "Dữ liệu hiếm — kết quả chỉ mang tính tham khảo."}</span>
         </div>)}
@@ -149,7 +149,7 @@ export function GapPredictorPanel({ viewport, result, onResult, loading, setLoad
                 const b = riskBadge(r.risk_level || "low");
                 return (<div key={`${r.area}:${i}`} className="flex items-center gap-2 text-xs">
                   <span className="w-4 text-muted-foreground/60 text-right">{i + 1}.</span>
-                  <span className={`w-2 h-2 rounded-full ${r.risk_level === "high" ? "bg-red-400" : r.risk_level === "medium" ? "bg-amber-400" : "bg-green-400"}`}/>
+                  <span className={`w-2 h-2 rounded-full ${r.risk_level === "high" ? "bg-destructive" : r.risk_level === "medium" ? "bg-warning" : "bg-success"}`}/>
                   <span className="flex-1 font-medium text-foreground truncate">{r.area}</span>
                   <span className={`font-bold ${b.text}`}>{formatPct(r.risk_score * 100)}</span>
                 </div>);
@@ -191,7 +191,7 @@ function getRiskIcon(riskLevel: string): L.DivIcon {
     const cached = _iconCache.get(key);
     if (cached)
         return cached;
-    const colorClass = riskLevel === "high" ? "text-red-500" : riskLevel === "medium" ? "text-amber-500" : "text-green-500";
+    const colorClass = riskLevel === "high" ? "text-destructive" : riskLevel === "medium" ? "text-warning" : "text-success";
     const html = `<div class="${colorClass} relative flex items-center justify-center" style="width:26px;height:26px"><svg viewBox="0 0 24 24" class="absolute inset-0 w-6 h-6"><path fill="currentColor" d="M12 2.5C8.17 2.5 5 5.67 5 9.5 5 14.85 11.25 20.15 11.53 20.46a1 1 0 001.46-.01C12.75 20.15 19 14.85 19 9.5 19 5.67 15.83 2.5 12 2.5zm0 13.5a5.5 5.5 0 110-11 5.5 5.5 0 010 11z"/></svg></div>`;
     const icon = L.divIcon({
         className: "edumap-gap-marker shadow",
@@ -279,10 +279,10 @@ function GapPredictorOverlayMap({ data, points }: {
             const score = props.risk_score_pct ?? (props.risk_score * 100).toFixed(1);
             layer.bindPopup(`
             <div class="font-sans text-xs text-foreground">
-              <strong class="${props.risk_level === 'high' ? 'text-red-400' : props.risk_level === 'medium' ? 'text-amber-400' : 'text-green-400'}">${title}</strong>
+              <strong class="${props.risk_level === 'high' ? 'text-destructive' : props.risk_level === 'medium' ? 'text-warning' : 'text-success'}">${title}</strong>
               <span class="block opacity-80 mt-0.5">Rủi ro: ${score}% (${props.risk_level}) • ${props.trend}</span>
               ${props.point_count ? `<span class="block opacity-70 mt-0.5">${props.point_count} cơ sở</span>` : ""}
-              ${props.needs_survey ? `<span class="block opacity-80 mt-0.5 text-red-400">→ Cần khảo sát</span>` : ""}
+              ${props.needs_survey ? `<span class="block opacity-80 mt-0.5 text-destructive">→ Cần khảo sát</span>` : ""}
             </div>
           `);
         }}/>
@@ -298,7 +298,7 @@ function GapPredictorOverlayMap({ data, points }: {
             return (<Marker key={`gap-${idx}`} position={[coords[1], coords[0]]} icon={getRiskIcon(f.properties.risk_level || "high")}>
               <Popup>
                 <div className="font-sans text-xs">
-                  <strong className="block text-red-400">Vùng cần khảo sát</strong>
+                  <strong className="block text-destructive">Vùng cần khảo sát</strong>
                   <span className="block opacity-80 mt-0.5">
                     {f.properties.area} — rủi ro {f.properties.risk_score_pct ?? (f.properties.risk_score * 100).toFixed(0)}%
                   </span>

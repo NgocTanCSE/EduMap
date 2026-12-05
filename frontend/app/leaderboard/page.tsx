@@ -158,13 +158,13 @@ export default function LeaderboardPage() {
             
             {topThree[2] && (<div className="order-3 space-y-4 text-center pb-4">
                     <div className="relative inline-block">
-                        <div className="w-20 h-20 rounded-full border-4 border-amber-700 overflow-hidden bg-card">
+                        <div className="w-20 h-20 rounded-full border-4 border-warning overflow-hidden bg-card">
                             <img src={topThree[2].avatar_url || avatarFallback(topThree[2].full_name)} onError={onImageError(avatarFallback(topThree[2].full_name))} alt="" className="w-full h-full object-cover"/>
                         </div>
-                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-amber-700 text-foreground rounded-full p-2">
+                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-warning text-warning-foreground rounded-full p-2">
                             <Medal className="w-4 h-4"/>
                         </div>
-                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-amber-700 text-foreground font-semibold px-3 py-1 rounded-lg text-xs">#3</div>
+                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-warning text-warning-foreground font-semibold px-3 py-1 rounded-lg text-xs">#3</div>
                     </div>
                     <div>
                         <p className="font-bold">{topThree[2].full_name}</p>

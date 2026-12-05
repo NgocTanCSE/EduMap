@@ -182,7 +182,7 @@ function WifiPanel({ viewport, result, onResult, loading, setLoading, error, set
 
       
       <div className="flex flex-wrap gap-1.5 text-[10px]">
-        <span className="px-1.5 py-0.5 rounded bg-green-100/30 text-green-600">
+        <span className="px-1.5 py-0.5 rounded bg-success/30 text-success">
           Miễn phí: {freeCount}
         </span>
         <span className="px-1.5 py-0.5 rounded bg-orange-100/30 text-orange-600">
@@ -198,21 +198,21 @@ function WifiPanel({ viewport, result, onResult, loading, setLoading, error, set
 
       
       <div className="flex gap-2 text-[10px] text-muted-foreground/60">
-        <span>• Rất nhanh: <MapPin className="w-2 h-2 inline text-green-500"/> 400m</span>
+        <span>• Rất nhanh: <MapPin className="w-2 h-2 inline text-success"/> 400m</span>
         <span>• Nhanh: <MapPin className="w-2 h-2 inline text-blue-500"/> 300m</span>
-        <span>• Ổn định: <MapPin className="w-2 h-2 inline text-amber-500"/> 200m</span>
+        <span>• Ổn định: <MapPin className="w-2 h-2 inline text-warning"/> 200m</span>
       </div>
 
       
       {wifiLocations.length > 0 ? (<div className="space-y-1">
           {visibleWifi.map((w) => (<div key={w.id} className="text-xs p-2 rounded-lg border border-border hover:bg-muted/30">
               <div className="flex items-center gap-1.5 font-medium text-foreground">
-                {w.is_verified && <CheckCircle2 className="w-3 h-3 text-green-600"/>}
+                {w.is_verified && <CheckCircle2 className="w-3 h-3 text-success"/>}
                 {w.name || w.ssid}
               </div>
               <div className="flex items-center gap-1.5 mt-0.5">
                 <span className={`text-xs px-1.5 py-0.5 rounded ${w.is_free === true
-                ? "bg-green-100/30 text-green-600"
+                ? "bg-success/30 text-success"
                 : w.is_free === false
                     ? "bg-orange-100/30 text-orange-600"
                     : "bg-muted/40 text-muted-foreground"}`}>
@@ -290,7 +290,7 @@ function WifiOverlay({ result }: ToolOverlayProps) {
             <Marker position={[lat, lng]} icon={icon}>
               <Tooltip direction="top" offset={[0, -30]} opacity={1} className="wifi-tooltip">
                 <div className="flex items-center gap-1.5 text-xs">
-                  <Wifi className="w-3 h-3 text-amber-400"/>
+                  <Wifi className="w-3 h-3 text-warning"/>
                   <span className="font-bold">{loc.name || loc.ssid}</span>
                   <span className="text-muted-foreground/70">• {loc.is_free === true ? "Miễn phí" : loc.is_free === false ? "Trả tiền" : "Chưa rõ"}</span>
                 </div>
@@ -300,7 +300,7 @@ function WifiOverlay({ result }: ToolOverlayProps) {
                   <div className="font-medium text-sm">{loc.name || loc.ssid}</div>
                   <div className="flex items-center gap-1.5 mt-1">
                     <span className={`text-xs px-1.5 py-0.5 rounded ${loc.is_free === true
-                    ? "bg-green-100/30 text-green-600"
+                    ? "bg-success/30 text-success"
                     : loc.is_free === false
                         ? "bg-orange-100/30 text-orange-600"
                         : "bg-muted/40 text-muted-foreground"}`}>
@@ -309,7 +309,7 @@ function WifiOverlay({ result }: ToolOverlayProps) {
                     <span className="text-xs text-muted-foreground/70">• {loc.speedLabel}</span>
                   </div>
                   {loc.address && <p className="text-xs text-muted-foreground/70">{loc.address}</p>}
-                  {loc.is_verified && (<div className="flex items-center gap-1 text-xs text-green-600">
+                  {loc.is_verified && (<div className="flex items-center gap-1 text-xs text-success">
                       <CheckCircle2 className="w-3 h-3"/> Đã xác minh
                     </div>)}
                 </div>

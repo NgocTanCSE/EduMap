@@ -101,7 +101,7 @@ export default function DonationDetailPage({ params }: {
           <div className="rounded-xl overflow-hidden border border-border aspect-video relative">
             <Thumb src={undefined} alt={campaign.title} aspect="16/10"/>
             <div className="absolute bottom-6 left-6 right-6">
-              <span className={`px-3 py-1 rounded-full text-[10px] font-bold mb-3 inline-block ${campaign.status === 'active' ? 'bg-accent text-accent-foreground' : 'bg-destructive text-foreground'}`}>
+              <span className={`px-3 py-1 rounded-full text-[10px] font-bold mb-3 inline-block ${campaign.status === 'active' ? 'bg-accent text-accent-foreground' : 'bg-destructive text-destructive-foreground'}`}>
                 {campaign.status === 'active' ? 'ĐANG DIỄN RA' : 'ĐÃ KẾT THÚC'}
               </span>
               <h1 className="text-2xl font-semibold text-foreground">{campaign.title}</h1>

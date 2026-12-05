@@ -17,9 +17,9 @@ const GRID_SIZE_OPTIONS = [
 ];
 function priorityBadge(level: string) {
     if (level === "high")
-        return { bg: "bg-red-500/15", border: "border-red-500/30", text: "text-red-400", dot: "bg-red-400" };
+        return { bg: "bg-destructive/15", border: "border-destructive/30", text: "text-destructive", dot: "bg-destructive" };
     if (level === "medium")
-        return { bg: "bg-amber-500/15", border: "border-amber-500/30", text: "text-amber-400", dot: "bg-amber-400" };
+        return { bg: "bg-warning/15", border: "border-warning/30", text: "text-warning", dot: "bg-warning" };
     return { bg: "bg-blue-500/15", border: "border-blue-500/30", text: "text-blue-400", dot: "bg-blue-400" };
 }
 function formatPct(v: number): string {
@@ -119,7 +119,7 @@ export function DataHunterPanel({ viewport, result, onResult, loading, setLoadin
         </button>
       </div>
 
-      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <Info className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{meta.reason || "Dữ liệu hiếm — kết quả chỉ mang tính tham khảo."}</span>
         </div>)}
@@ -144,7 +144,7 @@ export function DataHunterPanel({ viewport, result, onResult, loading, setLoadin
             {attrGapEntries.map((entry: any) => (<div key={entry.attr} className="flex items-center gap-2 text-xs">
                 <span className="w-24 text-muted-foreground truncate">{entry.attr}</span>
                 <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                  <div className="h-full bg-amber-500 rounded-full" style={{ width: `${entry.pct}%` }}/>
+                  <div className="h-full bg-warning rounded-full" style={{ width: `${entry.pct}%` }}/>
                 </div>
                 <span className="w-10 text-right text-muted-foreground">{formatPct(entry.pct)}</span>
               </div>))}
@@ -270,7 +270,7 @@ function DataHunterOverlayMap({ data, points }: {
             const props = feature.properties || {};
             layer.bindPopup(`
             <div class="font-sans text-xs text-foreground">
-              <strong class="block text-red-400">${props.area || "Khu vực chưa biết"}</strong>
+              <strong class="block text-destructive">${props.area || "Khu vực chưa biết"}</strong>
               <span class="block opacity-80 mt-0.5">Điểm khoảng trống: ${Number(props.gap_score * 100).toFixed(1)}%</span>
               <span class="block opacity-70">Ưu tiên: <b>${props.priority}</b></span>
               ${props.nearest_poi_distance_km != null ? `<span class="block opacity-70 mt-0.5">Gần nhất: ${props.nearest_poi_distance_km} km</span>` : ""}

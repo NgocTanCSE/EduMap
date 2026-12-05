@@ -143,7 +143,7 @@ export function SurveyPlannerPanel({ viewport, result, onResult, loading, setLoa
         </button>
       </div>
 
-      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{meta.reason || "Dữ liệu hiếm — đang dùng ứng cử viên tĩnh."}</span>
         </div>)}
@@ -164,9 +164,9 @@ export function SurveyPlannerPanel({ viewport, result, onResult, loading, setLoa
           </div>
         </div>)}
 
-      {nextPoint && (<div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+      {nextPoint && (<div className="p-3 rounded-lg bg-warning/10 border border-warning/30">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground mb-1">
-            <Star className="w-4 h-4 text-amber-400 fill-current"/>
+            <Star className="w-4 h-4 text-warning fill-current"/>
             <span>Điểm khảo sát tiếp theo</span>
           </div>
           <div className="text-xs text-muted-foreground space-y-0.5">
@@ -278,13 +278,13 @@ function SurveyPlannerOverlayMap({ result, points }: {
       <Circle center={[currentLat, currentLng]} radius={200} pathOptions={{ color: "#0ea5e3", fillColor: "#0ea5e3", weight: 2, fillOpacity: 0.15, dashArray: "4 3" }}/>
       <Marker position={[currentLat, currentLng]} icon={L.divIcon({
             className: "edumap-current-loc shadow",
-            html: `<div class="flex items-center justify-center text-sky-400" style="width:24px;height:24px">${CUR_PIN_SVG}</div>`,
+            html: `<div class="flex items-center justify-center text-info" style="width:24px;height:24px">${CUR_PIN_SVG}</div>`,
             iconSize: [24, 24],
             iconAnchor: [12, 26],
         })}>
         <Popup>
           <div className="font-sans text-xs text-foreground">
-            <strong className="block text-sky-400">Vị trí hiện tại</strong>
+            <strong className="block text-info">Vị trí hiện tại</strong>
             <span className="block opacity-70 mt-0.5">({currentLat.toFixed(4)}, {currentLng.toFixed(4)})</span>
           </div>
         </Popup>
@@ -301,10 +301,10 @@ function SurveyPlannerOverlayMap({ result, points }: {
             return (<Marker key={`prio-${idx}`} position={[coords[1], coords[0]]} icon={getPriorityIcon(score, isNext)}>
             <Popup>
               <div className="font-sans text-xs text-foreground">
-                <strong className={isNext ? "text-amber-400" : "text-primary"}>
+                <strong className={isNext ? "text-warning" : "text-primary"}>
                   {props.area || `Ô ${props.cell_id || idx}`}
                 </strong>
-                {isNext && <span className="block text-amber-300">→ Tiếp theo</span>}
+                {isNext && <span className="block text-warning">→ Tiếp theo</span>}
                 <span className="block opacity-80 mt-0.5">
                   priority_score: {Number(score).toFixed(4)}
                 </span>
@@ -324,7 +324,7 @@ function SurveyPlannerOverlayMap({ result, points }: {
             })}>
           <Popup>
             <div className="font-sans text-xs text-foreground">
-              <strong className="block text-amber-400 flex items-center gap-1">
+              <strong className="block text-warning flex items-center gap-1">
                 <Star className="w-3 h-3 fill-current"/> Điểm kế tiếp
               </strong>
               <span className="block opacity-80 mt-0.5">

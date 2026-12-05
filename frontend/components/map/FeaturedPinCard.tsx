@@ -54,8 +54,8 @@ export function FeaturedPinCard({ pin, onClose, onGo, onOpenTool, onRoute }: Fea
         </p>)}
 
       <div className="grid grid-cols-2 gap-2 mb-2">
-        {Number(pin.current_amount) > 0 && Number(pin.target_amount) > 0 && (<div className="p-2 rounded-lg bg-red-50/20 border border-red-600/20">
-            <div className="font-bold text-xs text-red-600">
+        {Number(pin.current_amount) > 0 && Number(pin.target_amount) > 0 && (<div className="p-2 rounded-lg bg-destructive/20 border border-destructive/20">
+            <div className="font-bold text-xs text-destructive">
               {Math.min(100, Math.round((Number(pin.current_amount) / Number(pin.target_amount)) * 100))}%
             </div>
             <div className="text-[10px] text-muted-foreground/70">
@@ -64,7 +64,7 @@ export function FeaturedPinCard({ pin, onClose, onGo, onOpenTool, onRoute }: Fea
           </div>)}
       </div>
 
-      {pin.is_verified && (<div className="flex items-center gap-1.5 text-[10px] text-green-600 mb-2">
+      {pin.is_verified && (<div className="flex items-center gap-1.5 text-[10px] text-success mb-2">
           <Star className="w-3 h-3 fill-current"/>
           <span>Đã xác minh bởi cộng đồng EduMap</span>
         </div>)}

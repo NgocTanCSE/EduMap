@@ -167,12 +167,12 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
         </button>
       </div>
 
-      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {meta.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{meta.reason || "Dữ liệu khí hậu đang trong chế độ giảm tốc — kết quả chỉ mang tính tham khảo."}</span>
         </div>)}
 
-      {missingElevation && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {missingElevation && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>Chưa lấy được độ cao địa hình (Open-Meteo). Điểm rủi ro chỉ tính ngập và tiếp cận.</span>
         </div>)}
@@ -229,7 +229,7 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
 
       <div className="border-t border-border pt-4 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <MapPin className="w-4 h-4 text-green-400"/>
+          <MapPin className="w-4 h-4 text-success"/>
           <span>Địa chỉ học an toàn</span>
         </div>
 
@@ -253,7 +253,7 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
         {safeAlts.length > 0 ? (<div className="space-y-1">
             {visibleAlts.map((f: any) => {
                 const props = f.properties || {};
-                return (<div key={props.id || `${props.lat}:${props.lng}`} className="p-2 rounded border border-green-500/20 bg-green-500/5">
+                return (<div key={props.id || `${props.lat}:${props.lng}`} className="p-2 rounded border border-success/20 bg-success/5">
                   <div className="font-medium text-foreground text-xs">{props.name}</div>
                   <div className="text-[10px] text-muted-foreground/70">
                     {props.category} · An toàn: {formatPct(props.safety_score * 100)} ·
@@ -418,14 +418,14 @@ function ClimateGuardianOverlayMap({ result, points }: {
             const props = f.properties || {};
             return (<Marker key={`alt-${idx}`} position={[coords[1], coords[0]]} icon={L.divIcon({
                     className: "edumap-climate-marker shadow",
-                    html: `<div class="relative flex items-center justify-center bg-green-500/20 rounded-full" style="width:26px;height:26px"><svg viewBox="0 0 24 24" class="w-5 h-5 text-green-400 fill-current"><path d="M20 6L9 17l-4-4"/></svg></div>`,
+                    html: `<div class="relative flex items-center justify-center bg-success/20 rounded-full" style="width:26px;height:26px"><svg viewBox="0 0 24 24" class="w-5 h-5 text-success fill-current"><path d="M20 6L9 17l-4-4"/></svg></div>`,
                     iconSize: [26, 26],
                     iconAnchor: [13, 27],
                     popupAnchor: [0, -32],
                 })}>
               <Popup>
                 <div className="font-sans text-xs text-foreground">
-                  <strong className="block text-green-400">{props.name}</strong>
+                  <strong className="block text-success">{props.name}</strong>
                   <span className="block opacity-80 mt-0.5">
                     An toàn: {(props.safety_score * 100).toFixed(0)}% ·
                     Cách: {props.distance_km} km ({props.walk_time_min} phút đi bộ)

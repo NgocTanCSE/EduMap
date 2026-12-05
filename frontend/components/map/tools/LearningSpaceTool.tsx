@@ -299,7 +299,7 @@ function LearningSpaceOverlay({ result }: ToolOverlayProps) {
                     {s.has_wifi && (<span className="flex items-center gap-0.5"><Wifi className="w-3 h-3"/> WiFi</span>)}
                     {s.total_capacity > 0 && (<span className="flex items-center gap-0.5"><Users className="w-3 h-3"/> {s.total_capacity} chỗ</span>)}
                     {s.quietness && (<span className="flex items-center gap-0.5"><Wind className="w-3 h-3"/> {s.quietness}/5</span>)}
-                    <span className={entry.open_now ? "text-green-600" : "text-destructive"}>
+                    <span className={entry.open_now ? "text-success" : "text-destructive"}>
                       {entry.open_now ? "Đang mở" : "Đóng cửa"}
                     </span>
                   </div>

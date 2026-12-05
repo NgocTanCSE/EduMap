@@ -80,7 +80,7 @@ export function GreenPanel({ viewport, result, onResult, loading, setLoading, er
     return (<div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
-          <Leaf className="w-4 h-4 text-green-600"/> Thử thách xanh
+          <Leaf className="w-4 h-4 text-success"/> Thử thách xanh
         </h3>
         <button onClick={fetchChallenges} disabled={loading} className="p-1 rounded-lg hover:bg-muted/50 text-muted-foreground" title="Làm mới">
           {loading ? <RefreshCw className="w-3 h-3 animate-spin"/> : <RefreshCw className="w-3 h-3"/>}
@@ -89,15 +89,15 @@ export function GreenPanel({ viewport, result, onResult, loading, setLoading, er
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center text-xs">
         <div className="p-2 rounded-lg bg-muted/20">
-          <div className="font-bold text-green-600">{totalCarbon} kg</div>
+          <div className="font-bold text-success">{totalCarbon} kg</div>
           <div className="text-muted-foreground/60">CO₂ tiết kiệm</div>
         </div>
         <div className="p-2 rounded-lg bg-muted/20">
-          <div className="font-bold text-green-600">{totalParticipants}</div>
+          <div className="font-bold text-success">{totalParticipants}</div>
           <div className="text-muted-foreground/60">Người tham gia</div>
         </div>
         <div className="p-2 rounded-lg bg-muted/20">
-          <div className="font-bold text-green-600">{totalPoints}</div>
+          <div className="font-bold text-success">{totalPoints}</div>
           <div className="text-muted-foreground/60">Điểm xanh</div>
         </div>
       </div>

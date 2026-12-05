@@ -3422,3 +3422,38 @@ vì chưa có endpoint đổi status.
 
 Kiểm chứng: Rust 58 file balanced · 0 `sqlx::query!` · 0 `pub fn` trùng ·
 FE parse OK. Runtime truth = host sau deploy.
+
+### 40.9 Hoàn thiện CRUD + token hoá palette (2026-12-05)
+
+**Task A — createCampaign.** `donate.service.ts` thêm `createCampaign()` (POST
+`/api/donations/campaigns`, payload title/description/target_amount/start_date/
+end_date). `/sponsor` tab Chiến dịch có nút "Tạo chiến dịch" + modal + validate +
+toast + refetch → **full CRUD** (trước đó tab này read-only vì thiếu hàm service;
+BE handler, router, BFF POST đều đã có sẵn).
+
+**Task B — duyệt nội dung.** `admin.rs::update_content_status`:
+`PATCH /api/admin/content/{kind}/{id}` cho `event|campaign|scholarship`,
+map `active|approved|published → active`, `rejected|declined → rejected`;
+guard `require_admin_db`. Route mount trong `router.rs`. BFF mới
+`app/api/admin/content/pending/route.ts` — GET (trước đó **không tồn tại**, trang
+gọi thẳng qua rewrite) + PATCH proxy. `/admin/content` thêm nút **Duyệt / Từ chối**
+mỗi dòng (confirm + toast + refetch) → hết read-only.
+
+**Task C — token hoá palette.** 154 chỗ / 17 file đổi màu Tailwind hardcode sang
+token ngữ nghĩa:
+| Cũ | Token | Nghĩa |
+|---|---|---|
+| `sky-*`, `teal-*` | `info` | thông tin |
+| `green-*` | `success` | an toàn / thành công |
+| `amber-*` | `warning` | cảnh báo |
+| `red-*` | `destructive` | nguy hiểm / lỗi |
+| `rose-*` | `primary` | đã lưu / nhấn |
+| `violet-*` | `primary` | AI |
+
+Giữ nguyên hậu tố alpha (`/10`, `/20`…) nên tint giữ tỉ lệ. Sửa kèm 4 lỗi contrast:
+`bg-destructive text-foreground` → `text-destructive-foreground` (donate campaign
+badge, mentor call end button), `bg-warning text-foreground` → `text-warning-foreground`
+(leaderboard top-3 badge).
+
+Kiểm chứng: 0 màu ngoài palette trong `app/` + `components/`, 17 file parse OK,
+Rust balanced, tsc scoped 0 lỗi thật.

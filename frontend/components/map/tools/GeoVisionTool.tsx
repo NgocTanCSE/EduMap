@@ -28,7 +28,7 @@ const DEFAULT_BBOX = {
 function detectionIcon(isKnown: boolean, score: number): L.DivIcon {
     const key = `geo-${isKnown ? "known" : "new"}-${score}`;
     const bg = isKnown ? "#38bdf8" : "#ef4444";
-    const html = `<div class="relative flex items-center justify-center ${isKnown ? "bg-sky-500/20" : "bg-red-500/20"} rounded-full" style="width:24px;height:24px"><div class="w-2 h-2 rounded-full" style="background:${bg}"></div></div>`;
+    const html = `<div class="relative flex items-center justify-center ${isKnown ? "bg-info/20" : "bg-destructive/20"} rounded-full" style="width:24px;height:24px"><div class="w-2 h-2 rounded-full" style="background:${bg}"></div></div>`;
     return L.divIcon({
         className: "edumap-geo-detection shadow",
         html,
@@ -147,7 +147,7 @@ export function GeoVisionPanel({ viewport, result, onResult, loading, setLoading
       </div>
 
       
-      {result?.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+      {result?.degraded && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{result.error || "Không thể phát hiện — đang dùng dữ liệu dự phòng."}</span>
         </div>)}
@@ -165,11 +165,11 @@ export function GeoVisionPanel({ viewport, result, onResult, loading, setLoading
             <div className="text-muted-foreground">Tổng phát hiện</div>
           </div>
           <div className="p-2 rounded-lg bg-muted/20 border border-border">
-            <div className="text-xl font-bold text-sky-400">{knownCount}</div>
+            <div className="text-xl font-bold text-info">{knownCount}</div>
             <div className="text-muted-foreground">Đã biết</div>
           </div>
           <div className="p-2 rounded-lg bg-muted/20 border border-border">
-            <div className="text-xl font-bold text-red-400">{newCount}</div>
+            <div className="text-xl font-bold text-destructive">{newCount}</div>
             <div className="text-muted-foreground">Mới (chưa ghi nhận)</div>
           </div>
         </div>)}
@@ -184,8 +184,8 @@ export function GeoVisionPanel({ viewport, result, onResult, loading, setLoading
                 const isNew = d.match === "new";
                 return (<div key={`det-${i}`} className="p-2 rounded border text-xs">
                 <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${isNew ? "bg-red-400" : "bg-sky-400"}`}/>
-                  <span className={isNew ? "text-red-300" : "text-sky-300"}>
+                  <span className={`w-2 h-2 rounded-full ${isNew ? "bg-destructive" : "bg-info"}`}/>
+                  <span className={isNew ? "text-destructive" : "text-info"}>
                     {isNew ? "MỚI" : "ĐÃ BIẾT"}
                   </span>
                   <span className="font-medium text-foreground truncate flex-1">{d.label}</span>
@@ -274,13 +274,13 @@ function GeoVisionOverlayMap({ data, points }: {
                 return null;
             return (<Marker key={`poi-${poi.id || poi.name}`} position={[poi.lat, poi.lng]} icon={L.divIcon({
                     className: "edumap-known-poi shadow",
-                    html: `<div class="flex items-center justify-center text-sky-500" style="width:20px;height:20px"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M12 2.5C8.17 2.5 5 5.67 5 9.5 5 14.85 11.25 20.15 11.53 20.46a1 1 0 001.46-.01C12.75 20.15 19 14.85 19 9.5 19 5.67 15.83 2.5 12 2.5zm0 13.5a5.5 5.5 0 110-11 5.5 5.5 0 010 11z"/></svg></div>`,
+                    html: `<div class="flex items-center justify-center text-info" style="width:20px;height:20px"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M12 2.5C8.17 2.5 5 5.67 5 9.5 5 14.85 11.25 20.15 11.53 20.46a1 1 0 001.46-.01C12.75 20.15 19 14.85 19 9.5 19 5.67 15.83 2.5 12 2.5zm0 13.5a5.5 5.5 0 110-11 5.5 5.5 0 010 11z"/></svg></div>`,
                     iconSize: [20, 20],
                     iconAnchor: [10, 22],
                 })}>
             <Popup>
               <div className="font-sans text-xs text-foreground">
-                <strong className="block text-sky-400">{poi.name}</strong>
+                <strong className="block text-info">{poi.name}</strong>
                 <span className="block opacity-70 mt-0.5">Đã biết (POI)</span>
               </div>
             </Popup>

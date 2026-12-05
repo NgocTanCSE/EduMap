@@ -23,8 +23,8 @@ export function BookmarkButton({ targetType, targetId, size = 'sm', showLabel = 
             await toggle(targetType, targetId);
         }} aria-label={on ? 'Bỏ lưu' : 'Lưu vào mục yêu thích'} title={on ? 'Bỏ lưu' : 'Lưu vào mục yêu thích'} className={cn('inline-flex items-center justify-center rounded-xl border border-border/80 bg-card text-muted-foreground shadow-xs transition-all hover:bg-secondary hover:text-foreground active:scale-95', showLabel
             ? (size === 'sm' ? 'h-8 px-3 gap-1.5' : 'h-9 px-3.5 gap-2')
-            : (size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'), on && 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400', className)}>
-      <Heart className={cn('h-4 w-4 transition-transform', on && 'fill-rose-500 text-rose-500 scale-110')}/>
+            : (size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'), on && 'border-primary/30 bg-primary/10 text-primary dark:text-primary', className)}>
+      <Heart className={cn('h-4 w-4 transition-transform', on && 'fill-primary text-primary scale-110')}/>
       {showLabel && <span className="text-xs font-semibold">{on ? 'Đã lưu' : 'Lưu'}</span>}
     </button>);
 }

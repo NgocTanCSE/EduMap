@@ -224,7 +224,7 @@ export default function VideoCallPage() {
             <Share2 className="w-6 h-6"/>
           </button>
 
-          <button onClick={endCall} className="mx-4 p-5 rounded-xl bg-destructive hover:bg-destructive text-foreground shadow-lg shadow-destructive/20 transition-all">
+          <button onClick={endCall} className="mx-4 p-5 rounded-xl bg-destructive hover:bg-destructive text-destructive-foreground shadow-lg shadow-destructive/20 transition-all">
             <PhoneOff className="w-8 h-8"/>
           </button>
         </div>

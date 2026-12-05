@@ -435,10 +435,10 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                 const isBest = route.isPrimary;
                 const isSelected = selectedSafeRouteIdx === idx;
                 const scoreColor = route.safetyScore >= 80
-                    ? 'bg-green-500/10 text-green-600'
+                    ? 'bg-success/10 text-success'
                     : route.safetyScore >= 50
                         ? 'bg-yellow-500/10 text-yellow-600'
-                        : 'bg-red-500/10 text-red-600';
+                        : 'bg-destructive/10 text-destructive';
                 return (<div key={idx} className={`p-3 rounded-lg border transition-all ${isSelected
                         ? 'border-primary bg-primary/5 shadow-md ring-1 ring-primary'
                         : isBest
@@ -471,10 +471,10 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
 
                     
                     <div className="flex items-center gap-1 text-xs">
-                      <span className={`px-1 py-0.25 rounded ${route.safetyFactors.floodRisk === 0 ? 'bg-green-500/10 text-green-600' : 'bg-red-500/10 text-red-600'}`}>
+                      <span className={`px-1 py-0.25 rounded ${route.safetyFactors.floodRisk === 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
                         Ngập: {route.safetyFactors.floodRisk}%
                       </span>
-                      <span className={`px-1 py-0.25 rounded ${route.safetyFactors.trafficRisk <= 20 ? 'bg-green-500/10 text-green-600' : route.safetyFactors.trafficRisk <= 50 ? 'bg-yellow-500/10 text-yellow-600' : 'bg-red-500/10 text-red-600'}`}>
+                      <span className={`px-1 py-0.25 rounded ${route.safetyFactors.trafficRisk <= 20 ? 'bg-success/10 text-success' : route.safetyFactors.trafficRisk <= 50 ? 'bg-yellow-500/10 text-yellow-600' : 'bg-destructive/10 text-destructive'}`}>
                         Tắc: {route.safetyFactors.trafficRisk}%
                       </span>
                     </div>
