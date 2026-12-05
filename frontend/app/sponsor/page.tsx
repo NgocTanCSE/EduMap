@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
     AlertCircle,
     Clock,
@@ -112,12 +113,32 @@ function matchTone(score: number): string {    if (score >= 75) return "bg-succe
     return "bg-muted/50 text-foreground/60 border-border";
 }
 
-export default function SponsorConsolePage() {
+function SponsorConsolePageInner() {
     const { user, loading: authLoading } = useAuth();
     const role = String(user?.role ?? "");
     const canManage = !!role && ALLOWED_ROLES.includes(role);
+    const searchParams = useSearchParams();
 
-    const [tab, setTab] = useState<Tab>("needs");
+    const [tab, setTab] = useState<Tab>(() => {
+        const requested = searchParams.get("tab");
+        return requested === "matches" || requested === "campaigns" ? requested : "needs";
+    });
+
+    useEffect(() => {
+        const requested = searchParams.get("tab");
+        if (requested === "needs" || requested === "matches" || requested === "campaigns") {
+            setTab((current) => (current === requested ? current : (requested as Tab)));
+        }
+    }, [searchParams]);
+
+    const selectTab = (next: Tab) => {
+        setTab(next);
+        if (typeof window === "undefined") return;
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", next);
+        window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+    };
+
     const [needs, setNeeds] = useState<SponsorNeed[]>([]);
     const [sponsors, setSponsors] = useState<SponsorProfile[]>([]);
     const [campaigns, setCampaigns] = useState<DonationCampaign[]>([]);
@@ -320,7 +341,7 @@ export default function SponsorConsolePage() {
                     <button
                         type="button"
                         aria-pressed={tab === "needs"}
-                        onClick={() => setTab("needs")}
+                        onClick={() => selectTab("needs")}
                         className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${tab === "needs"
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border bg-card text-foreground/70 hover:bg-muted/50"
@@ -334,7 +355,7 @@ export default function SponsorConsolePage() {
                     <button
                         type="button"
                         aria-pressed={tab === "matches"}
-                        onClick={() => setTab("matches")}
+                        onClick={() => selectTab("matches")}
                         className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${tab === "matches"
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border bg-card text-foreground/70 hover:bg-muted/50"
@@ -348,7 +369,7 @@ export default function SponsorConsolePage() {
                     <button
                         type="button"
                         aria-pressed={tab === "campaigns"}
-                        onClick={() => setTab("campaigns")}
+                        onClick={() => selectTab("campaigns")}
                         className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${tab === "campaigns"
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border bg-card text-foreground/70 hover:bg-muted/50"
@@ -811,5 +832,13 @@ export default function SponsorConsolePage() {
                 </div>
             )}
         </div>
+    );
+}
+
+export default function SponsorConsolePage() {
+    return (
+        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+            <SponsorConsolePageInner />
+        </Suspense>
     );
 }

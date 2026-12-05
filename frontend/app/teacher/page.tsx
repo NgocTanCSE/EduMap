@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
     AlertCircle,
     BookOpen,
@@ -197,8 +198,28 @@ function TeacherConsolePageInner() {
     const { user, loading: authLoading } = useAuth();
     const role = String(user?.role ?? "");
     const canManage = !!role && ALLOWED_ROLES.includes(role);
+    const searchParams = useSearchParams();
 
-    const [tab, setTab] = useState<Tab>("materials");
+    const [tab, setTab] = useState<Tab>(() => {
+        const requested = searchParams.get("tab");
+        return requested === "mentoring" ? "mentoring" : "materials";
+    });
+
+    useEffect(() => {
+        const requested = searchParams.get("tab");
+        if (requested === "mentoring" || requested === "materials") {
+            setTab((current) => (current === requested ? current : (requested as Tab)));
+        }
+    }, [searchParams]);
+
+    const selectTab = (next: Tab) => {
+        setTab(next);
+        if (typeof window === "undefined") return;
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", next);
+        window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+    };
+
     const [materials, setMaterials] = useState<MaterialRow[]>([]);
     const [bookings, setBookings] = useState<BookingRow[]>([]);
     const [availabilities, setAvailabilities] = useState<AvailabilityRow[]>([]);
@@ -407,7 +428,7 @@ function TeacherConsolePageInner() {
                     <button
                         type="button"
                         aria-pressed={tab === "materials"}
-                        onClick={() => setTab("materials")}
+                        onClick={() => selectTab("materials")}
                         className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${tab === "materials"
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border bg-card text-foreground/70 hover:bg-muted/50"
@@ -421,7 +442,7 @@ function TeacherConsolePageInner() {
                     <button
                         type="button"
                         aria-pressed={tab === "mentoring"}
-                        onClick={() => setTab("mentoring")}
+                        onClick={() => selectTab("mentoring")}
                         className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${tab === "mentoring"
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border bg-card text-foreground/70 hover:bg-muted/50"
