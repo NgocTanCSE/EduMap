@@ -1,9 +1,6 @@
 name: DB inspect (dispatch only)
 
-# Chẩn đoán schema production (Supabase) — chỉ chạy tay, không theo lịch.
-# Chỉ đọc, không ghi gì vào DB.
-#
-# Dùng: Actions → "DB inspect (dispatch only)" → Run workflow.
+# Chỉ đọc. Dùng: Actions → "DB inspect (dispatch only)" → Run workflow.
 
 on:
   workflow_dispatch:
@@ -31,80 +28,19 @@ jobs:
         run: |
           psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
             -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
-          \echo '### STEM'
-          SELECT name, capacity, booking_available FROM stem_labs ORDER BY name;
-
-          \echo '### DUPES'
-          SELECT 'career_paths' t, title k, count(*) n FROM career_paths GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'mentor_availabilities', mentor_id::text || ':' || day_of_week || ':' || start_time, count(*)
-            FROM mentor_availabilities GROUP BY mentor_id, day_of_week, start_time HAVING count(*) > 1
-          UNION ALL
-          SELECT 'role_permissions', role_id || ':' || permission_id, count(*)
-            FROM role_permissions GROUP BY role_id, permission_id HAVING count(*) > 1
-          UNION ALL
-          SELECT 'green_challenges', title, count(*) FROM green_challenges GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'learning_materials', title, count(*) FROM learning_materials GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'groups', name, count(*) FROM groups GROUP BY name HAVING count(*) > 1
-          UNION ALL
-          SELECT 'posts', title, count(*) FROM posts GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'scholarships', title, count(*) FROM scholarships GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'events', title, count(*) FROM events GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'hackathons', title, count(*) FROM hackathons GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'internships', title, count(*) FROM internships GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'opportunities', title, count(*) FROM opportunities GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'donation_campaigns', title, count(*) FROM donation_campaigns GROUP BY title HAVING count(*) > 1
-          UNION ALL
-          SELECT 'stem_labs', name, count(*) FROM stem_labs GROUP BY name HAVING count(*) > 1
-          ORDER BY 1, 3 DESC;
-
-          \echo '### GREEN_FABRICATED'
-          SELECT title FROM green_challenges
-          WHERE description NOT LIKE '%Nguồn chính thức%';
-
-          \echo '### MISSING_TABLES'
-          SELECT t FROM unnest(ARRAY['ai_conversations','ai_messages','notifications','user_events','modules','features','role_permissions','learning_spots','flood_zones','mentor_availabilities']) t
-          WHERE to_regclass('public.' || t) IS NULL;
-
-          \echo '### ID_DEFAULTS'
-          SELECT table_name, column_name, data_type, COALESCE(column_default,'<none>')
-          FROM information_schema.columns
-          WHERE table_schema='public' AND column_name='id' AND is_nullable='NO'
-            AND table_name IN ('jobs','internships','opportunities','events','hackathons',
-              'learning_materials','scholarships','posts','donation_campaigns','donations',
-              'user_events','career_paths','mentor_availabilities','role_permissions','users')
+          \echo '### ALL_TABLES'
+          SELECT table_name FROM information_schema.tables
+          WHERE table_schema='public' AND table_type='BASE TABLE'
           ORDER BY table_name;
 
-          \echo '### COUNTS'
-          SELECT 'scholarships' t, count(*) FROM scholarships
-          UNION ALL SELECT 'international_programs', count(*) FROM international_programs
-          UNION ALL SELECT 'opportunities', count(*) FROM opportunities
-          UNION ALL SELECT 'internships', count(*) FROM internships
-          UNION ALL SELECT 'events', count(*) FROM events
-          UNION ALL SELECT 'hackathons', count(*) FROM hackathons
-          UNION ALL SELECT 'career_paths', count(*) FROM career_paths
-          UNION ALL SELECT 'stem_labs', count(*) FROM stem_labs
-          UNION ALL SELECT 'green_challenges', count(*) FROM green_challenges
-          UNION ALL SELECT 'summer_campaigns', count(*) FROM summer_campaigns
-          UNION ALL SELECT 'donation_campaigns', count(*) FROM donation_campaigns
-          UNION ALL SELECT 'learning_materials', count(*) FROM learning_materials
-          UNION ALL SELECT 'groups', count(*) FROM groups
-          UNION ALL SELECT 'learning_spots', count(*) FROM learning_spots
-          UNION ALL SELECT 'flood_zones', count(*) FROM flood_zones
-          UNION ALL SELECT 'mentors', count(*) FROM mentors
-          UNION ALL SELECT 'mentor_availabilities', count(*) FROM mentor_availabilities
-          UNION ALL SELECT 'posts', count(*) FROM posts
-          UNION ALL SELECT 'comments', count(*) FROM comments
-          UNION ALL SELECT 'modules', count(*) FROM modules
-          UNION ALL SELECT 'features', count(*) FROM features
-          UNION ALL SELECT 'role_permissions', count(*) FROM role_permissions
-          UNION ALL SELECT 'users', count(*) FROM users;
+          \echo '### SEED_COLS'
+          SELECT table_name, column_name, data_type, udt_name, is_nullable,
+                 COALESCE(column_default,'')
+          FROM information_schema.columns
+          WHERE table_schema='public'
+            AND table_name IN ('stem_labs','groups','learning_spots','flood_zones',
+              'mentor_availabilities','role_permissions','modules','features',
+              'summer_campaigns','donation_campaigns','international_programs',
+              'green_challenges','comments','posts')
+          ORDER BY table_name, ordinal_position;
           SQL
