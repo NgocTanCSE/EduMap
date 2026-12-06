@@ -349,7 +349,7 @@ function SkillList({ skills }: {
 
                   <div className="mt-2 flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-foreground/50 transition-all group-hover:bg-foreground/70" style={{ width: `${width}%` }}/>
+                      <div className="h-full rounded-full bg-primary/80 transition-all group-hover:bg-primary" style={{ width: `${width}%` }}/>
                     </div>
                     <span className="w-10 shrink-0 text-right text-xs font-medium tabular-nums text-foreground">
                       {share.toFixed(0)}%
@@ -620,7 +620,7 @@ export default function AITrendsPage() {
                     {sectors.map((sector) => {
                     const active = selected?.name === sector.name;
                     return (<button key={sector.name} type="button" aria-pressed={active} onClick={() => setSelectedSector(sector.name)} className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", active
-                            ? "border-foreground/30 bg-secondary text-foreground/70"
+                            ? "border-primary/50 bg-primary/10 text-primary"
                             : "border-border bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground")}>
                           {sectorLabel(sector.name)}
                           <span className={cn("tabular-nums", sector.growth_pct > 0

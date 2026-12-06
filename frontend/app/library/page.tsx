@@ -93,7 +93,7 @@ export default function LibraryPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         {categories.map((cat) => (<button key={cat} onClick={() => setActiveTab(cat)} aria-pressed={activeTab === cat} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeTab === cat
-                ? 'border-foreground/30 bg-secondary text-foreground/70'
+                ? 'border-primary/50 bg-primary/15 text-primary'
                 : 'border-border bg-card text-foreground/60 hover:text-foreground'}`}>
             {cat}
           </button>))}

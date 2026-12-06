@@ -439,7 +439,7 @@ export default function ResourceExchangePage() {
             const Icon = t.icon;
             const active = tab === t.key;
             return (<button key={t.key} onClick={() => setTab(t.key as Tab)} className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors ${active
-                    ? "border-foreground text-foreground"
+                    ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               <Icon className="w-4 h-4"/> {t.label}
             </button>);

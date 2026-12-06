@@ -73,7 +73,7 @@ function CareerDashboard() {
       <section className="rounded-[22px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel">
         <div className="space-y-5">
           <h1 className="text-2xl font-semibold tracking-tight">
-            Khởi động <span className="text-foreground/70">lộ trình nghề nghiệp</span> của bạn
+            Khởi động <span className="text-primary">lộ trình nghề nghiệp</span> của bạn
           </h1>
           <div className="flex flex-wrap gap-4 pt-4">
             <a href="/career/jobs" className="bg-card text-foreground px-8 py-4 rounded-lg font-semibold flex items-center gap-2 hover:bg-muted transition-all">

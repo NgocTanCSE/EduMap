@@ -53,7 +53,7 @@ export default function AdminHeatmapPage() {
 
       <div className="flex-1 flex overflow-hidden">
          <div className="w-80 border-r border-border p-6 space-y-8 overflow-y-auto no-scrollbar">
-            <div className="p-6 rounded-xl bg-primary/10 border border-primary/20">
+            <div className="p-6 rounded-xl bg-secondary border border-border">
                <h3 className="text-sm font-bold mb-4 flex items-center gap-2">
                   <Layers className="w-4 h-4 text-primary/70"/>
                   Vùng hoạt động mạnh
@@ -97,7 +97,7 @@ export default function AdminHeatmapPage() {
                </div>
             </div>
 
-            <div className="p-6 rounded-xl bg-primary/10 border border-primary/10">
+            <div className="p-6 rounded-xl bg-secondary border border-border">
                <p className="text-[10px] text-primary font-bold mb-2 flex items-center gap-1">
                   <Info className="w-3 h-3"/> THÔNG TIN
                </p>

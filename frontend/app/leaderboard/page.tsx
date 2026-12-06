@@ -108,7 +108,7 @@ export default function LeaderboardPage() {
                 </div>
 
                 <div className="h-4 w-full bg-card/40 rounded-full overflow-hidden border border-border p-0.5">
-                    <div className="h-full bg-success rounded-full transition-all duration-1000" style={{ width: `${progress.progress_percent}%` }}/>
+                    <div className="h-full bg-primary rounded-full transition-all duration-1000" style={{ width: `${progress.progress_percent}%` }}/>
                 </div>
 
                 <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
@@ -147,7 +147,7 @@ export default function LeaderboardPage() {
                         <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-warning animate-bounce">
                             <Crown className="w-10 h-10 fill-warning"/>
                         </div>
-                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-secondary border border-border text-foreground font-semibold px-4 py-1.5 rounded-lg text-base">#1</div>
+                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-primary/80 text-primary-foreground font-semibold px-4 py-1.5 rounded-lg text-base">#1</div>
                     </div>
                     <div>
                         <p className="text-xl font-semibold text-foreground">{topThree[0].full_name}</p>

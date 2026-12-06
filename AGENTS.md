@@ -3728,3 +3728,28 @@ tạo lỗi type mới; 92 lỗi là do thiếu `node_modules` local + 7 lỗi t
 nơi gọi (`app/events/page.tsx:110`, `app/scholarships/page.tsx:337`) không truyền
 `children` → TS2741. Trên runtime popup vẫn mở (React bỏ qua) nhưng nội dung con
 không có — cần kiểm tra lại 2 trang đó.
+
+### 40.17 Sửa ngược của §40.16 — khôi phục primary đúng vai trò (2026-12-06)
+
+§40.16 giảm `bg-primary` 516→313 nhưng **sửa quá tay**: subagent B đổi cả những
+chỗ primary **đúng nghĩa** sang secondary/foreground. Đợt này khôi phục (đo lại
+313→328):
+
+| Vị trí | Đã đổi sai ở §40.16 | Khôi phục |
+|---|---|---|
+| `volunteer/page.tsx` progress fill | `bg-success` | `bg-primary` (fill = dữ liệu, primary) |
+| `leaderboard/page.tsx` progress + badge #1 | `bg-success`, `bg-secondary` | `bg-primary`, `bg-primary/80` |
+| `profile/page.tsx` cover + Level + số badge + progress | `from-secondary via-muted`, `text-foreground`, `bg-success` | `from-primary/30 via-primary/15`, `text-primary`, `bg-primary` |
+| `library/page.tsx` chip filter active | `border-foreground/30 bg-secondary` | `border-primary/50 bg-primary/15 text-primary` |
+| `features/page.tsx` chip filter active ×2 | `border-foreground/40 bg-secondary` | `border-primary/50 bg-primary/15 text-primary` |
+| `career/page.tsx` nhấn trong headline | `text-foreground/70` | `text-primary` |
+| `ai-chat/page.tsx` bong bóng tin nhắn user | `bg-secondary text-foreground` | `bg-primary text-primary-foreground` |
+| `hackathon/page.tsx` thanh nhấn đầu card | `bg-border` | `bg-primary/40` |
+
+**Quy tắc làm rõ:** primary **đúng** cho — CTA, tab/chip **active**, bong bóng chat
+của chính user, progress **fill**, số liệu lớn 1 chỗ/card, nhấn 1 cụm từ trong
+headline. Primary **sai** khi — hộp icon nền nhạt trang trí, badge lặp mỗi row,
+track nền của progress. §40.16 chỉ nên đổi nhóm "sai".
+
+**Kiểm chứng:** 23 file parse OK · 0 `text-foreground/70/70` · tỉ lệ
+661 / 504 / **328** (60/30/10 — primary vẫn giảm 36% so với gốc 516).

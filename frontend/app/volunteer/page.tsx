@@ -158,7 +158,7 @@ export default function VolunteerPage() {
                  <span className="text-foreground">{totalHours}/50h</span>
                </div>
                <div className="h-2 w-full bg-card/40 rounded-full overflow-hidden border border-border">
-                 <div className="h-full bg-success transition-all duration-1000" style={{ width: `${progress}%` }}/>
+                 <div className="h-full bg-primary transition-all duration-1000" style={{ width: `${progress}%` }}/>
                </div>
                {progress >= 100 && (<div className="mt-4 flex items-center justify-center gap-2 text-xs font-bold text-success bg-success/10 py-2 rounded-lg">
                    <Award className="w-4 h-4"/> ĐỦ ĐIỀU KIỆN NHẬN CHỨNG NHẬN

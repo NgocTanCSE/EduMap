@@ -262,7 +262,7 @@ export default function OfflineTutorPage() {
               </div>
             </div>) : (messages.map((msg) => (<div key={msg.id} className="space-y-2">
                 {msg.role === 'user' && (<div className="flex justify-end">
-                    <div className="max-w-[80%] rounded-[20px] rounded-tr-xs bg-secondary border border-border px-5 py-3 text-sm font-medium text-foreground shadow-xs">
+                    <div className="max-w-[80%] rounded-[20px] rounded-tr-xs bg-primary/15 border border-primary/25 px-5 py-3 text-sm font-medium text-foreground shadow-xs">
                       {msg.content}
                     </div>
                   </div>)}

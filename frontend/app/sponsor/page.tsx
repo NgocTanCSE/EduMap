@@ -700,7 +700,7 @@ function SponsorConsolePageInner() {
                                                         <div className="min-w-[10rem] space-y-1">
                                                             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                                                                 <div
-                                                                    className="h-full rounded-full bg-foreground/50"
+                                                                    className="h-full rounded-full bg-primary"
                                                                     style={{ width: `${pct}%` }}
                                                                 />
                                                             </div>

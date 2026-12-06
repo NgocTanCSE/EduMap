@@ -98,7 +98,7 @@ export default function ProfilePage() {
     if (!user)
         return null;
     return (<div className="min-h-dvh bg-background text-foreground pb-12 w-full">
-      <div className="relative h-36 sm:h-56 md:h-64 w-full bg-gradient-to-r from-secondary via-muted to-secondary overflow-hidden border-b border-border/80">
+      <div className="relative h-36 sm:h-56 md:h-64 w-full bg-gradient-to-r from-primary/30 via-primary/15 to-accent/20 overflow-hidden border-b border-border/80">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(217,119,6,0.15),rgba(255,255,255,0))]"/>
         <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-background/85 backdrop-blur-md border border-border text-foreground/80 shadow-xs">
@@ -189,7 +189,7 @@ export default function ProfilePage() {
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
                 <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground"/> Cấp độ (Level)
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-foreground">Level {progress?.level || 1}</div>
+              <div className="text-xl sm:text-2xl font-bold text-primary">Level {progress?.level || 1}</div>
               <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Sinh viên tích cực</div>
             </div>
 
@@ -205,7 +205,7 @@ export default function ProfilePage() {
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
                 <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground"/> Huy hiệu
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-foreground">{badges.length}</div>
+              <div className="text-xl sm:text-2xl font-bold text-primary">{badges.length}</div>
               <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Thành tích học thuật</div>
             </div>
 
@@ -278,7 +278,7 @@ export default function ProfilePage() {
                     <span className="text-muted-foreground font-semibold">{progress.points} / {progress.next_level_points} XP ({Math.round(progress.progress_percent)}%)</span>
                   </div>
                   <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden">
-                    <div className="h-full bg-success rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(5, progress.progress_percent))}%` }}/>
+                    <div className="h-full bg-primary rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(5, progress.progress_percent))}%` }}/>
                   </div>
                   <p className="text-[11px] text-muted-foreground text-center">
                     Tích lũy thêm {progress.points_needed} XP nữa để thăng cấp Level {progress.level + 1}!

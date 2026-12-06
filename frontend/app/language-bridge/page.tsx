@@ -309,7 +309,7 @@ export default function LanguageBridgePage() {
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {DIFFICULTY_OPTIONS.map((opt) => (<button key={opt.value} type="button" onClick={() => setDifficulty(opt.value)} className={`p-3 text-left rounded-xl border transition-all ${difficulty === opt.value
-                    ? 'border-foreground/40 bg-secondary text-foreground font-bold shadow-xs'
+                    ? 'border-primary bg-primary/10 text-primary font-bold shadow-xs'
                     : 'border-border/80 bg-background/50 hover:border-foreground/20 text-muted-foreground'}`}>
                       <div className="text-xs font-bold text-foreground">{opt.label}</div>
                       <div className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{opt.desc}</div>

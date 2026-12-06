@@ -199,7 +199,7 @@ export default function EventDetailPage({ params }: {
                       </span>
                     </div>
                     <div className="h-2.5 w-full bg-foreground/10 rounded-full overflow-hidden mt-2">
-                      <div className="h-full bg-foreground/50 rounded-full transition-all" style={{ width: `${progress}%` }}/>
+                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }}/>
                     </div>
                   </div>
 

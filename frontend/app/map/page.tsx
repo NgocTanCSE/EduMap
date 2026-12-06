@@ -116,7 +116,7 @@ function SearchResults({ results, onSelect, }: {
         return null;
     return (<div className="absolute top-full left-0 right-0 z-popover mt-1 max-h-64 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg scrollbar-hide">
       {results.map((loc) => (<button key={loc.id} onClick={() => onSelect(loc)} className="w-full flex items-start gap-3 p-3 text-left hover:bg-muted/50 transition-colors first:rounded-t-lg last:rounded-b-lg">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center shrink-0">
             {React.createElement(facilityIconFor(loc.category).Icon, { className: "w-4 h-4 text-primary" })}
           </div>
           <div className="min-w-0 flex-1">
@@ -950,7 +950,7 @@ export default function MapPage() {
               
               {selectedLocation && (<div className="card-surface p-3 card-equal">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center shrink-0">
                       {React.createElement(facilityIconFor(selectedLocation.category).Icon, {
                         className: `w-5 h-5 ${facilityIconFor(selectedLocation.category).color}`,
                     })}

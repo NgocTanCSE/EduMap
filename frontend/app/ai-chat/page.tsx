@@ -303,7 +303,7 @@ export default function AIChatPage() {
 
               <div className={`flex flex-col gap-1.5 max-w-[85%] sm:max-w-[78%] ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                 <div className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-sm ${m.role === 'user'
-                ? 'bg-secondary text-foreground border border-border rounded-tr-xs font-medium'
+                ? 'bg-primary text-primary-foreground rounded-tr-xs font-medium'
                 : m.isError
                     ? 'bg-destructive/10 border border-destructive/30 text-destructive rounded-tl-xs'
                     : 'bg-card border border-border/80 text-foreground rounded-tl-xs'}`}>

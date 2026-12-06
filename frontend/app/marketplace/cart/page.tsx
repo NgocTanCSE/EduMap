@@ -252,12 +252,12 @@ export default function CartPage() {
                     </h2>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <button type="button" aria-pressed={paymentMethod === 'COD'} onClick={() => setPaymentMethod('COD')} className={`rounded-lg border p-4 text-sm font-bold transition-all ${paymentMethod === 'COD'
-                    ? 'border-foreground bg-secondary'
+                    ? 'border-primary bg-primary/10'
                     : 'border-border bg-background'}`}>
                         Thanh toán khi nhận hàng (COD)
                       </button>
                       <button type="button" aria-pressed={paymentMethod === 'BANK_TRANSFER'} onClick={() => setPaymentMethod('BANK_TRANSFER')} className={`rounded-lg border p-4 text-sm font-bold transition-all ${paymentMethod === 'BANK_TRANSFER'
-                    ? 'border-foreground bg-secondary'
+                    ? 'border-primary bg-primary/10'
                     : 'border-border bg-background'}`}>
                         Chuyển khoản ngân hàng
                       </button>

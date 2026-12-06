@@ -84,7 +84,7 @@ export default function HackathonListPage() {
                 const endDate = new Date(hackathon.end_date);
                 return (<Link href={`/hackathon/${hackathon.id}`} key={hackathon.id} className="group">
                   <div className="flex flex-col h-full rounded-[22px] border border-border/80 bg-card shadow-orvel hover:shadow-pop transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 overflow-hidden">
-                    <div className="h-1.5 w-full bg-border rounded-t-lg"/>
+                    <div className="h-1.5 w-full bg-primary/40 rounded-t-lg"/>
                     <CardHeader>
                       <span className={`px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full self-start ${hackathon.status === 'ongoing'
                         ? 'bg-success/15 text-success'

@@ -85,7 +85,7 @@ export default function CareerRoadmapPage() {
             </div>
 
             <div className="space-y-4 relative">
-              <div className="absolute left-[39px] top-8 bottom-8 w-0.5 bg-border"/>
+              <div className="absolute left-[39px] top-8 bottom-8 w-0.5 bg-primary/40"/>
 
               {roadmap.steps?.map((step: any, index: number) => (<div key={index} className="flex gap-8 relative group">
                   <div className={`w-20 h-20 rounded-full flex-shrink-0 flex items-center justify-center border-4 z-10 transition-all ${index === 0 ? 'bg-secondary border-foreground/30' : 'bg-card border-border group-hover:border-foreground/20'}`}>

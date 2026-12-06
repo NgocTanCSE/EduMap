@@ -38,7 +38,7 @@ export default function FeaturesHubPage() {
 
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setActiveGroup(ALL_GROUPS)} aria-pressed={activeGroup === ALL_GROUPS} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeGroup === ALL_GROUPS
-            ? "border-foreground/40 bg-secondary text-foreground"
+            ? "border-primary/50 bg-primary/15 text-primary"
             : "border-border bg-card text-foreground/60 hover:border-border hover:text-foreground"}`}>
             Tất cả ({FEATURES.length})
           </button>
@@ -46,7 +46,7 @@ export default function FeaturesHubPage() {
             const Icon = group.icon;
             const count = FEATURES.filter((f) => f.group === group.id).length;
             return (<button key={group.id} type="button" onClick={() => setActiveGroup(group.id)} aria-pressed={activeGroup === group.id} className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeGroup === group.id
-                    ? "border-foreground/40 bg-secondary text-foreground"
+                    ? "border-primary/50 bg-primary/15 text-primary"
                     : "border-border bg-card text-foreground/60 hover:text-foreground"}`}>
                 <Icon className="h-3.5 w-3.5"/>
                 {group.label}

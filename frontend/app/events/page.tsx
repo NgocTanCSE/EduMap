@@ -94,7 +94,7 @@ export default function EventsListPage() {
                       <span className="text-foreground/40">chỗ trống</span>
                     </div>
                     <div className="h-1.5 w-full bg-foreground/10 rounded-full overflow-hidden">
-                      <div className={`h-full transition-all ${progress >= 90 ? 'bg-destructive' : 'bg-foreground/50'}`} style={{ width: `${progress}%` }}/>
+                      <div className={`h-full transition-all ${progress >= 90 ? 'bg-destructive' : 'bg-primary'}`} style={{ width: `${progress}%` }}/>
                     </div>
 
                     <div className="mt-auto flex items-center justify-between pt-2 text-xs font-medium text-foreground/70">

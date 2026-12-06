@@ -159,7 +159,7 @@ export default function DonationDetailPage({ params }: {
                   </span>
                 </div>
                 <div className="h-4 w-full bg-foreground/10 rounded-full overflow-hidden mt-2">
-                  <div className="h-full bg-success rounded-full transition-all" style={{ width: `${progress}%` }}/>
+                  <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }}/>
                 </div>
                 <div className="flex justify-between mt-2">
                   <span className="text-[10px] text-foreground/70 font-bold uppercase tracking-wider">

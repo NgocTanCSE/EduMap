@@ -103,7 +103,7 @@ export default function AdminAnalyticsPage() {
             <section className="rounded-[22px] border border-border bg-card p-5 shadow-orvel sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-foreground/70">
                             <TrendingUp className="h-5 w-5" />
                         </div>
                         <div>
@@ -245,8 +245,8 @@ function StatCard({ icon: Icon, label, value, sub }: {
 }) {
     return (
         <div className="rounded-[22px] border border-border bg-card p-4 shadow-orvel transition-shadow duration-300 hover:shadow-lg sm:p-5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                <Icon className="h-4 w-4 text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+                <Icon className="h-4 w-4 text-foreground/70" />
             </div>
             <p className="mt-3 font-mono text-2xl font-black tracking-tight text-foreground sm:text-3xl">
                 {value.toLocaleString("vi-VN")}
