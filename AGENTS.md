@@ -3651,3 +3651,36 @@ Kiểm chứng: 191 câu đều dùng `CREATE ... IF NOT EXISTS` / `ADD COLUMN I
 pg_dump -Fc "$SUPABASE_URL" > backup.dump      # bắt buộc trước
 psql "$SUPABASE_URL" -f backend/src/database/migrations/all_migrations.sql
 ```
+
+### 40.15 Dark mode đồng bộ hue với light (2026-12-06)
+
+Chủ repo: "màu chữ dark mode là màu vàng, không đồng bộ với light mode". Đúng —
+`--foreground: 40 22% 93%` ở lightness 93% với saturation 22% cho ra **trắng ngà
+vàng**, không phải trắng trung tính. Đo Δhue giữa light và dark:
+
+| Token | Light | Dark (trước) | Vấn đề |
+|---|---|---|---|
+| `foreground` | 38 17% 9% | 40 **22%** 93% | sat 22% → ngả vàng |
+| `muted-foreground` | 25 5% 36% | **38** 12% 65% | lệch hue 13° |
+| `primary` | 13 67.5% 62.5% | **38** 88% 54% | lệch hue 25° (amber) |
+| `accent`/`success` | 158 | 152 | lệch 6° |
+| `background`/`card`/`border` | 38–44 | 35–36 | lệch 3–9° |
+
+**Đã sửa** (chỉ `globals.css`, block `.dark`): mọi token dùng **cùng hue với light**,
+chỉ thay lightness/saturation cho đủ tương phản trên nền tối:
+- `foreground` 38 **6%** 93% · `card/popover/secondary/sidebar-foreground` 38 6% 92%
+- `muted-foreground` 25 7% 62%
+- `primary`/`ring` **13** 70% 66% (terracotta như light, chủ repo chốt)
+- `info` 38 82% 56% · `accent`/`success` 158 46% 52% · `warning` 38 82% 56%
+- nền tối `background/card/popover/secondary/sidebar/muted/border/input` hue 38
+
+Giữ nguyên `--primary-foreground: 20 13% 10%` (chữ tối trên nền primary sáng —
+đúng, vì primary dark giờ là terracotta sáng L=66%).
+
+**Không làm:** chuẩn hoá tỉ lệ primary 60/30/10 bằng cách đổi `bg-primary/10 + text-primary`
+ở 86 hộp icon — lần thử đầu regex tạo `text-foreground/70/70` (hậu tố lặp) và đổi
+nhầm cả nút CTA → đã `git checkout` revert toàn bộ, chỉ giữ phần globals.css.
+Muốn làm tiếp thì phải sửa từng file có kiểm chứng, không regex hàng loạt.
+
+Kiểm chứng: css braces 0; hue/Δhue đo lại khớp light ở 8 token chính.
+Runtime truth = host sau deploy.
