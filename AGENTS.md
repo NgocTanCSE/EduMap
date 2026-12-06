@@ -3753,3 +3753,36 @@ track nền của progress. §40.16 chỉ nên đổi nhóm "sai".
 
 **Kiểm chứng:** 23 file parse OK · 0 `text-foreground/70/70` · tỉ lệ
 661 / 504 / **328** (60/30/10 — primary vẫn giảm 36% so với gốc 516).
+
+### 40.18 Crawl nightly FAILURE #20 — `audit_logs.user_id` không tồn tại (2026-12-06)
+
+**Triệu chứng:** 4 đêm liền (run #17–#19) crawl success, nhưng **run #20 FAIL** và
+DB production không có dòng mới nào. Chủ repo nghi "do Render ngủ" — **không phải**.
+
+**Log thật:**
+```
+Apply provenance columns (idempotent)   failure
+Run feature crawlers / POI / Overpass / books   skipped (5 bước)
+psql:all_migrations.sql:309: ERROR:  column "user_id" does not exist
+##[error]Process completed with exit code 3.
+```
+
+**Nguyên nhân:** `add_missing_indexes.sql` tạo
+`CREATE INDEX idx_audit_logs_user ON audit_logs(user_id)` nhưng bảng `audit_logs`
+**trên production không có cột `user_id`** — schema.sql khai cột này, nhưng không
+migration nào `ADD COLUMN` nó, và DB thật được tạo từ đường khác (giống lớp bug
+`user_files.created_at` ở §34.2). Vì step chạy với `ON_ERROR_STOP=1`, một index lỗi
+làm **toàn bộ** file gộp abort → mọi crawler phía sau bị skip.
+
+**Đã sửa:** chèn ngay trước index đó trong `all_migrations.sql`:
+```sql
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "user_id" UUID
+  REFERENCES users(id) ON DELETE SET NULL;
+```
+
+**Quét toàn file gộp:** script so mọi `CREATE INDEX ... ON t(col)` với `schema.sql`
++ mọi `ADD COLUMN IF NOT EXISTS` trong file → chỉ `scholarships.owner_id` bị báo,
+và đó là false positive (cột được thêm ở dòng 1666, index ở 1668 — đúng thứ tự).
+
+**Bài học:** file gộp có `ON_ERROR_STOP=1` nên **một** câu lỗi chặn **tất cả**.
+Mọi bảng production-drift (thiếu cột) phải `ADD COLUMN IF NOT EXISTS` trước index.

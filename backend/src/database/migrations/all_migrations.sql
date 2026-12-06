@@ -305,6 +305,10 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
 -- Index for filtering audit logs by resource
 CREATE INDEX IF NOT EXISTS idx_audit_logs_resource ON audit_logs(resource, resource_id);
 
+-- Production drift: audit_logs was created without user_id (schema.sql has it).
+-- Add the column first so the index below cannot fail on a live DB.
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "user_id" UUID REFERENCES users(id) ON DELETE SET NULL;
+
 -- Index for filtering audit logs by user
 CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs(user_id);
 
