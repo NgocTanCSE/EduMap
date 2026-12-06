@@ -1637,6 +1637,19 @@ ALTER TABLE donation_campaigns  ADD COLUMN IF NOT EXISTS location_scope  VARCHAR
 ALTER TABLE locations           ADD COLUMN IF NOT EXISTS source_url      TEXT;
 ALTER TABLE map_points          ADD COLUMN IF NOT EXISTS source_url      TEXT;
 
+-- Production drift: tables created without the uuid default, so crawler INSERTs
+-- that omit "id" fail with 'null value in column "id"'.
+ALTER TABLE IF EXISTS jobs                ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS internships         ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS opportunities       ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS events              ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS hackathons          ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS learning_materials  ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS scholarships        ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS posts               ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS donation_campaigns  ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+ALTER TABLE IF EXISTS donations           ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+
 CREATE INDEX IF NOT EXISTS idx_posts_published_at      ON posts(published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_scholarships_published  ON scholarships(published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_posts_source_url        ON posts(source_url);

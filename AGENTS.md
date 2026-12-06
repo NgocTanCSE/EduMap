@@ -3876,3 +3876,29 @@ chuỗi:
 
 **Việc chủ repo nên làm:** chạy `schema.sql` trên Supabase một lần để hết 120 lỗi
 drift (bảng/cột/kiểu), sau đó crawl sẽ sạch hoàn toàn.
+
+### 40.22 Crawl #25 chạy nhưng nhiều dòng bị skip — 3 lỗi constraint (2026-12-07)
+
+Run #24/#25 success, dữ liệu có vào (library 213, posts 927, hackathons 53), nhưng
+log cho thấy nhiều row bị `skip`:
+
+| Bảng | Số dòng skip | Lỗi |
+|---|---|---|
+| `jobs` | **15** | `null value in column "id" ... violates not-null constraint` — production thiếu DEFAULT `uuid_generate_v4()` |
+| `events` | 2 | `violates check constraint "chk_events_dates"` — crawler đặt `end_date = start_date` |
+| `internships` | 1 | `violates check constraint "chk_internships_status"` — crawler gửi `'active'`, schema default là `'open'` |
+
+Ba constraint `chk_events_dates`/`chk_internships_status` **không có trong schema.sql**
+→ được tạo bởi đường khác trên production (cùng lớp drift §40.18/§40.19/§40.20).
+
+**Đã sửa:**
+- `crawlers/news_crawler.py`: `_event_row` và `_hackathon_row` đặt
+  `end_date = start_date + 1 ngày`; `_internship_row` dùng `status='open'`.
+- `all_migrations.sql`: thêm `ALTER TABLE ... ALTER COLUMN id SET DEFAULT
+  uuid_generate_v4()` cho 10 bảng (`jobs`, `internships`, `opportunities`, `events`,
+  `hackathons`, `learning_materials`, `scholarships`, `posts`, `donation_campaigns`,
+  `donations`).
+
+**Bài học:** crawler "thành công" (exit 0) **không** đồng nghĩa ghi đủ dòng —
+`upsert_rows` bắt exception từng row rồi đếm vào `skipped`. Phải đọc log
+`skip row ... : <lỗi>` mới thấy. Nên thêm ngưỡng cảnh báo khi `skipped` cao.

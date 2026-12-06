@@ -100,13 +100,16 @@ def _event_row(item: dict) -> dict:
     published = item["published_at"]
     summary = clean_text(item.get("summary") or "")[:2500]
     content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
+    # `chk_events_dates` trên production yêu cầu end_date > start_date, nên cộng
+    # 1 ngày thay vì đặt bằng nhau (sự kiện tin tức coi như diễn ra trong ngày).
     start = published
+    end = start + datetime.timedelta(days=1)
     return {
         "title": item["title"][:255],
         "description": content[:6000],
         "type": "news",
         "start_date": start,
-        "end_date": start,
+        "end_date": end,
         "status": "upcoming",
         "source_url": item["url"],
         "published_at": published,
@@ -121,7 +124,7 @@ def _hackathon_row(item: dict) -> dict:
         "title": item["title"][:255],
         "description": content[:6000],
         "start_date": published,
-        "end_date": published,
+        "end_date": published + datetime.timedelta(days=1),
         "status": "upcoming",
     }
 
@@ -134,7 +137,7 @@ def _internship_row(item: dict) -> dict:
         "title": item["title"][:255],
         "description": content[:6000],
         "field": "general",
-        "status": "active",
+        "status": "open",
     }
 
 
