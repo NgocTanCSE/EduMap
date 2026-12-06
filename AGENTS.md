@@ -3977,3 +3977,25 @@ camelCase, drop mọi UNIQUE index, chèn dòng trùng) rồi chạy `seed_produ
 Sau đó các endpoint từng 500 (`/api/business/cart`, `/api/crawler/history`, `/api/map/routing/flood-zones`,
 `/api/mentoring/mentors/{id}/slots`, `/api/analytics/track`, `/api/library/resources`) mới hết lỗi —
 và cần deploy lại Rust để nhận 2 fix `map.rs`/`library.rs`. Runtime truth vẫn là host sau deploy.
+
+### 41.5 Bản vá sau khi user dán file → `42830 no unique constraint ... "products"` (2026-12-07)
+
+**Báo lỗi thật:** `ERROR: 42830: there is no unique constraint matching given keys for referenced table "products"`
+— do câu `cart_items."productId" UUID REFERENCES products(id)` trong §41.2. Production `products`,
+`business_services`, `orders`, `order_items` **toàn bộ là TEXT và không có PRIMARY KEY** (đo qua
+`pg_constraint`: chỉ `business_profiles` và `users` có PK). Thêm nữa kiểu cột cũng lệch
+(`products.stock`, `orders."totalAmount"` là text/double precision, `quantity` text…).
+
+**Sửa:**
+- `cart_items` đổi sang **toàn TEXT, KHÔNG foreign key** (`id` TEXT PK `gen_random_uuid()::text`,
+  `"userId"`/`"productId"`/`"serviceId"` TEXT, `quantity` INTEGER). Đúng với cách `business.rs` bind
+  (bind chuỗi) — nếu để uuid sẽ hỏng tiếp ở `uuid = text`. Đã test `INSERT INTO cart_items` bind text → OK.
+- **Bỏ `BEGIN; … COMMIT;` toàn cục**: trước đây một câu lỗi rollback sạch cả file (nên không seed được
+  gì). Nay **19 khối `DO $$ … EXCEPTION WHEN others THEN RAISE WARNING`** cho mọi bước sửa schema + UNIQUE
+  index, nên schema lệch chỗ nào cũng chỉ cảnh báo chỗ đó, phần còn lại + toàn bộ seed vẫn chạy.
+  Trade-off có chủ ý: chấp nhận "best effort" thay vì all-or-nothing, vì mục tiêu là data vào được DB.
+
+**Kiểm chứng lại:** dựng `postgis:15-3.4`, nạp `schema.sql`, rồi **tái tạo drift production thật**
+(drop 4 bảng; `mentor_availabilities`/`user_events` về TEXT; `flood_zones` về camelCase; và **drop
+products/business_services/orders/order_items rồi tạo lại TEXT không PK**) → chạy `seed_production.sql`:
+lần 1 **0 ERROR / 0 WARNING**, lần 2 **0 ERROR**, 0 dòng trùng, cart_items tạo được và insert text chạy.

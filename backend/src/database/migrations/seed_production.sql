@@ -15,77 +15,96 @@
 --
 -- File này KHÔNG xoá dữ liệu thật; chỉ xoá bản ghi trùng và 3 thử thách xanh
 -- bịa (không có "Nguồn chính thức").
+--
+-- Không bọc BEGIN/COMMIT: mỗi bước sửa schema tự bắt lỗi (DO ... EXCEPTION),
+-- nên không có chuyện một câu lỗi rollback cả file.
 -- ============================================================================
 
-BEGIN;
-
 
 -- ============================================================================
--- PHẦN 1 — SỬA SCHEMA PRODUCTION (chạy trước, idempotent)
+-- PHẦN 1 — SỬA SCHEMA PRODUCTION
+-- Mỗi bước bọc trong DO ... EXCEPTION để một bước lỗi không chặn các bước sau
+-- và không chặn PHẦN 2/3 (file KHÔNG bọc BEGIN/COMMIT toàn cục).
 -- ============================================================================
 
 -- 1A. Bốn bảng còn thiếu ------------------------------------------------------
--- ai_conversations / ai_messages : lịch sử chat AI
--- cart_items                     : giỏ hàng marketplace (đang 500)
--- crawl_history                  : lịch sử crawler (đang 500)
 
-CREATE TABLE IF NOT EXISTS ai_conversations (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    title VARCHAR(255),
-    model VARCHAR(100),
-    total_tokens INTEGER DEFAULT 0,
-    context_summary TEXT,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_ai_conversations_user ON ai_conversations(user_id);
+DO $$
+BEGIN
+    CREATE TABLE IF NOT EXISTS ai_conversations (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        title VARCHAR(255),
+        model VARCHAR(100),
+        total_tokens INTEGER DEFAULT 0,
+        context_summary TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_conversations_user ON ai_conversations(user_id);
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'ai_conversations: %', SQLERRM;
+END $$;
 
-CREATE TABLE IF NOT EXISTS ai_messages (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    conversation_id UUID REFERENCES ai_conversations(id) ON DELETE CASCADE,
-    role VARCHAR(50),
-    content TEXT NOT NULL,
-    tokens INTEGER,
-    used_sources JSONB,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
+DO $$
+BEGIN
+    CREATE TABLE IF NOT EXISTS ai_messages (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        conversation_id UUID REFERENCES ai_conversations(id) ON DELETE CASCADE,
+        role VARCHAR(50),
+        content TEXT NOT NULL,
+        tokens INTEGER,
+        used_sources JSONB,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'ai_messages: %', SQLERRM;
+END $$;
 
-CREATE TABLE IF NOT EXISTS cart_items (
-    "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    "userId" UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    "productId" UUID REFERENCES products(id) ON DELETE CASCADE,
-    "serviceId" UUID REFERENCES business_services(id) ON DELETE CASCADE,
-    "quantity" INTEGER NOT NULL DEFAULT 1,
-    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items("userId");
+-- cart_items: toàn bộ TEXT, KHÔNG FOREIGN KEY.
+-- Production `products`/`business_services` là TEXT và không có PRIMARY KEY nên
+-- Postgres từ chối FK ("there is no unique constraint matching given keys").
+-- Backend (`business.rs`) bind chuỗi vào "userId"/"productId" → TEXT là khớp.
+DO $$
+BEGIN
+    CREATE TABLE IF NOT EXISTS cart_items (
+        "id" TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+        "userId" TEXT NOT NULL,
+        "productId" TEXT,
+        "serviceId" TEXT,
+        "quantity" INTEGER NOT NULL DEFAULT 1,
+        "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items("userId");
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'cart_items: %', SQLERRM;
+END $$;
 
-CREATE TABLE IF NOT EXISTS crawl_history (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    crawl_type VARCHAR(50) NOT NULL,
-    status VARCHAR(50) NOT NULL,
-    records_added INTEGER DEFAULT 0,
-    records_updated INTEGER DEFAULT 0,
-    records_deleted INTEGER DEFAULT 0,
-    errors INTEGER DEFAULT 0,
-    error_message TEXT,
-    duration_seconds INTEGER,
-    triggered_by VARCHAR(255),
-    is_automatic BOOLEAN DEFAULT FALSE,
-    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    completed_at TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS idx_crawl_history_type ON crawl_history(crawl_type);
+DO $$
+BEGIN
+    CREATE TABLE IF NOT EXISTS crawl_history (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        crawl_type VARCHAR(50) NOT NULL,
+        status VARCHAR(50) NOT NULL,
+        records_added INTEGER DEFAULT 0,
+        records_updated INTEGER DEFAULT 0,
+        records_deleted INTEGER DEFAULT 0,
+        errors INTEGER DEFAULT 0,
+        error_message TEXT,
+        duration_seconds INTEGER,
+        triggered_by VARCHAR(255),
+        is_automatic BOOLEAN DEFAULT FALSE,
+        started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        completed_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS idx_crawl_history_type ON crawl_history(crawl_type);
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'crawl_history: %', SQLERRM;
+END $$;
 
 -- 1B. mentor_availabilities: TEXT -> kiểu đúng -------------------------------
--- Triệu chứng hiện tại:
---   GET  /api/mentoring/mentors/{id}/slots  -> 500 "operator does not exist: date = text"
---   POST /api/mentoring/availability        -> 500 "is_active is of type integer"
--- `id` giữ TEXT (khoá chính) và chỉ thêm DEFAULT — đổi kiểu PK là rủi ro
--- nếu bảng khác tham chiếu tới.
 
 DO $$
 BEGIN
@@ -95,21 +114,18 @@ BEGIN
         ALTER TABLE mentor_availabilities
             ALTER COLUMN day_of_week TYPE INTEGER USING day_of_week::integer;
     END IF;
-
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='mentor_availabilities'
                  AND column_name='start_time' AND data_type='text') THEN
         ALTER TABLE mentor_availabilities
             ALTER COLUMN start_time TYPE TIME USING start_time::time;
     END IF;
-
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='mentor_availabilities'
                  AND column_name='end_time' AND data_type='text') THEN
         ALTER TABLE mentor_availabilities
             ALTER COLUMN end_time TYPE TIME USING end_time::time;
     END IF;
-
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='mentor_availabilities'
                  AND column_name='is_active' AND data_type='integer') THEN
@@ -117,35 +133,43 @@ BEGIN
         ALTER TABLE mentor_availabilities
             ALTER COLUMN is_active TYPE BOOLEAN USING (is_active <> 0);
     END IF;
-
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='mentor_availabilities'
                  AND column_name='created_at' AND data_type='text') THEN
         ALTER TABLE mentor_availabilities
             ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at::timestamptz;
     END IF;
-
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema='public' AND table_name='mentor_availabilities'
                  AND column_name='updated_at' AND data_type='text') THEN
         ALTER TABLE mentor_availabilities
             ALTER COLUMN updated_at TYPE TIMESTAMPTZ USING updated_at::timestamptz;
     END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'mentor_availabilities types: %', SQLERRM;
 END $$;
 
-ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
-ALTER TABLE mentor_availabilities ALTER COLUMN is_active SET DEFAULT TRUE;
-ALTER TABLE mentor_availabilities ALTER COLUMN created_at SET DEFAULT NOW();
-ALTER TABLE mentor_availabilities ALTER COLUMN updated_at SET DEFAULT NOW();
+DO $$
+BEGIN
+    ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+    ALTER TABLE mentor_availabilities ALTER COLUMN is_active SET DEFAULT TRUE;
+    ALTER TABLE mentor_availabilities ALTER COLUMN created_at SET DEFAULT NOW();
+    ALTER TABLE mentor_availabilities ALTER COLUMN updated_at SET DEFAULT NOW();
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'mentor_availabilities defaults: %', SQLERRM;
+END $$;
 
 -- 1C. user_events.id: TEXT + DEFAULT -----------------------------------------
--- POST /api/analytics/track -> 500 "null value in column id" vì code không gửi id.
 
-ALTER TABLE user_events ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
-ALTER TABLE user_events ALTER COLUMN created_at SET DEFAULT NOW();
+DO $$
+BEGIN
+    ALTER TABLE user_events ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+    ALTER TABLE user_events ALTER COLUMN created_at SET DEFAULT NOW();
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'user_events defaults: %', SQLERRM;
+END $$;
 
 -- 1D. DEFAULT id cho bảng uuid (khoá chính) ----------------------------------
--- career_paths KHÔNG nằm trong danh sách: id của nó là SERIAL (integer).
 
 DO $$
 DECLARE t TEXT;
@@ -164,13 +188,11 @@ BEGIN
             EXECUTE format('ALTER TABLE %I ALTER COLUMN id SET DEFAULT uuid_generate_v4()', t);
         END IF;
     END LOOP;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'uuid defaults: %', SQLERRM;
 END $$;
 
--- 1E. flood_zones: chuẩn hoá camelCase -> snake_case -------------------------
--- Production có "riskLevel"/"createdAt"/"updatedAt" (có nháy) còn code Rust/Python
--- query `risk_level`/`created_at`/`updated_at` (không nháy → Postgres hạ chữ
--- thường thành risklevel) → mọi endpoint flood-zone trả 500. RENAME nếu còn
--- camelCase, giữ nguyên nếu đã snake_case.
+-- 1E. flood_zones: chuẩn hoá camelCase -> snake_case (chỉ khi còn camelCase) --
 
 DO $$
 BEGIN
@@ -189,44 +211,60 @@ BEGIN
                  AND column_name='updatedAt') THEN
         ALTER TABLE flood_zones RENAME COLUMN "updatedAt" TO updated_at;
     END IF;
+    ALTER TABLE flood_zones ADD COLUMN IF NOT EXISTS risk_level VARCHAR(50);
+    UPDATE flood_zones SET risk_level = 'seasonal' WHERE risk_level IS NULL;
+    ALTER TABLE flood_zones ALTER COLUMN risk_level SET DEFAULT 'seasonal';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'flood_zones snake_case: %', SQLERRM;
 END $$;
-
-ALTER TABLE flood_zones ADD COLUMN IF NOT EXISTS risk_level VARCHAR(50);
-UPDATE flood_zones SET risk_level = 'seasonal' WHERE risk_level IS NULL;
-ALTER TABLE flood_zones ALTER COLUMN risk_level SET DEFAULT 'seasonal';
 
 -- 1F. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
 
-DELETE FROM career_paths a USING career_paths b
- WHERE a.ctid < b.ctid AND a.title = b.title;
+DO $$
+BEGIN
+    DELETE FROM career_paths a USING career_paths b
+     WHERE a.ctid < b.ctid AND a.title = b.title;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe career_paths: %', SQLERRM;
+END $$;
 
-DELETE FROM mentor_availabilities a USING mentor_availabilities b
- WHERE a.ctid < b.ctid
-   AND a.mentor_id = b.mentor_id
-   AND a.day_of_week = b.day_of_week
-   AND a.start_time = b.start_time;
+DO $$
+BEGIN
+    DELETE FROM mentor_availabilities a USING mentor_availabilities b
+     WHERE a.ctid < b.ctid AND a.mentor_id = b.mentor_id
+       AND a.day_of_week = b.day_of_week AND a.start_time = b.start_time;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe mentor_availabilities: %', SQLERRM;
+END $$;
 
-DELETE FROM role_permissions a USING role_permissions b
- WHERE a.ctid < b.ctid AND a.role_id = b.role_id AND a.permission_id = b.permission_id;
+DO $$
+BEGIN
+    DELETE FROM role_permissions a USING role_permissions b
+     WHERE a.ctid < b.ctid AND a.role_id = b.role_id AND a.permission_id = b.permission_id;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe role_permissions: %', SQLERRM;
+END $$;
 
 -- 1G. UNIQUE index cho các bảng seed bằng ON CONFLICT -----------------------
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarships_title      ON scholarships(title);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_career_paths_title      ON career_paths(title);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_badges_name             ON badges(name);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title  ON green_challenges(title);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_mentor_avail_slot
-    ON mentor_availabilities(mentor_id, day_of_week, start_time);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permissions_pair
-    ON role_permissions(role_id, permission_id);
+DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarships_title ON scholarships(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_scholarships_title: %', SQLERRM; END $$;
+DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_career_paths_title ON career_paths(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_career_paths_title: %', SQLERRM; END $$;
+DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_badges_name ON badges(name); EXCEPTION WHEN others THEN RAISE WARNING 'uq_badges_name: %', SQLERRM; END $$;
+DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title ON green_challenges(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_green_challenges_title: %', SQLERRM; END $$;
+DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_mentor_avail_slot ON mentor_availabilities(mentor_id, day_of_week, start_time); EXCEPTION WHEN others THEN RAISE WARNING 'uq_mentor_avail_slot: %', SQLERRM; END $$;
+DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permissions_pair ON role_permissions(role_id, permission_id); EXCEPTION WHEN others THEN RAISE WARNING 'uq_role_permissions_pair: %', SQLERRM; END $$;
 
 -- 1H. Xoá nội dung bịa (§26 — chỉ giữ dòng có "Nguồn chính thức") ------------
--- 3 thách thức xanh do crawlers/gamification_crawler.py sinh ra, không nguồn.
 
-DELETE FROM green_challenges
- WHERE description NOT LIKE '%Nguồn chính thức%'
-   AND title IN ('Trồng cây xanh', 'Ngày hội đi bộ xanh',
-                 'Chương trình tái chế rác thải');
+DO $$
+BEGIN
+    DELETE FROM green_challenges
+     WHERE description NOT LIKE '%Nguồn chính thức%'
+       AND title IN ('Trồng cây xanh', 'Ngày hội đi bộ xanh',
+                     'Chương trình tái chế rác thải');
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean green_challenges: %', SQLERRM;
+END $$;
 
 
 -- Học bổng (11 tổ chức thật, có nguồn)
@@ -1227,4 +1265,3 @@ WHERE p.title = 'AI và tương lai ngành công nghệ thông tin: Nên học A
 -- UNION ALL SELECT 'mentor_availabilities', count(*) FROM mentor_availabilities
 -- UNION ALL SELECT 'posts (curated)', count(*) FROM posts WHERE source = 'community';
 
-COMMIT;
