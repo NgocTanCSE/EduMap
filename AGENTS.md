@@ -3841,3 +3841,38 @@ jsonb → không bị ảnh hưởng.
 (`audit_logs.user_id`). Cách sửa triệt để: chủ repo chạy `schema.sql` trên Supabase
 một lần, hoặc thêm migration `CREATE TABLE IF NOT EXISTS` + `ALTER COLUMN ... TYPE`
 cho từng chỗ lệch. Hiện workflow đã chịu được drift (chỉ warning) để crawler chạy.
+
+### 40.21 Crawl #23 SUCCESS — dữ liệu thật đã vào Supabase (2026-12-06)
+
+Run #23 (sau khi bỏ `ON_ERROR_STOP` + sửa `tags`) **SUCCESS**. So sánh trước/sau:
+
+| Endpoint | Trước | Sau |
+|---|---|---|
+| `/api/hackathons` | 5 | **53** |
+| `/api/library/resources` | 16 | **100** |
+| `/api/community/posts` | 834 | **924** |
+| `/api/scholarships` | 64 | **66** |
+| events / internships / opportunities | 6 / 10 / 11 | không đổi (RSS ít tin loại này) |
+| map POI | 1241 | 1241 |
+
+Log: `migration errors: 120` (drift, chỉ warning — không chặn), `news_crawler:
+scholarships {added:2, updated:30}`, `openlibrary total rows: 234`.
+
+**Lỗi còn lại của crawler OpenLibrary:** `upsert learning_materials skip row:
+malformed array literal "[\"mathematics\", ...]"`. `openlibrary_seed.py` truyền
+`json.dumps([...])` (string) cho cột `tags TEXT[]` → psycopg2 hiểu là array literal
+và từ chối. Sửa thành **Python list** (`"tags": [subject, "openlibrary", "book"]`)
+để psycopg2 adapt sang `text[]`. (Script `export_openlibrary_sql.py` đã đúng từ
+§40.20 vì nó sinh SQL `ARRAY[...]::text[]`.)
+
+**Kết luận về "tool crawl không trả data":** KHÔNG phải do Render ngủ. Nguyên nhân
+chuỗi:
+1. `ON_ERROR_STOP=1` + production drift (thiếu cột `audit_logs.user_id`, thiếu bảng
+   `ai_conversations`, `tags` sai kiểu) → migration abort → **mọi crawler bị skip**.
+2. Sau khi chịu drift, crawler Tavily vẫn 0 dòng (key 401), nên chỉ RSS + Overpass +
+   OpenLibrary đóng góp.
+3. `openlibrary_seed` gửi tags sai kiểu → 234 sách bị skip (đã sửa, lần crawl sau
+   sẽ vào).
+
+**Việc chủ repo nên làm:** chạy `schema.sql` trên Supabase một lần để hết 120 lỗi
+drift (bảng/cột/kiểu), sau đó crawl sẽ sạch hoàn toàn.

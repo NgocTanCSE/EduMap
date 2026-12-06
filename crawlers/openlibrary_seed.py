@@ -130,7 +130,7 @@ def to_row(work: dict, subject: str, label: str, level: str, day: str) -> dict |
         "grade": level,
         "file_url": source_url,
         "thumbnail_url": image,
-        "tags": json.dumps([subject, "openlibrary", "book"]),
+        "tags": [subject, "openlibrary", "book"],
         "status": "published",
     }
 
