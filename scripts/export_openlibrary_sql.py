@@ -21,6 +21,20 @@ from openlibrary_seed import SUBJECTS, fetch_subject, to_row  # noqa: E402
 OUT = os.path.join(ROOT, "backend/src/database/migrations/seed_openlibrary_books.sql")
 
 
+def tags_sql(tags_json: str) -> str:
+    """`learning_materials.tags` là TEXT[] trên production (schema.sql ghi JSONB).
+    Dùng ARRAY[...] để tương thích cả hai: Postgres tự cast text[] -> jsonb? Không.
+    Chọn TEXT[] vì đó là kiểu thật của DB đang chạy."""
+    import json as _json
+    try:
+        items = _json.loads(tags_json)
+    except Exception:
+        items = []
+    if not items:
+        return "ARRAY[]::text[]"
+    return "ARRAY[" + ", ".join(sql_str(str(i)) for i in items) + "]::text[]"
+
+
 def sql_str(value):
     if value is None:
         return "NULL"
@@ -56,7 +70,7 @@ def main():
             "(title, description, type, subject, grade, file_url, thumbnail_url, tags, status, created_at, updated_at)\n"
             f"SELECT {sql_str(r['title'])}, {sql_str(r['description'])}, {sql_str(r['type'])}, "
             f"{sql_str(r['subject'])}, {sql_str(r['grade'])}, {sql_str(r['file_url'])}, "
-            f"{sql_str(r['thumbnail_url'])}, {sql_str(r['tags'])}::jsonb, 'published', NOW(), NOW()\n"
+            f"{sql_str(r['thumbnail_url'])}, {tags_sql(r['tags'])}, 'published', NOW(), NOW()\n"
             "WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = "
             f"{sql_str(r['title'])});"
         )

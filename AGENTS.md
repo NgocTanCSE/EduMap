@@ -3819,3 +3819,25 @@ dùng bảng đó (chat history `ai_conversations`/`ai_messages`, …) sẽ lỗ
 Cần chạy `schema.sql` đầy đủ trên Supabase một lần (hoặc migration tạo bảng
 `CREATE TABLE IF NOT EXISTS` cho từng bảng thiếu) — đây là việc chủ repo phải làm
 trên DB thật.
+
+### 40.20 Run #22 — `learning_materials.tags` là TEXT[] trên production (2026-12-06)
+
+Sau khi bỏ `ON_ERROR_STOP`, migration **chạy hết file** (tiến bộ) nhưng 246 lỗi:
+```
+ERROR: column "tags" is of type text[] but expression is of type jsonb  (x197)
+```
+`schema.sql` khai `learning_materials.tags JSONB` nhưng **production thực tế là
+`TEXT[]`** — tiếp tục cùng lớp drift (§34.2, §40.18, §40.19). 197 dòng seed
+OpenLibrary dùng `::jsonb` → fail toàn bộ.
+
+**Đã sửa:** `scripts/export_openlibrary_sql.py` thêm `tags_sql()` sinh
+`ARRAY['...']::text[]` (khớp kiểu production), regenerate
+`seed_openlibrary_books.sql` (197 sách) + rebuild `all_migrations.sql`.
+Các seed khác (gamification, career_paths, scholarships, overpass) **không** dùng
+jsonb → không bị ảnh hưởng.
+
+**Gốc của toàn bộ chuỗi lỗi:** production Postgres **không được tạo từ
+`schema.sql`** — thiếu bảng (`ai_conversations`), sai kiểu cột (`tags`), thiếu cột
+(`audit_logs.user_id`). Cách sửa triệt để: chủ repo chạy `schema.sql` trên Supabase
+một lần, hoặc thêm migration `CREATE TABLE IF NOT EXISTS` + `ALTER COLUMN ... TYPE`
+cho từng chỗ lệch. Hiện workflow đã chịu được drift (chỉ warning) để crawler chạy.
