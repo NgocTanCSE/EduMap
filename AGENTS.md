@@ -3902,3 +3902,78 @@ Ba constraint `chk_events_dates`/`chk_internships_status` **không có trong sch
 **Bài học:** crawler "thành công" (exit 0) **không** đồng nghĩa ghi đủ dòng —
 `upsert_rows` bắt exception từng row rồi đếm vào `skipped`. Phải đọc log
 `skip row ... : <lỗi>` mới thấy. Nên thêm ngưỡng cảnh báo khi `skipped` cao.
+
+## 41. Production schema drift — file SQL duy nhất để chạy tay trên Supabase (2026-12-07)
+
+Chủ repo hỏi: *"đưa tôi file để seed thêm những cái còn thiếu, tôi không kiếm ra file SQL để nhập vào Supabase"*.
+Đã chẩn đoán production bằng workflow dispatch-only (`db-inspect.yml`, tạo rồi xoá) đọc
+`information_schema` + `pg_constraint` của Supabase. Kết quả: production **lệch schema.sql ở 6 điểm**
+và thiếu hẳn 4 bảng — đây là lý do thật của các lỗi 500 tồn tại song song với crawler.
+
+### 41.1 Drift thật của production (đo 2026-12-07)
+
+| # | Vấn đề | Triệu chứng thật |
+|---|---|---|
+| 1 | thiếu bảng `cart_items` | `GET /api/business/cart` → 500 `relation "cart_items" does not exist` |
+| 2 | thiếu bảng `crawl_history` | `GET /api/crawler/history` → 500 `relation "crawl_history" does not exist` |
+| 3 | thiếu `ai_conversations` / `ai_messages` | lịch sử chat AI không lưu được |
+| 4 | `mentor_availabilities`: `day_of_week`/`start_time`/`end_time`/`is_active`/`created_at` là **TEXT** | `GET /mentoring/mentors/{id}/slots` → 500 `operator does not exist: date = text`; `POST /mentoring/availability` → 500 `column "is_active" is of type integer but expression is of type boolean` |
+| 5 | `user_events.id` TEXT **không DEFAULT** | `POST /api/analytics/track` → 500 `null value in column "id"` |
+| 6 | `flood_zones` cột **`"riskLevel"`/`"createdAt"`/`"updatedAt"`** (có nháy) trong khi `map.rs` query `risk_level` → Postgres hạ thành `risklevel` | `GET /api/map/routing/flood-zones` → 500 `column "risklevel" does not exist` |
+| 7 | **0 UNIQUE index ngoài PK** | mọi `INSERT ... ON CONFLICT (title)` của crawler/seed fail (`there is no unique or exclusion constraint matching the ON CONFLICT specification`) |
+| 8 | dữ liệu trùng do seed chạy trước khi có UNIQUE | `career_paths` 16 dòng cho 8 tiêu đề, `mentor_availabilities` 40 dòng cho 9 mentor, `role_permissions` 26 dòng cho 13 cặp |
+| 9 | `stem_labs.booking_available = false` cho cả 6 lab thật | `GET /api/stem/labs` → `items: []` dù bảng có 6 dòng |
+| 10 | 3 "thách thức xanh" do `gamification_crawler.py` tự đặt (không nguồn) | `/api/green/challenges` trả "Trồng cây xanh", "Ngày hội đi bộ xanh", "Chương trình tái chế rác thải" — vi phạm §26 |
+
+### 41.2 File bàn giao: `backend/src/database/migrations/seed_production.sql`
+
+Sinh bởi `scripts/export_production_sql.py`. **Dán toàn bộ vào Supabase → SQL Editor → Run.**
+1 230 dòng, 115 KB, bọc trong `BEGIN … COMMIT`, gồm 3 phần:
+
+1. **Sửa schema**: tạo 4 bảng thiếu; `mentor_availabilities` TEXT → INTEGER/TIME/BOOLEAN/TIMESTAMPTZ
+   (có `IF data_type='text'` nên chạy lại vô hại); `user_events.id DEFAULT gen_random_uuid()::text`;
+   `DEFAULT uuid_generate_v4()` cho 15 bảng (có guard `data_type='uuid'` → `career_paths` SERIAL
+   không bị đụng); `flood_zones` RENAME `"riskLevel"`→`risk_level`, `"createdAt"`→`created_at`,
+   `"updatedAt"`→`updated_at`.
+2. **Dọn**: xoá dòng trùng (`career_paths`, `mentor_availabilities`, `role_permissions` bằng
+   `a.ctid < b.ctid`), xoá 3 thách thức xanh bịa, thêm UNIQUE index
+   (`scholarships.title`, `career_paths.title`, `badges.name`, `green_challenges.title`,
+   `mentor_availabilities(mentor_id, day_of_week, start_time)`, `role_permissions(role_id, permission_id)`).
+3. **Seed dữ liệu thật** từ `scripts/real_vn_data.py`: 11 học bổng, 9 chương trình quốc tế,
+   11 cơ hội, 10 thực tập, 6 sự kiện, 5 hackathon, 8 lộ trình nghề, 6 lab STEM, 4 thách thức xanh,
+   5 chiến dịch hè, 7 chiến dịch quyên góp, 16 học liệu, 5 nhóm, 5 không gian học, 4 vùng ngập,
+   10 module, 8 feature, 7 bài viết, 8 bình luận, 9 mentor, 20 lịch rảnh.
+
+**Idempotent không phụ thuộc UNIQUE**: mọi INSERT dùng `WHERE NOT EXISTS (…)` thay vì
+`ON CONFLICT` — chạy lại 2 lần liên tiếp cho 0 lỗi, 0 dòng trùng (đã kiểm chứng).
+INSERT mentor / lịch / bình luận / bài viết còn có guard `EXISTS (SELECT 1 FROM users …)` để
+không vi phạm FK nếu tài khoản curator không còn trong DB.
+
+### 41.3 Sửa luôn 3 lỗi code phát hiện trong lúc kiểm
+
+| File | Lỗi | Sửa |
+|---|---|---|
+| `backend/src/database/schema.sql` | `"transaction_id" ... // liên kết` — comment `//` là cú pháp **không hợp lệ** với Postgres → `schema.sql` không bao giờ load được vào DB trắng (`syntax error at or near "//"`) | đổi `//` → `--` |
+| `backend/src/database/schema.sql` | `CREATE TABLE internships` (dòng 727) tham chiếu `organizations(id)` nhưng `organizations` lại được tạo **sau** ở dòng 970 → `relation "organizations" does not exist` | di chuyển block `organizations` lên **trước** `internships` (schema.sql giờ load sạch 102 bảng) |
+| `backend/src/modules/library.rs` | `create_resource` ghép tags kiểu Python `['x']` rồi bind dạng **text** vào cột `text[]` → `POST /api/library/resources` 500 `column "tags" is of type text[] but expression is of type text` | bind `&Vec<String>`; thêm `tags` vào 3 câu SELECT + `text_list(&row,"tags")` trong JSON nên `summary` không thấy `tags: null` nữa |
+| `backend/src/modules/map.rs` | `DB_SELECT_FLOOD_ZONES` đọc `riskLevel`/`createdAt` (camelCase) → 500 với DB snake_case | SELECT `risk_level`, `created_at`, `updated_at`; JSON vẫn trả `riskLevel` cho FE |
+| `ai-service/services/climate_guardian.py` | SELECT `"riskLevel" AS "riskLevel"` (camelCase có nháy) → fail với DB snake_case | SELECT `risk_level`; đọc cả `risk_level` lẫn `riskLevel` khi map |
+| `crawlers/gamification_crawler.py` | tự đặt 3 thách thức xanh không nguồn (§26) | danh sách về rỗng; nguồn thật lấy từ `real_vn_data.GREEN_CHALLENGES` |
+
+### 41.4 Kiểm chứng (local, không chạy runtime)
+
+Dựng `postgis/postgis:15-3.4` trong Docker, nạp `schema.sql`, rồi **giả lập đúng drift production**
+(drop 4 bảng, ép `mentor_availabilities` về TEXT, `user_events.id` TEXT, đổi `flood_zones` sang
+camelCase, drop mọi UNIQUE index, chèn dòng trùng) rồi chạy `seed_production.sql`:
+
+- lần 1: **0 ERROR**, lần 2 (chạy lại): **0 ERROR**, 0 dòng trùng;
+- schema sau khi chạy: 102 bảng; `flood_zones.risk_level` có dữ liệu (4 dòng), `mentor_availabilities.day_of_week`
+  là INTEGER (20 dòng), `user_events.id` có DEFAULT, `stem_labs` 6/6 `booking_available = true`;
+- `POST user_events` không gửi id → tự sinh id OK (đúng đường `analytics/track`);
+- `py_compile` OK (`export_production_sql.py`, `climate_guardian.py`, `gamification_crawler.py`);
+  `map.rs` cân bằng ngoặc (222/222, 1229/1229, 86/86).
+
+**Việc chủ repo phải làm:** Supabase → SQL Editor → dán `seed_production.sql` → Run (backup trước).
+Sau đó các endpoint từng 500 (`/api/business/cart`, `/api/crawler/history`, `/api/map/routing/flood-zones`,
+`/api/mentoring/mentors/{id}/slots`, `/api/analytics/track`, `/api/library/resources`) mới hết lỗi —
+và cần deploy lại Rust để nhận 2 fix `map.rs`/`library.rs`. Runtime truth vẫn là host sau deploy.

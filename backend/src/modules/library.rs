@@ -71,7 +71,8 @@ const DB_SELECT_RESOURCES: &str = r#"
     SELECT id::text AS id, title, description, type, subject, grade,
            file_url, thumbnail_url, file_size, download_count, view_count,
            COALESCE(rating_avg, 0)::float8 AS rating_avg, status, author_id::text AS author_id,
-           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
+           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at,
+           tags
     FROM learning_materials
     WHERE deleted_at IS NULL
     ORDER BY created_at DESC
@@ -88,7 +89,8 @@ const DB_SELECT_SEARCH: &str = r#"
     SELECT id::text AS id, title, description, type, subject, grade,
            file_url, thumbnail_url, file_size, download_count, view_count,
            COALESCE(rating_avg, 0)::float8 AS rating_avg, status, author_id::text AS author_id,
-           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
+           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at,
+           tags
     FROM learning_materials
     WHERE deleted_at IS NULL
     {where}
@@ -107,7 +109,8 @@ const DB_SELECT_RESOURCE_BY_ID: &str = r#"
     SELECT id::text AS id, title, description, type, subject, grade,
            file_url, thumbnail_url, file_size, download_count, view_count,
            COALESCE(rating_avg, 0)::float8 AS rating_avg, status, author_id::text AS author_id,
-           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
+           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at,
+           tags
     FROM learning_materials WHERE id::text = $1
 "#;
 
@@ -143,6 +146,7 @@ fn resource_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "author_id": crate::db::opt_text(&row, "author_id"),
         "created_at": crate::db::opt_text(&row, "created_at"),
         "updated_at": crate::db::opt_text(&row, "updated_at"),
+        "tags": crate::db::text_list(&row, "tags"),
     })
 }
 
@@ -344,10 +348,16 @@ pub async fn create_resource(
         ));
     }
 
-    let tags = form.tags
-        .as_deref()
-        .filter(|v| !v.trim().is_empty())
-        .map(|v| if v.starts_with('[') { v.to_string() } else { format!("['{}']", v.replace('\'', "''")) });
+    let tags: Vec<String> = match form.tags.as_deref().map(str::trim) {
+        None | Some("") => Vec::new(),
+        Some(v) if v.starts_with('[') => serde_json::from_str::<Vec<String>>(v).unwrap_or_default(),
+        Some(v) => v
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect(),
+    };
 
     let row = crate::db::query(DB_INSERT_RESOURCE)
         .bind(&form.title)
@@ -358,7 +368,7 @@ pub async fn create_resource(
         .bind(Some(user.id.as_str()))
         .bind(form.file_url.as_deref())
         .bind(form.thumbnail_url.as_deref())
-        .bind(tags.as_deref())
+        .bind(&tags)
         .fetch_one(pool.db())
         .await
         .map_err(AppError::from)?;

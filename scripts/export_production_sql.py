@@ -1,0 +1,663 @@
+"""Sinh MỘT file SQL để dán vào Supabase SQL Editor.
+
+Vì sao cần: production (Supabase) lệch so với `schema.sql`:
+  - thiếu 4 bảng: ai_conversations, ai_messages, cart_items, crawl_history
+  - mentor_availabilities: các cột là TEXT (schema.sql ghi INTEGER/TIME/TIMESTAMPTZ)
+  - user_events.id: TEXT, không có DEFAULT  → /api/analytics/track trả 500
+  - flood_zones: cột tên "riskLevel" (camelCase), backend đọc `risk_level` → 500
+  - KHÔNG có UNIQUE index nào ngoài PK → `ON CONFLICT (title)` fail
+  - career_paths / mentor_availabilities / role_permissions bị nhân bản
+
+File sinh ra gồm 3 phần:
+  1. SỬA SCHEMA (tạo bảng thiếu, chuẩn hoá kiểu cột, thêm DEFAULT + UNIQUE)
+  2. DỌN dữ liệu trùng + dữ liệu bịa
+  3. SEED dữ liệu thật từ scripts/real_vn_data.py
+
+Mọi INSERT dùng `WHERE NOT EXISTS` (không phụ thuộc UNIQUE index vừa tạo
+trong cùng transaction), nên chạy lại bao nhiêu lần cũng an toàn.
+
+Dùng: python3 scripts/export_production_sql.py
+"""
+import datetime
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+import real_vn_data as D  # noqa: E402
+
+OUT = os.path.join(ROOT, "backend/src/database/migrations/seed_production.sql")
+TODAY = datetime.date.today().isoformat()
+
+
+def q(value):
+    if value is None:
+        return "NULL"
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def j(value):
+    """jsonb literal."""
+    if value is None:
+        return "NULL"
+    if isinstance(value, str):
+        try:
+            json.loads(value)
+            return q(value) + "::jsonb"
+        except (json.JSONDecodeError, ValueError):
+            return q(json.dumps(value, ensure_ascii=False)) + "::jsonb"
+    return q(json.dumps(value, ensure_ascii=False)) + "::jsonb"
+
+
+def text_array(value):
+    """text[] literal (production: stem_labs.equipment, learning_materials.tags)."""
+    if value is None:
+        return "ARRAY[]::text[]"
+    items = value
+    if isinstance(value, str):
+        try:
+            items = json.loads(value)
+        except (json.JSONDecodeError, ValueError):
+            items = [value]
+    if not isinstance(items, list):
+        items = [items]
+    if not items:
+        return "ARRAY[]::text[]"
+    return "ARRAY[" + ", ".join(q(str(i)) for i in items) + "]::text[]"
+
+
+def point(lat, lng):
+    if lat is None or lng is None:
+        return "NULL"
+    return f"ST_SetSRID(ST_MakePoint({lng}, {lat}), 4326)::geography"
+
+
+def polygon(rings_json):
+    geom = {"type": "Polygon", "coordinates": json.loads(rings_json)}
+    return "ST_SetSRID(ST_GeomFromGeoJSON(" + q(json.dumps(geom)) + "), 4326)"
+
+
+SCHEMA = r"""
+-- ============================================================================
+-- PHẦN 1 — SỬA SCHEMA PRODUCTION (chạy trước, idempotent)
+-- ============================================================================
+
+-- 1A. Bốn bảng còn thiếu ------------------------------------------------------
+-- ai_conversations / ai_messages : lịch sử chat AI
+-- cart_items                     : giỏ hàng marketplace (đang 500)
+-- crawl_history                  : lịch sử crawler (đang 500)
+
+CREATE TABLE IF NOT EXISTS ai_conversations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255),
+    model VARCHAR(100),
+    total_tokens INTEGER DEFAULT 0,
+    context_summary TEXT,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_conversations_user ON ai_conversations(user_id);
+
+CREATE TABLE IF NOT EXISTS ai_messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    conversation_id UUID REFERENCES ai_conversations(id) ON DELETE CASCADE,
+    role VARCHAR(50),
+    content TEXT NOT NULL,
+    tokens INTEGER,
+    used_sources JSONB,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
+
+CREATE TABLE IF NOT EXISTS cart_items (
+    "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    "userId" UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    "productId" UUID REFERENCES products(id) ON DELETE CASCADE,
+    "serviceId" UUID REFERENCES business_services(id) ON DELETE CASCADE,
+    "quantity" INTEGER NOT NULL DEFAULT 1,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items("userId");
+
+CREATE TABLE IF NOT EXISTS crawl_history (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    crawl_type VARCHAR(50) NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    records_added INTEGER DEFAULT 0,
+    records_updated INTEGER DEFAULT 0,
+    records_deleted INTEGER DEFAULT 0,
+    errors INTEGER DEFAULT 0,
+    error_message TEXT,
+    duration_seconds INTEGER,
+    triggered_by VARCHAR(255),
+    is_automatic BOOLEAN DEFAULT FALSE,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_crawl_history_type ON crawl_history(crawl_type);
+
+-- 1B. mentor_availabilities: TEXT -> kiểu đúng -------------------------------
+-- Triệu chứng hiện tại:
+--   GET  /api/mentoring/mentors/{id}/slots  -> 500 "operator does not exist: date = text"
+--   POST /api/mentoring/availability        -> 500 "is_active is of type integer"
+-- `id` giữ TEXT (khoá chính) và chỉ thêm DEFAULT — đổi kiểu PK là rủi ro
+-- nếu bảng khác tham chiếu tới.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='day_of_week' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN day_of_week TYPE INTEGER USING day_of_week::integer;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='start_time' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN start_time TYPE TIME USING start_time::time;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='end_time' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN end_time TYPE TIME USING end_time::time;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='is_active' AND data_type='integer') THEN
+        ALTER TABLE mentor_availabilities ALTER COLUMN is_active DROP DEFAULT;
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN is_active TYPE BOOLEAN USING (is_active <> 0);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='created_at' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at::timestamptz;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='updated_at' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN updated_at TYPE TIMESTAMPTZ USING updated_at::timestamptz;
+    END IF;
+END $$;
+
+ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+ALTER TABLE mentor_availabilities ALTER COLUMN is_active SET DEFAULT TRUE;
+ALTER TABLE mentor_availabilities ALTER COLUMN created_at SET DEFAULT NOW();
+ALTER TABLE mentor_availabilities ALTER COLUMN updated_at SET DEFAULT NOW();
+
+-- 1C. user_events.id: TEXT + DEFAULT -----------------------------------------
+-- POST /api/analytics/track -> 500 "null value in column id" vì code không gửi id.
+
+ALTER TABLE user_events ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+ALTER TABLE user_events ALTER COLUMN created_at SET DEFAULT NOW();
+
+-- 1D. DEFAULT id cho bảng uuid (khoá chính) ----------------------------------
+-- career_paths KHÔNG nằm trong danh sách: id của nó là SERIAL (integer).
+
+DO $$
+DECLARE t TEXT;
+BEGIN
+    FOREACH t IN ARRAY ARRAY[
+        'scholarships','internships','opportunities','events','hackathons',
+        'learning_materials','stem_labs','green_challenges','summer_campaigns',
+        'donation_campaigns','groups','learning_spots','flood_zones',
+        'posts','comments','badges'
+    ] LOOP
+        IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name=t
+              AND column_name='id' AND data_type='uuid'
+        ) THEN
+            EXECUTE format('ALTER TABLE %I ALTER COLUMN id SET DEFAULT uuid_generate_v4()', t);
+        END IF;
+    END LOOP;
+END $$;
+
+-- 1E. flood_zones: chuẩn hoá camelCase -> snake_case -------------------------
+-- Production có "riskLevel"/"createdAt"/"updatedAt" (có nháy) còn code Rust/Python
+-- query `risk_level`/`created_at`/`updated_at` (không nháy → Postgres hạ chữ
+-- thường thành risklevel) → mọi endpoint flood-zone trả 500. RENAME nếu còn
+-- camelCase, giữ nguyên nếu đã snake_case.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='flood_zones'
+                 AND column_name='riskLevel') THEN
+        ALTER TABLE flood_zones RENAME COLUMN "riskLevel" TO risk_level;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='flood_zones'
+                 AND column_name='createdAt') THEN
+        ALTER TABLE flood_zones RENAME COLUMN "createdAt" TO created_at;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='flood_zones'
+                 AND column_name='updatedAt') THEN
+        ALTER TABLE flood_zones RENAME COLUMN "updatedAt" TO updated_at;
+    END IF;
+END $$;
+
+ALTER TABLE flood_zones ADD COLUMN IF NOT EXISTS risk_level VARCHAR(50);
+UPDATE flood_zones SET risk_level = 'seasonal' WHERE risk_level IS NULL;
+ALTER TABLE flood_zones ALTER COLUMN risk_level SET DEFAULT 'seasonal';
+
+-- 1F. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
+
+DELETE FROM career_paths a USING career_paths b
+ WHERE a.ctid < b.ctid AND a.title = b.title;
+
+DELETE FROM mentor_availabilities a USING mentor_availabilities b
+ WHERE a.ctid < b.ctid
+   AND a.mentor_id = b.mentor_id
+   AND a.day_of_week = b.day_of_week
+   AND a.start_time = b.start_time;
+
+DELETE FROM role_permissions a USING role_permissions b
+ WHERE a.ctid < b.ctid AND a.role_id = b.role_id AND a.permission_id = b.permission_id;
+
+-- 1G. UNIQUE index cho các bảng seed bằng ON CONFLICT -----------------------
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarships_title      ON scholarships(title);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_career_paths_title      ON career_paths(title);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_badges_name             ON badges(name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title  ON green_challenges(title);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_mentor_avail_slot
+    ON mentor_availabilities(mentor_id, day_of_week, start_time);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permissions_pair
+    ON role_permissions(role_id, permission_id);
+
+-- 1H. Xoá nội dung bịa (§26 — chỉ giữ dòng có "Nguồn chính thức") ------------
+-- 3 thách thức xanh do crawlers/gamification_crawler.py sinh ra, không nguồn.
+
+DELETE FROM green_challenges
+ WHERE description NOT LIKE '%Nguồn chính thức%'
+   AND title IN ('Trồng cây xanh', 'Ngày hội đi bộ xanh',
+                 'Chương trình tái chế rác thải');
+"""
+
+
+def ins(table, cols, select, key):
+    return (
+        f"INSERT INTO {table} ({', '.join(cols)})\n"
+        f"SELECT {select}\n"
+        f"WHERE NOT EXISTS (SELECT 1 FROM {table} WHERE {key});"
+    )
+
+
+def build_seeds():
+    out = []
+
+    out.append("\n-- Học bổng (11 tổ chức thật, có nguồn)")
+    for (key, title, desc, provider, location, value, deadline, eligibility, url) in D.SCHOLARSHIPS:
+        out.append(ins(
+            "scholarships",
+            ["title", "description", "provider", "location", "value_amount", "deadline",
+             "eligibility_criteria", "apply_url", "status"],
+            ", ".join([
+                q(title), q(D.with_source(desc, url)), q(provider), "NULL",
+                str(value) if value else "0",
+                q(str(deadline)[:10]) + "::timestamp" if deadline else "NULL",
+                j([c.strip() for c in eligibility.split(",")]),
+                q(url), "'active'",
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Chương trình quốc tế")
+    for (key, title, typ, desc, country, org, deadline, benefits, url) in D.INTERNATIONAL_PROGRAMS:
+        out.append(ins(
+            "international_programs",
+            ["title", "type", "description", "host_country", "organization",
+             "application_deadline", "benefits", "apply_url"],
+            ", ".join([
+                q(title), q(typ), q(D.with_source(desc, url)), q(country), q(org),
+                q(str(deadline)[:10]) + "::timestamptz" if deadline else "NULL",
+                j(benefits) if benefits else "NULL",
+                q(url),
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Cơ hội (cuộc thi / sự kiện)")
+    for (key, title, typ, desc, org, address, deadline, req, benefits, url, tags, region) in D.OPPORTUNITIES:
+        out.append(ins(
+            "opportunities",
+            ["title", "type", "description", "organization", "address", "deadline",
+             "requirements", "benefits", "url", "field_tags", "region", "status"],
+            ", ".join([
+                q(title), q(typ), q(D.with_source(desc, url)), q(org), q(address),
+                q(str(deadline)[:10]) + "::timestamptz" if deadline else "NULL",
+                q(req), q(benefits), q(url), j(tags), q(region), "'active'",
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Thực tập")
+    for (key, title, company, field, address, salary, duration, req, benefits, url) in D.INTERNSHIPS:
+        desc = D.with_source(
+            f"Chương trình thực tập tại {company}. Xem vị trí đang mở và nộp hồ sơ trên "
+            f"trang tuyển dụng chính thức.",
+            url,
+        )
+        out.append(ins(
+            "internships",
+            ["title", "description", "field", "salary_range", "duration",
+             "requirements", "benefits", "status"],
+            ", ".join([
+                q(title), q(desc), q(field), q(salary), q(duration),
+                q(req), q(benefits), "'open'",
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Sự kiện (end_date > start_date theo chk_events_dates)")
+    for (key, title, desc, typ, address, start, end, url, tags, is_online) in D.EVENTS:
+        out.append(ins(
+            "events",
+            ["title", "description", "type", "address", "start_date", "end_date",
+             "status", "tags", "is_online", "source_url"],
+            ", ".join([
+                q(title), q(D.with_source(desc, url)), q(typ), q(address),
+                q(start) + "::timestamptz", q(end) + "::timestamptz",
+                "'upcoming'", j(tags) if tags else "NULL",
+                "true" if is_online else "false", q(url),
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Hackathon")
+    for (key, title, desc, start, end, status, url) in D.HACKATHONS:
+        out.append(ins(
+            "hackathons",
+            ["title", "description", "start_date", "end_date", "status"],
+            ", ".join([
+                q(title), q(D.with_source(desc, url)),
+                q(str(start)) + "::timestamptz", q(str(end)) + "::timestamptz", q(status),
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Lộ trình nghề nghiệp")
+    for (key, title, field, desc, skills, roadmap, salary, demand, resources) in D.CAREER_PATHS:
+        out.append(ins(
+            "career_paths",
+            ["title", "field", "description", "skills_required", "roadmap_json",
+             "salary_range", "demand_level", "resources"],
+            ", ".join([
+                q(title), q(field), q(desc), j(skills), j(roadmap),
+                q(salary), q(demand), j(resources),
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    coords = {
+        "lab-ltv": (10.9482, 106.8624),
+        "lab-lhu-robotics": (10.9631, 106.8085),
+        "lab-nguyen-trai": (10.9501, 106.8351),
+        "lab-tran-bien": (10.9581, 106.8448),
+        "lab-long-khanh": (10.9280, 107.2450),
+        "lab-dnu": (10.9423, 106.8475),
+    }
+    out.append("\n-- Phòng lab STEM (equipment là text[] trên production)")
+    for (key, name, address, desc, equipment, contact) in D.STEM_LABS:
+        lat, lng = coords[key]
+        out.append(ins(
+            "stem_labs",
+            ["name", "location_point", "description", "equipment", "location_point_text",
+             "capacity", "booking_available", "contact"],
+            ", ".join([
+                q(name), point(lat, lng), q(desc), text_array(equipment),
+                q(address), "20", "true",
+                q(D.with_source(f"Liên hệ: {contact}", contact)),
+            ]),
+            f"name = {q(name)}",
+        ))
+    out.append(
+        "-- 6 lab cũ bị seed với booking_available=false nên StemTool trả 0 dòng.\n"
+        "UPDATE stem_labs\n"
+        "   SET booking_available = true,\n"
+        "       capacity = GREATEST(COALESCE(capacity, 0), 20)\n"
+        " WHERE name IN (" + ", ".join(q(x[1]) for x in D.STEM_LABS) + ");"
+    )
+
+    out.append("\n-- Thách thức xanh (chiến dịch thật có nguồn)")
+    for (key, title, desc, typ, start, end, points, url, address, lat, lng) in D.GREEN_CHALLENGES:
+        out.append(ins(
+            "green_challenges",
+            ["title", "description", "type", "start_date", "end_date", "points_reward",
+             "participant_count", "status", "lat", "lng", "address"],
+            ", ".join([
+                q(title), q(D.with_source(desc, url)), q(typ),
+                q(str(start)) + "::timestamp", q(str(end)) + "::timestamp",
+                str(points), "0", "'active'", str(lat), str(lng), q(address),
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Chiến dịch hè")
+    for (key, name, year, location, status, desc, lat, lng) in D.SUMMER_CAMPAIGNS:
+        out.append(ins(
+            "summer_campaigns",
+            ["name", "year", "location", "status", "description", "lat", "lng"],
+            ", ".join([
+                q(name), str(int(year)), q(location), "'active'",
+                q(D.with_source(desc, "https://doanthanhnien.vn/")),
+                str(lat), str(lng),
+            ]),
+            f"name = {q(name)}",
+        ))
+
+    out.append("\n-- Chiến dịch quyên góp")
+    for (key, title, desc, target, org, address, start, end, url, lat, lng) in D.DONATION_CAMPAIGNS:
+        out.append(ins(
+            "donation_campaigns",
+            ["title", "description", "target_amount", "current_amount", "address",
+             "location_point", "status", "start_date", "end_date", "source_url"],
+            ", ".join([
+                q(title), q(D.with_source(desc, url)),
+                str(target) if target else "0", "0",
+                q(address), point(lat, lng), "'active'",
+                q(str(start)[:19]) + "::timestamp" if start else "NULL",
+                q(str(end)[:19]) + "::timestamp" if end else "NULL",
+                q(url),
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Học liệu (nguồn mở thật; tags là text[] trên production)")
+    for (key, title, desc, typ, subject, grade, tags, url) in D.LEARNING_MATERIALS:
+        out.append(ins(
+            "learning_materials",
+            ["title", "description", "type", "subject", "grade", "tags",
+             "file_url", "status"],
+            ", ".join([
+                q(title), q(D.with_source(desc, url)), q(typ), q(subject), q(grade),
+                text_array(tags), q(url), "'published'",
+            ]),
+            f"title = {q(title)}",
+        ))
+
+    out.append("\n-- Nhóm cộng đồng")
+    for (key, name, desc, typ, url) in D.GROUPS:
+        out.append(ins(
+            "groups",
+            ["name", "description", "type", "member_count", "privacy"],
+            ", ".join([q(name), q(D.with_source(desc, url)), q(typ), "0", "'public'"]),
+            f"name = {q(name)}",
+        ))
+
+    out.append("\n-- Không gian học tập (amenities là jsonb trên production)")
+    for (key, name, typ, lat, lng, address, desc, has_wifi, has_power, quietness,
+         opening_hours, amenities, rating_avg, total_capacity, url) in D.LEARNING_SPOTS:
+        out.append(ins(
+            "learning_spots",
+            ["name", "location", "type", "address", "description", "has_wifi",
+             "has_power_outlets", "quietness", "opening_hours", "amenities",
+             "rating_avg", "total_capacity"],
+            ", ".join([
+                q(name), point(lat, lng), q(typ), q(address),
+                q(D.with_source(desc, url)),
+                "true" if has_wifi else "false",
+                "true" if has_power else "false",
+                str(quietness) if quietness is not None else "NULL",
+                q(opening_hours) if opening_hours else "NULL",
+                j(amenities) if amenities else "NULL",
+                str(rating_avg) if rating_avg is not None else "0",
+                str(total_capacity) if total_capacity is not None else "50",
+            ]),
+            f"name = {q(name)}",
+        ))
+
+    out.append("\n-- Vùng ngập lụt (geometry Polygon)")
+    for (key, name, desc, rings, risk, meta, url) in D.FLOOD_ZONES:
+        out.append(ins(
+            "flood_zones",
+            ["name", "description", "coordinates", "risk_level", "metadata"],
+            ", ".join([
+                q(name), q(D.with_source(desc, url)), polygon(rings),
+                q(risk), j(meta) if meta else "NULL",
+            ]),
+            f"name = {q(name)}",
+        ))
+
+    out.append("\n-- Module / Feature (bảng hệ thống)")
+    for (key, name, desc) in D.MODULES:
+        out.append(ins("modules", ["id", "name", "description"],
+                       ", ".join([q(key), q(name), q(desc)]), f"id = {q(key)}"))
+    for (key, name, mod_key, desc) in D.FEATURES:
+        out.append(ins("features", ["id", "name", "module_id", "description"],
+                       ", ".join([q(key), q(name), q(mod_key), q(desc)]), f"id = {q(key)}"))
+
+    out.append("\n-- Bài viết cộng đồng (author + nhóm thật; media_urls là text)")
+    for (key, author_id, group_key, title, content, media_urls, tags,
+         like_count, comment_count, status, pinned, created_at) in D.POSTS:
+        group_name = next((g[1] for g in D.GROUPS if g[0] == group_key), None)
+        group_expr = (f"(SELECT id FROM groups WHERE name = {q(group_name)})"
+                      if group_name else "NULL")
+        media = json.loads(media_urls) if isinstance(media_urls, str) else (media_urls or [])
+        media_url = media[0] if media else None
+        out.append(
+            "INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,\n"
+            "                    like_count, comment_count, status, pinned, created_at, source)\n"
+            f"SELECT {q(author_id)}::uuid, {group_expr}, {q(title)}, {q(content)},\n"
+            f"       {q(media_url)}, {j(tags)}, {int(like_count)}, {int(comment_count)},\n"
+            f"       'active', {'true' if pinned else 'false'}, "
+            f"{q(str(created_at)[:19])}::timestamp, 'community'\n"
+            f"WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = {q(title)})\n"
+            f"  AND EXISTS (SELECT 1 FROM users WHERE id = {q(author_id)}::uuid);"
+        )
+
+    out.append("\n-- Mentor (user thật; `location` chỉ update nếu cột tồn tại)")
+    for (key, user_id, bio, specialties, exp, rating, sessions, hourly, location) in D.MENTORS:
+        out.append(
+            "INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,\n"
+            "                     total_sessions, hourly_rate, is_verified)\n"
+            f"SELECT {q(user_id)}::uuid, {q(bio)}, {j(specialties)}, {int(exp)}, {rating},\n"
+            f"       {int(sessions)}, {hourly if hourly is not None else 'NULL'}, true\n"
+            f"WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = {q(user_id)}::uuid)\n"
+            f"  AND EXISTS (SELECT 1 FROM users WHERE id = {q(user_id)}::uuid);"
+        )
+    out.append(
+        "DO $$\nBEGIN\n"
+        "    IF EXISTS (SELECT 1 FROM information_schema.columns\n"
+        "               WHERE table_schema='public' AND table_name='mentors'\n"
+        "                 AND column_name='location') THEN\n"
+        + "\n".join(
+            f"        UPDATE mentors SET location = {q(location)} WHERE user_id = {q(user_id)}::uuid;"
+            for (key, user_id, bio, specialties, exp, rating, sessions, hourly, location) in D.MENTORS
+            if location
+        )
+        + "\n    END IF;\nEND $$;"
+    )
+
+    out.append("\n-- Lịch rảnh mentor")
+    for (key, mentor_user_id, day, start, end) in D.MENTOR_AVAILABILITIES:
+        out.append(
+            "INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)\n"
+            f"SELECT {q(mentor_user_id)}::uuid, {int(day)}, {q(start)}::time, {q(end)}::time, true\n"
+            "WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities\n"
+            f"                   WHERE mentor_id = {q(mentor_user_id)}::uuid\n"
+            f"                     AND day_of_week = {int(day)}\n"
+            f"                     AND start_time = {q(start)}::time)\n"
+            f"  AND EXISTS (SELECT 1 FROM users WHERE id = {q(mentor_user_id)}::uuid);"
+        )
+
+    out.append("\n-- Bình luận (gắn theo tiêu đề bài viết)")
+    for (post_key, author_id, content) in D.COMMENTS:
+        post_title = next((p[3] for p in D.POSTS if p[0] == post_key), None)
+        if not post_title:
+            continue
+        out.append(
+            "INSERT INTO comments (post_id, author_id, content)\n"
+            f"SELECT p.id, {q(author_id)}::uuid, {q(content)}\n"
+            "FROM posts p\n"
+            f"WHERE p.title = {q(post_title)}\n"
+            "  AND NOT EXISTS (SELECT 1 FROM comments c\n"
+            f"                   WHERE c.post_id = p.id AND c.author_id = {q(author_id)}::uuid\n"
+            f"                     AND c.content = {q(content)});"
+        )
+    return "\n".join(out)
+
+
+HEADER = f"""-- ============================================================================
+-- EduMap — SỬA SCHEMA + SEED DỮ LIỆU THẬT cho production (Supabase)
+-- Sinh tự động {TODAY} bởi scripts/export_production_sql.py
+--
+-- Nguồn dữ liệu: scripts/real_vn_data.py — tổ chức Việt Nam thật, mỗi dòng
+-- kết thúc bằng "Nguồn chính thức: <url> · Kiểm chứng: <ngày>".
+-- Không có dữ liệu random hay do LLM bịa ra (§26 data policy).
+--
+-- CÁCH DÙNG
+--   1. Supabase → SQL Editor → New query
+--   2. Dán toàn bộ file này → Run
+--
+-- Chạy lại an toàn: mọi INSERT đều `WHERE NOT EXISTS`.
+-- Nên backup trước (Supabase → Database → Backups).
+--
+-- File này KHÔNG xoá dữ liệu thật; chỉ xoá bản ghi trùng và 3 thử thách xanh
+-- bịa (không có "Nguồn chính thức").
+-- ============================================================================
+
+BEGIN;
+
+"""
+
+FOOTER = """
+
+-- ---------------------------------------------------------------------------
+-- KIỂM TRA nhanh sau khi chạy
+-- ---------------------------------------------------------------------------
+-- SELECT 'scholarships', count(*) FROM scholarships
+-- UNION ALL SELECT 'learning_materials', count(*) FROM learning_materials
+-- UNION ALL SELECT 'green_challenges', count(*) FROM green_challenges
+-- UNION ALL SELECT 'stem_labs (booking)', count(*) FROM stem_labs WHERE booking_available
+-- UNION ALL SELECT 'flood_zones', count(*) FROM flood_zones
+-- UNION ALL SELECT 'mentor_availabilities', count(*) FROM mentor_availabilities
+-- UNION ALL SELECT 'posts (curated)', count(*) FROM posts WHERE source = 'community';
+
+COMMIT;
+"""
+
+
+def main():
+    body = HEADER + SCHEMA + "\n" + build_seeds() + "\n" + FOOTER
+    open(OUT, "w", encoding="utf-8").write(body)
+    print(f"Đã ghi {OUT} ({len(body.splitlines())} dòng, {len(body)/1024:.0f} KB)")
+
+
+if __name__ == "__main__":
+    main()

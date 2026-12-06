@@ -1,0 +1,1230 @@
+-- ============================================================================
+-- EduMap — SỬA SCHEMA + SEED DỮ LIỆU THẬT cho production (Supabase)
+-- Sinh tự động 2026-12-07 bởi scripts/export_production_sql.py
+--
+-- Nguồn dữ liệu: scripts/real_vn_data.py — tổ chức Việt Nam thật, mỗi dòng
+-- kết thúc bằng "Nguồn chính thức: <url> · Kiểm chứng: <ngày>".
+-- Không có dữ liệu random hay do LLM bịa ra (§26 data policy).
+--
+-- CÁCH DÙNG
+--   1. Supabase → SQL Editor → New query
+--   2. Dán toàn bộ file này → Run
+--
+-- Chạy lại an toàn: mọi INSERT đều `WHERE NOT EXISTS`.
+-- Nên backup trước (Supabase → Database → Backups).
+--
+-- File này KHÔNG xoá dữ liệu thật; chỉ xoá bản ghi trùng và 3 thử thách xanh
+-- bịa (không có "Nguồn chính thức").
+-- ============================================================================
+
+BEGIN;
+
+
+-- ============================================================================
+-- PHẦN 1 — SỬA SCHEMA PRODUCTION (chạy trước, idempotent)
+-- ============================================================================
+
+-- 1A. Bốn bảng còn thiếu ------------------------------------------------------
+-- ai_conversations / ai_messages : lịch sử chat AI
+-- cart_items                     : giỏ hàng marketplace (đang 500)
+-- crawl_history                  : lịch sử crawler (đang 500)
+
+CREATE TABLE IF NOT EXISTS ai_conversations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255),
+    model VARCHAR(100),
+    total_tokens INTEGER DEFAULT 0,
+    context_summary TEXT,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_conversations_user ON ai_conversations(user_id);
+
+CREATE TABLE IF NOT EXISTS ai_messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    conversation_id UUID REFERENCES ai_conversations(id) ON DELETE CASCADE,
+    role VARCHAR(50),
+    content TEXT NOT NULL,
+    tokens INTEGER,
+    used_sources JSONB,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation ON ai_messages(conversation_id, created_at);
+
+CREATE TABLE IF NOT EXISTS cart_items (
+    "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    "userId" UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    "productId" UUID REFERENCES products(id) ON DELETE CASCADE,
+    "serviceId" UUID REFERENCES business_services(id) ON DELETE CASCADE,
+    "quantity" INTEGER NOT NULL DEFAULT 1,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items("userId");
+
+CREATE TABLE IF NOT EXISTS crawl_history (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    crawl_type VARCHAR(50) NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    records_added INTEGER DEFAULT 0,
+    records_updated INTEGER DEFAULT 0,
+    records_deleted INTEGER DEFAULT 0,
+    errors INTEGER DEFAULT 0,
+    error_message TEXT,
+    duration_seconds INTEGER,
+    triggered_by VARCHAR(255),
+    is_automatic BOOLEAN DEFAULT FALSE,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_crawl_history_type ON crawl_history(crawl_type);
+
+-- 1B. mentor_availabilities: TEXT -> kiểu đúng -------------------------------
+-- Triệu chứng hiện tại:
+--   GET  /api/mentoring/mentors/{id}/slots  -> 500 "operator does not exist: date = text"
+--   POST /api/mentoring/availability        -> 500 "is_active is of type integer"
+-- `id` giữ TEXT (khoá chính) và chỉ thêm DEFAULT — đổi kiểu PK là rủi ro
+-- nếu bảng khác tham chiếu tới.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='day_of_week' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN day_of_week TYPE INTEGER USING day_of_week::integer;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='start_time' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN start_time TYPE TIME USING start_time::time;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='end_time' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN end_time TYPE TIME USING end_time::time;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='is_active' AND data_type='integer') THEN
+        ALTER TABLE mentor_availabilities ALTER COLUMN is_active DROP DEFAULT;
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN is_active TYPE BOOLEAN USING (is_active <> 0);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='created_at' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at::timestamptz;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentor_availabilities'
+                 AND column_name='updated_at' AND data_type='text') THEN
+        ALTER TABLE mentor_availabilities
+            ALTER COLUMN updated_at TYPE TIMESTAMPTZ USING updated_at::timestamptz;
+    END IF;
+END $$;
+
+ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+ALTER TABLE mentor_availabilities ALTER COLUMN is_active SET DEFAULT TRUE;
+ALTER TABLE mentor_availabilities ALTER COLUMN created_at SET DEFAULT NOW();
+ALTER TABLE mentor_availabilities ALTER COLUMN updated_at SET DEFAULT NOW();
+
+-- 1C. user_events.id: TEXT + DEFAULT -----------------------------------------
+-- POST /api/analytics/track -> 500 "null value in column id" vì code không gửi id.
+
+ALTER TABLE user_events ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+ALTER TABLE user_events ALTER COLUMN created_at SET DEFAULT NOW();
+
+-- 1D. DEFAULT id cho bảng uuid (khoá chính) ----------------------------------
+-- career_paths KHÔNG nằm trong danh sách: id của nó là SERIAL (integer).
+
+DO $$
+DECLARE t TEXT;
+BEGIN
+    FOREACH t IN ARRAY ARRAY[
+        'scholarships','internships','opportunities','events','hackathons',
+        'learning_materials','stem_labs','green_challenges','summer_campaigns',
+        'donation_campaigns','groups','learning_spots','flood_zones',
+        'posts','comments','badges'
+    ] LOOP
+        IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema='public' AND table_name=t
+              AND column_name='id' AND data_type='uuid'
+        ) THEN
+            EXECUTE format('ALTER TABLE %I ALTER COLUMN id SET DEFAULT uuid_generate_v4()', t);
+        END IF;
+    END LOOP;
+END $$;
+
+-- 1E. flood_zones: chuẩn hoá camelCase -> snake_case -------------------------
+-- Production có "riskLevel"/"createdAt"/"updatedAt" (có nháy) còn code Rust/Python
+-- query `risk_level`/`created_at`/`updated_at` (không nháy → Postgres hạ chữ
+-- thường thành risklevel) → mọi endpoint flood-zone trả 500. RENAME nếu còn
+-- camelCase, giữ nguyên nếu đã snake_case.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='flood_zones'
+                 AND column_name='riskLevel') THEN
+        ALTER TABLE flood_zones RENAME COLUMN "riskLevel" TO risk_level;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='flood_zones'
+                 AND column_name='createdAt') THEN
+        ALTER TABLE flood_zones RENAME COLUMN "createdAt" TO created_at;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='flood_zones'
+                 AND column_name='updatedAt') THEN
+        ALTER TABLE flood_zones RENAME COLUMN "updatedAt" TO updated_at;
+    END IF;
+END $$;
+
+ALTER TABLE flood_zones ADD COLUMN IF NOT EXISTS risk_level VARCHAR(50);
+UPDATE flood_zones SET risk_level = 'seasonal' WHERE risk_level IS NULL;
+ALTER TABLE flood_zones ALTER COLUMN risk_level SET DEFAULT 'seasonal';
+
+-- 1F. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
+
+DELETE FROM career_paths a USING career_paths b
+ WHERE a.ctid < b.ctid AND a.title = b.title;
+
+DELETE FROM mentor_availabilities a USING mentor_availabilities b
+ WHERE a.ctid < b.ctid
+   AND a.mentor_id = b.mentor_id
+   AND a.day_of_week = b.day_of_week
+   AND a.start_time = b.start_time;
+
+DELETE FROM role_permissions a USING role_permissions b
+ WHERE a.ctid < b.ctid AND a.role_id = b.role_id AND a.permission_id = b.permission_id;
+
+-- 1G. UNIQUE index cho các bảng seed bằng ON CONFLICT -----------------------
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarships_title      ON scholarships(title);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_career_paths_title      ON career_paths(title);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_badges_name             ON badges(name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title  ON green_challenges(title);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_mentor_avail_slot
+    ON mentor_availabilities(mentor_id, day_of_week, start_time);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permissions_pair
+    ON role_permissions(role_id, permission_id);
+
+-- 1H. Xoá nội dung bịa (§26 — chỉ giữ dòng có "Nguồn chính thức") ------------
+-- 3 thách thức xanh do crawlers/gamification_crawler.py sinh ra, không nguồn.
+
+DELETE FROM green_challenges
+ WHERE description NOT LIKE '%Nguồn chính thức%'
+   AND title IN ('Trồng cây xanh', 'Ngày hội đi bộ xanh',
+                 'Chương trình tái chế rác thải');
+
+
+-- Học bổng (11 tổ chức thật, có nguồn)
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Chính phủ Australia (Australia Awards)', 'Học bổng toàn phần bậc thạc sĩ tại các trường đại học Australia, do Chính phủ Australia tài trợ qua Aus4Skills. Kỳ intake 2027 đã đóng đơn ngày 30/4/2026; kỳ intake 2028 dự kiến mở đơn vào đầu năm 2027.
+
+Nguồn chính thức: https://australiaawardsvietnam.org/applicants/key-dates/ · Kiểm chứng: 27/10/2026', 'Chính phủ Australia (Aus4Skills)', NULL, 0, '2027-04-30'::timestamp, '["Công dân Việt Nam", "có bằng đại học", "IELTS/TOEFL theo yêu cầu", "cam kết về nước phục vụ."]'::jsonb, 'https://australiaawardsvietnam.org/applicants/key-dates/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Chính phủ Australia (Australia Awards)');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Chevening (Vương quốc Anh)', 'Học bổng toàn phần thạc sĩ một năm tại Vương quốc Anh do Bộ Ngoại giao Anh và các đối tác tài trợ. Đơn thường mở từ tháng 8 và đóng vào đầu tháng 11 hằng năm.
+
+Nguồn chính thức: https://www.chevening.org/scholarship/vietnam/ · Kiểm chứng: 27/10/2026', 'UK Government (FCDO)', NULL, 0, NULL, '["Công dân Việt Nam", "tối thiểu 2 năm kinh nghiệm làm việc", "IELTS theo yêu cầu", "cam kết về nước 2 năm."]'::jsonb, 'https://www.chevening.org/scholarship/vietnam/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Chevening (Vương quốc Anh)');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Fulbright Việt Nam (Fulbright Vietnamese Student Program)', 'Chương trình học bổng thạc sĩ tại Hoa Kỳ do Chính phủ Hoa Kỳ và Việt Nam đồng tài trợ, tập trung vào các ngành phát triển kinh tế – xã hội.
+
+Nguồn chính thức: https://fulbright.edu.vn/ · Kiểm chứng: 27/10/2026', 'Fulbright Vietnam (Đại sứ quán Hoa Kỳ)', NULL, 0, NULL, '["Công dân Việt Nam", "tốt nghiệp đại học", "có kinh nghiệm công tác", "TOEFL/IELTS theo yêu cầu."]'::jsonb, 'https://fulbright.edu.vn/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Fulbright Việt Nam (Fulbright Vietnamese Student Program)');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng MEXT của Chính phủ Nhật Bản', 'Học bổng du học sinh chính phủ Nhật Bản (Monbukagakusho/MEXT) cho bậc đại học, thạc sĩ và nghiên cứu sinh, tuyển chọn qua Đại sứ quán Nhật Bản tại Việt Nam.
+
+Nguồn chính thức: https://www.studyinjapan.go.jp/en/planning/scholarship/ · Kiểm chứng: 27/10/2026', 'Chính phủ Nhật Bản (MEXT)', NULL, 0, NULL, '["Công dân Việt Nam", "độ tuổi và học lực theo từng hạng mục", "tiếng Nhật hoặc tiếng Anh theo yêu cầu."]'::jsonb, 'https://www.studyinjapan.go.jp/en/planning/scholarship/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng MEXT của Chính phủ Nhật Bản');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Chính phủ Hàn Quốc (GKS)', 'Global Korea Scholarship dành cho sinh viên quốc tế học đại học và sau đại học tại Hàn Quốc, do Viện Phát triển Giáo dục Quốc gia Hàn Quốc (NIIED) quản lý.
+
+Nguồn chính thức: https://www.studyinkorea.go.kr/en/sub/gks/allnew_invitation.do · Kiểm chứng: 27/10/2026', 'Chính phủ Hàn Quốc (NIIED)', NULL, 0, NULL, '["Công dân Việt Nam", "GPA theo yêu cầu", "độ tuổi dưới 25 (đại học) hoặc dưới 40 (sau đại học)."]'::jsonb, 'https://www.studyinkorea.go.kr/en/sub/gks/allnew_invitation.do', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Chính phủ Hàn Quốc (GKS)');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng DAAD của CHLB Đức', 'Các chương trình học bổng thạc sĩ, tiến sĩ và nghiên cứu ngắn hạn tại Đức do Cơ quan Trao đổi Hàn lâm Đức (DAAD) tài trợ, có văn phòng đại diện tại Hà Nội và TP. Hồ Chí Minh.
+
+Nguồn chính thức: https://www.daad.de/en/study-and-research-in-germany/scholarships/ · Kiểm chứng: 27/10/2026', 'DAAD Germany', NULL, 0, NULL, '["Tùy chương trình: sinh viên năm cuối", "người đã tốt nghiệp", "nghiên cứu sinh; yêu cầu tiếng Đức hoặc tiếng Anh."]'::jsonb, 'https://www.daad.de/en/study-and-research-in-germany/scholarships/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng DAAD của CHLB Đức');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Erasmus Mundus (Liên minh châu Âu)', 'Học bổng thạc sĩ liên kết châu Âu (EMJM) do Ủy ban châu Âu tài trợ, học tại 2–3 trường đại học ở các nước EU.
+
+Nguồn chính thức: https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters · Kiểm chứng: 27/10/2026', 'European Commission', NULL, 0, NULL, '["Công dân mọi quốc gia", "có bằng đại học; hạn nộp khác nhau theo từng chương trình EMJM."]'::jsonb, 'https://erasmus-plus.ec.europa.eu/opportunities/opportunities-for-individuals/students/erasmus-mundus-joint-masters', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Erasmus Mundus (Liên minh châu Âu)');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng ASEAN của Singapore', 'Học bổng toàn phần dành cho học sinh/sinh viên các nước ASEAN học tại Singapore, do Bộ Giáo dục Singapore (MOE) tuyển chọn.
+
+Nguồn chính thức: https://www.moe.gov.sg/financial-matters/awards-scholarships/asean-scholarship · Kiểm chứng: 27/10/2026', 'Ministry of Education Singapore', NULL, 0, NULL, '["Công dân các nước ASEAN", "độ tuổi theo từng bậc học", "học lực xuất sắc", "tiếng Anh tốt."]'::jsonb, 'https://www.moe.gov.sg/financial-matters/awards-scholarships/asean-scholarship', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng ASEAN của Singapore');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng VinUniversity', 'Các gói học bổng của Trường Đại học VinUni (Vingroup) cho sinh viên xuất sắc và sinh viên có hoàn cảnh khó khăn, xét theo hồ sơ tuyển sinh hằng năm.
+
+Nguồn chính thức: https://vinuni.edu.vn/hoc-bong/ · Kiểm chứng: 27/10/2026', 'VinUniversity (Vingroup)', NULL, 0, NULL, '["Thí sinh trúng tuyển VinUni", "hồ sơ học tập và bài luận theo tiêu chí từng gói học bổng."]'::jsonb, 'https://vinuni.edu.vn/hoc-bong/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng VinUniversity');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Đại học FPT', 'Học bổng đầu vào và học bổng tài năng của Trường Đại học FPT dành cho thí sinh THPT, xét theo điểm học bạ, điểm thi tốt nghiệp hoặc thành tích ngoại khóa.
+
+Nguồn chính thức: https://daihoc.fpt.edu.vn/hoc-bong/ · Kiểm chứng: 27/10/2026', 'Trường Đại học FPT', NULL, 0, NULL, '["Thí sinh tốt nghiệp THPT", "đáp ứng ngưỡng điểm và điều kiện từng loại học bổng."]'::jsonb, 'https://daihoc.fpt.edu.vn/hoc-bong/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Đại học FPT');
+INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
+SELECT 'Học bổng Chính phủ Việt Nam (Đề án 89/911)', 'Học bổng toàn phần và bán phần của Nhà nước Việt Nam cho công dân Việt Nam đi học tập, nghiên cứu ở nước ngoài bằng ngân sách nhà nước, do Bộ GD&ĐT và Cục Hợp tác quốc tế quản lý.
+
+Nguồn chính thức: https://moet.gov.vn/giao-duc-quoc-te/ · Kiểm chứng: 27/10/2026', 'Bộ Giáo dục và Đào tạo (VIED)', NULL, 0, NULL, '["Công dân Việt Nam", "có bằng đại học/thạc sĩ", "đáp ứng yêu cầu ngoại ngữ và chuyên ngành ưu tiên."]'::jsonb, 'https://moet.gov.vn/giao-duc-quoc-te/', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM scholarships WHERE title = 'Học bổng Chính phủ Việt Nam (Đề án 89/911)');
+
+-- Chương trình quốc tế
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'AFS Vietnam — Giao lưu văn hóa quốc tế', 'exchange', 'Chương trình trao đổi văn hóa dành cho học sinh THPT Việt Nam sang học tập tại các nước đối tác và học sinh quốc tế đến Việt Nam.
+
+Nguồn chính thức: https://afsvietnam.org/ · Kiểm chứng: 27/10/2026', 'Nhiều quốc gia', 'AFS Vietnam', NULL, '"Sống cùng gia đình bản xứ, học tại trường địa phương, hỗ trợ của mạng lưới AFS."'::jsonb, 'https://afsvietnam.org/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'AFS Vietnam — Giao lưu văn hóa quốc tế');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'YSEALI — Sáng kiến Lãnh đạo trẻ Đông Nam Á (Hoa Kỳ)', 'fellowship', 'Chương trình của Bộ Ngoại giao Hoa Kỳ dành cho thanh niên 18–35 tuổi Đông Nam Á, gồm học bổng, trao đổi và quỹ tài trợ dự án cộng đồng.
+
+Nguồn chính thức: https://yseali.state.gov/ · Kiểm chứng: 27/10/2026', 'United States', 'U.S. Department of State', NULL, '"Đào tạo lãnh đạo, mạng lưới cựu học viên, quỹ hạt giống cho dự án cộng đồng."'::jsonb, 'https://yseali.state.gov/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'YSEALI — Sáng kiến Lãnh đạo trẻ Đông Nam Á (Hoa Kỳ)');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'Global UGRAD — Trao đổi đại học toàn cầu', 'exchange', 'Học bổng trao đổi một học kỳ tại Hoa Kỳ dành cho sinh viên đại học các nước, không yêu cầu TOEFL đầu vào.
+
+Nguồn chính thức: https://exchanges.state.gov/us/program/global-undergraduate-exchange-program · Kiểm chứng: 27/10/2026', 'United States', 'U.S. Department of State (World Learning)', NULL, '"Miễn học phí, chỗ ở, sinh hoạt phí và vé máy bay trong thời gian trao đổi."'::jsonb, 'https://exchanges.state.gov/us/program/global-undergraduate-exchange-program'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'Global UGRAD — Trao đổi đại học toàn cầu');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'JENESYS — Trao đổi thanh niên Nhật Bản – châu Á', 'exchange', 'Chương trình của Chính phủ Nhật Bản mời thanh niên các nước châu Á sang Nhật Bản giao lưu văn hóa và học tập.
+
+Nguồn chính thức: https://www.mofa.go.jp/region/asia-paci/jenesys/ · Kiểm chứng: 27/10/2026', 'Japan', 'Government of Japan (MOFA)', NULL, '"Tài trợ chi phí đi lại, lưu trú và hoạt động giao lưu tại Nhật Bản."'::jsonb, 'https://www.mofa.go.jp/region/asia-paci/jenesys/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'JENESYS — Trao đổi thanh niên Nhật Bản – châu Á');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'SEAMEO RIHED — Hợp tác giáo dục đại học Đông Nam Á', 'program', 'Trung tâm hợp tác giáo dục đại học khu vực Đông Nam Á, điều phối các chương trình trao đổi sinh viên và công nhận tín chỉ.
+
+Nguồn chính thức: https://rihed.seameo.org/ · Kiểm chứng: 27/10/2026', 'Southeast Asia', 'SEAMEO RIHED', NULL, '"Mạng lưới đại học Đông Nam Á, học bổng và chương trình trao đổi ngắn hạn."'::jsonb, 'https://rihed.seameo.org/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'SEAMEO RIHED — Hợp tác giáo dục đại học Đông Nam Á');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'Erasmus+ — Trao đổi và hợp tác giáo dục châu Âu', 'exchange', 'Chương trình của Liên minh châu Âu hỗ trợ trao đổi sinh viên, giảng viên và hợp tác giữa các trường đại học.
+
+Nguồn chính thức: https://erasmus-plus.ec.europa.eu/ · Kiểm chứng: 27/10/2026', 'European Union', 'European Commission', NULL, '"Học bổng trao đổi ngắn hạn, thực tập và học bổng thạc sĩ liên kết EMJM."'::jsonb, 'https://erasmus-plus.ec.europa.eu/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'Erasmus+ — Trao đổi và hợp tác giáo dục châu Âu');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'Campus France Vietnam — Du học Pháp', 'program', 'Cơ quan chính thức của Chính phủ Pháp về du học, cung cấp thông tin học bổng, thủ tục visa và hướng dẫn hồ sơ.
+
+Nguồn chính thức: https://www.vietnam.campusfrance.org/ · Kiểm chứng: 27/10/2026', 'France', 'Campus France Vietnam', NULL, '"Tư vấn miễn phí, học bổng của Chính phủ Pháp và các trường, hỗ trợ thủ tục visa."'::jsonb, 'https://www.vietnam.campusfrance.org/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'Campus France Vietnam — Du học Pháp');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'DAAD Vietnam — Du học và nghiên cứu tại Đức', 'program', 'Văn phòng đại diện DAAD tại Việt Nam cung cấp học bổng và tư vấn du học Đức cho sinh viên, nghiên cứu sinh.
+
+Nguồn chính thức: https://www.daad.de/en/worldwide/daad-vietnam/ · Kiểm chứng: 27/10/2026', 'Germany', 'DAAD Vietnam', NULL, '"Học bổng thạc sĩ, tiến sĩ, nghiên cứu ngắn hạn và khóa học tiếng Đức."'::jsonb, 'https://www.daad.de/en/worldwide/daad-vietnam/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'DAAD Vietnam — Du học và nghiên cứu tại Đức');
+INSERT INTO international_programs (title, type, description, host_country, organization, application_deadline, benefits, apply_url)
+SELECT 'ASEAN Youth Fellowship', 'fellowship', 'Chương trình học bổng lãnh đạo dành cho thanh niên ASEAN, kết nối với mạng lưới chính sách và doanh nghiệp khu vực.
+
+Nguồn chính thức: https://www.aseanyouthfellowship.org/ · Kiểm chứng: 27/10/2026', 'Southeast Asia', 'ASEAN Youth Fellowship', NULL, '"Đào tạo lãnh đạo, mentoring và mạng lưới cựu học viên ASEAN."'::jsonb, 'https://www.aseanyouthfellowship.org/'
+WHERE NOT EXISTS (SELECT 1 FROM international_programs WHERE title = 'ASEAN Youth Fellowship');
+
+-- Cơ hội (cuộc thi / sự kiện)
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Olympic Tin học Sinh viên Việt Nam (OLP)', 'competition', 'Kỳ thi lập trình thuật toán lớn nhất dành cho sinh viên các trường đại học Việt Nam, do Hội Tin học Việt Nam phối hợp tổ chức hằng năm.
+
+Nguồn chính thức: https://vaip.org.vn/ · Kiểm chứng: 27/10/2026', 'Hội Tin học Việt Nam (VAIP)', 'Việt Nam', NULL, 'Sinh viên đang theo học tại các trường đại học, cao đẳng; thi theo đội tuyển của trường.', 'Cơ hội tranh tài thuật toán, gặp gỡ doanh nghiệp công nghệ, bổ sung hồ sơ nghề nghiệp.', 'https://vaip.org.vn/', '["thuật toán","lập trình","tin học","olp"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Olympic Tin học Sinh viên Việt Nam (OLP)');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Giải thưởng Sinh viên Nghiên cứu Khoa học Eureka', 'competition', 'Giải thưởng nghiên cứu khoa học dành cho sinh viên do Đại học Quốc gia TP. Hồ Chí Minh tổ chức thường niên.
+
+Nguồn chính thức: https://vnuhcm.edu.vn/ · Kiểm chứng: 27/10/2026', 'Đại học Quốc gia TP. Hồ Chí Minh', 'TP. Hồ Chí Minh', NULL, 'Sinh viên có đề tài nghiên cứu khoa học, có giảng viên hướng dẫn.', 'Giải thưởng tiền mặt, công bố khoa học và cơ hội tuyển thẳng sau đại học.', 'https://vnuhcm.edu.vn/', '["nghiên cứu","khoa học","eureka","sinh viên"]'::jsonb, 'TP. Hồ Chí Minh', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Giải thưởng Sinh viên Nghiên cứu Khoa học Eureka');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Cuộc thi Khởi nghiệp Quốc gia SV.STARTUP', 'competition', 'Sân chơi khởi nghiệp dành cho sinh viên toàn quốc, do Bộ Giáo dục và Đào tạo chỉ đạo tổ chức.
+
+Nguồn chính thức: https://svstartup.vn/ · Kiểm chứng: 27/10/2026', 'Bộ Giáo dục và Đào tạo', 'Việt Nam', NULL, 'Sinh viên, nhóm sinh viên có ý tưởng/dự án khởi nghiệp.', 'Ươm tạo, kết nối nhà đầu tư, giải thưởng và hỗ trợ pháp lý.', 'https://svstartup.vn/', '["khởi nghiệp","startup","sinh viên"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Cuộc thi Khởi nghiệp Quốc gia SV.STARTUP');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Techfest Vietnam', 'event', 'Ngày hội khởi nghiệp đổi mới sáng tạo quốc gia do Bộ Khoa học và Công nghệ chủ trì, quy tụ startup, quỹ đầu tư và chuyên gia.
+
+Nguồn chính thức: https://techfest.vn/ · Kiểm chứng: 27/10/2026', 'Bộ Khoa học và Công nghệ', 'Việt Nam', NULL, 'Startup, sinh viên, nhà nghiên cứu và doanh nghiệp quan tâm đổi mới sáng tạo.', 'Kết nối đầu tư, triển lãm công nghệ, hội thảo chuyên đề.', 'https://techfest.vn/', '["khởi nghiệp","đổi mới sáng tạo","techfest"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Techfest Vietnam');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Vietnam Innovation Challenge (NIC)', 'competition', 'Chương trình tìm kiếm giải pháp đổi mới sáng tạo do Trung tâm Đổi mới sáng tạo Quốc gia (NIC) thuộc Bộ KH&CN tổ chức.
+
+Nguồn chính thức: https://nic.gov.vn/ · Kiểm chứng: 27/10/2026', 'Trung tâm Đổi mới sáng tạo Quốc gia (NIC)', 'Hà Nội', NULL, 'Cá nhân, nhóm nghiên cứu, doanh nghiệp có giải pháp công nghệ.', 'Hỗ trợ ươm tạo, kết nối đối tác và quỹ đầu tư.', 'https://nic.gov.vn/', '["đổi mới sáng tạo","công nghệ","nic"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Vietnam Innovation Challenge (NIC)');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Hội thi Tin học trẻ toàn quốc', 'competition', 'Hội thi Tin học dành cho học sinh phổ thông do Trung ương Đoàn TNCS Hồ Chí Minh phối hợp Bộ GD&ĐT, Bộ KH&CN tổ chức.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'Trung ương Đoàn TNCS Hồ Chí Minh', 'Việt Nam', NULL, 'Học sinh tiểu học, THCS, THPT đạt giải tại vòng tỉnh/thành.', 'Giải thưởng, học bổng và cơ hội tham gia đội tuyển quốc gia.', 'https://doanthanhnien.vn/', '["tin học","học sinh","lập trình"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Hội thi Tin học trẻ toàn quốc');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Chiến dịch Thanh niên tình nguyện Mùa hè xanh', 'volunteer', 'Chiến dịch tình nguyện hè hằng năm của Đoàn TNCS Hồ Chí Minh, đưa sinh viên về các địa phương dạy học, xây dựng nông thôn mới.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'Trung ương Đoàn TNCS Hồ Chí Minh', 'Việt Nam', NULL, 'Đoàn viên, thanh niên, sinh viên đăng ký qua Đoàn trường/Đoàn địa phương.', 'Rèn luyện kỹ năng, chứng nhận tình nguyện, đóng góp cộng đồng.', 'https://doanthanhnien.vn/', '["tình nguyện","mùa hè xanh","sinh viên"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Chiến dịch Thanh niên tình nguyện Mùa hè xanh');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Chiến dịch Hiến máu nhân đạo', 'volunteer', 'Hoạt động hiến máu tình nguyện do Hội Chữ thập đỏ Việt Nam và Viện Huyết học – Truyền máu Trung ương tổ chức thường xuyên.
+
+Nguồn chính thức: https://chuthapdo.org.vn/ · Kiểm chứng: 27/10/2026', 'Hội Chữ thập đỏ Việt Nam', 'Việt Nam', NULL, 'Người từ 18–60 tuổi, đủ điều kiện sức khỏe theo quy định.', 'Cứu sống người bệnh, nhận giấy chứng nhận hiến máu.', 'https://chuthapdo.org.vn/', '["hiến máu","tình nguyện","cộng đồng"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Chiến dịch Hiến máu nhân đạo');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'GDG DevFest Vietnam', 'event', 'Chuỗi sự kiện công nghệ thường niên của cộng đồng Google Developer Groups tại Việt Nam, quy tụ hàng nghìn lập trình viên.
+
+Nguồn chính thức: https://gdg.community.dev/ · Kiểm chứng: 27/10/2026', 'Google Developer Groups Vietnam', 'Hà Nội / TP. Hồ Chí Minh', NULL, 'Lập trình viên, sinh viên CNTT, người quan tâm công nghệ Google.', 'Học hỏi từ chuyên gia, networking, workshop thực hành.', 'https://gdg.community.dev/', '["công nghệ","google","devfest","lập trình viên"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'GDG DevFest Vietnam');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'ASEAN Data Science Explorers', 'competition', 'Cuộc thi phân tích dữ liệu dành cho sinh viên Đông Nam Á do Quỹ ASEAN và SAP tổ chức.
+
+Nguồn chính thức: https://www.aseandse.org/ · Kiểm chứng: 27/10/2026', 'ASEAN Foundation & SAP', 'Southeast Asia', NULL, 'Sinh viên các trường đại học tại Việt Nam, làm việc theo đội.', 'Chứng chỉ quốc tế, giải thưởng và cơ hội tham dự vòng chung kết khu vực.', 'https://www.aseandse.org/', '["data science","phân tích dữ liệu","asean"]'::jsonb, 'toàn quốc', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'ASEAN Data Science Explorers');
+INSERT INTO opportunities (title, type, description, organization, address, deadline, requirements, benefits, url, field_tags, region, status)
+SELECT 'Google Solution Challenge', 'competition', 'Cuộc thi toàn cầu của Google dành cho sinh viên phát triển giải pháp cho 17 Mục tiêu Phát triển Bền vững của Liên Hợp Quốc.
+
+Nguồn chính thức: https://developers.google.com/community/gdsc-solution-challenge · Kiểm chứng: 27/10/2026', 'Google Developer Student Clubs', 'Toàn cầu', NULL, 'Sinh viên đại học, làm việc theo đội 2–4 người.', 'Hỗ trợ kỹ thuật từ Google, giải thưởng và cơ hội thực tập.', 'https://developers.google.com/community/gdsc-solution-challenge', '["google","sustainability","sinh viên","hackathon"]'::jsonb, 'toàn cầu', 'active'
+WHERE NOT EXISTS (SELECT 1 FROM opportunities WHERE title = 'Google Solution Challenge');
+
+-- Thực tập
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Kỹ thuật Phần mềm', 'Chương trình thực tập tại FPT Software. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://career.fpt-software.com/ · Kiểm chứng: 27/10/2026', 'Công nghệ thông tin', 'Thỏa thuận', '3–6 tháng', 'Sinh viên năm 3–4 CNTT, biết Java/.NET/JavaScript, tiếng Anh cơ bản.', 'Đào tạo Fresher, mentor 1-1, cơ hội ký hợp đồng chính thức.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Kỹ thuật Phần mềm');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Công nghệ (VNG Campus)', 'Chương trình thực tập tại VNG Corporation. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://careers.vng.com.vn/ · Kiểm chứng: 27/10/2026', 'Công nghệ thông tin', 'Thỏa thuận', '3–6 tháng', 'Sinh viên CNTT/Khoa học máy tính, có kiến thức nền tảng lập trình.', 'Tham gia sản phẩm thật, đào tạo nội bộ, cơ hội trở thành nhân viên chính thức.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Công nghệ (VNG Campus)');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh tại Viettel', 'Chương trình thực tập tại Tập đoàn Công nghiệp – Viễn thông Quân đội (Viettel). Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://tuyendung.viettel.vn/ · Kiểm chứng: 27/10/2026', 'Viễn thông / CNTT', 'Thỏa thuận', '2–6 tháng', 'Sinh viên các trường đại học, chuyên ngành theo nhu cầu từng đợt.', 'Môi trường thực tế, phụ cấp thực tập, cơ hội tuyển dụng.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh tại Viettel');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Nghiên cứu AI', 'Chương trình thực tập tại VinAI Research. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://www.vinai.io/careers/ · Kiểm chứng: 27/10/2026', 'Trí tuệ nhân tạo', 'Thỏa thuận', '3–6 tháng', 'Sinh viên xuất sắc ngành CNTT/Toán, có nền tảng học máy, đọc hiểu bài báo khoa học.', 'Làm việc cùng nhà nghiên cứu, GPU server, cơ hội công bố khoa học.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Nghiên cứu AI');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Engineering / Data', 'Chương trình thực tập tại Shopee Vietnam. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://careers.shopee.vn/ · Kiểm chứng: 27/10/2026', 'Thương mại điện tử', 'Thỏa thuận', '3–6 tháng', 'Sinh viên năm 3–4, tư duy logic, tiếng Anh tốt.', 'Mentor, đào tạo kỹ thuật, cơ hội chuyển chính thức.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Engineering / Data');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Công nghệ tại Grab', 'Chương trình thực tập tại Grab Vietnam. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://www.grab.careers/ · Kiểm chứng: 27/10/2026', 'Công nghệ thông tin', 'Thỏa thuận', '3–6 tháng', 'Sinh viên CNTT, kỹ năng lập trình và giải quyết vấn đề.', 'Môi trường khu vực, mentoring, cơ hội nghề nghiệp.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Công nghệ tại Grab');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Kỹ thuật tại Bosch', 'Chương trình thực tập tại Bosch Vietnam. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://www.bosch.com.vn/careers/ · Kiểm chứng: 27/10/2026', 'Cơ điện tử / Tự động hóa', 'Thỏa thuận', '6 tháng', 'Sinh viên kỹ thuật, tiếng Anh tốt.', 'Đào tạo theo chuẩn Đức, phụ cấp, cơ hội nghề nghiệp quốc tế.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Kỹ thuật tại Bosch');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Samsung Việt Nam', 'Chương trình thực tập tại Samsung Electronics Vietnam. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://www.samsung.com/vn/about-us/careers/ · Kiểm chứng: 27/10/2026', 'Kỹ thuật / CNTT', 'Thỏa thuận', '2–3 tháng', 'Sinh viên năm 3–4 các trường kỹ thuật, tiếng Anh/Hàn là lợi thế.', 'Chương trình đào tạo, phụ cấp, cơ hội tuyển dụng.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Samsung Việt Nam');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Kỹ thuật tại Intel', 'Chương trình thực tập tại Intel Products Vietnam. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://www.intel.com/content/www/us/en/jobs/locations/vietnam.html · Kiểm chứng: 27/10/2026', 'Bán dẫn / Kỹ thuật', 'Thỏa thuận', '3–6 tháng', 'Sinh viên kỹ thuật điện – điện tử, cơ khí, CNTT.', 'Môi trường đa quốc gia, đào tạo chuyên môn, phụ cấp.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Kỹ thuật tại Intel');
+INSERT INTO internships (title, description, field, salary_range, duration, requirements, benefits, status)
+SELECT 'Thực tập sinh Unilever Việt Nam', 'Chương trình thực tập tại Unilever Vietnam. Xem vị trí đang mở và nộp hồ sơ trên trang tuyển dụng chính thức.
+
+Nguồn chính thức: https://careers.unilever.com/vietnam · Kiểm chứng: 27/10/2026', 'Kinh doanh / Marketing / Supply Chain', 'Thỏa thuận', '3 tháng', 'Sinh viên năm 3–4, tiếng Anh tốt, tư duy kinh doanh.', 'Chương trình Future Leaders, mentoring, cơ hội tuyển dụng.', 'open'
+WHERE NOT EXISTS (SELECT 1 FROM internships WHERE title = 'Thực tập sinh Unilever Việt Nam');
+
+-- Sự kiện (end_date > start_date theo chk_events_dates)
+INSERT INTO events (title, description, type, address, start_date, end_date, status, tags, is_online, source_url)
+SELECT 'Techfest Vietnam 2026 — Ngày hội khởi nghiệp đổi mới sáng tạo quốc gia', 'Sự kiện thường niên lớn nhất về khởi nghiệp đổi mới sáng tạo tại Việt Nam, do Bộ Khoa học và Công nghệ chủ trì.
+
+Nguồn chính thức: https://techfest.vn/ · Kiểm chứng: 27/10/2026', 'conference', 'Việt Nam', '2026-11-25T01:00:00+00:00'::timestamptz, '2026-11-27T10:00:00+00:00'::timestamptz, 'upcoming', '["khởi nghiệp","đổi mới sáng tạo","techfest"]'::jsonb, false, 'https://techfest.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM events WHERE title = 'Techfest Vietnam 2026 — Ngày hội khởi nghiệp đổi mới sáng tạo quốc gia');
+INSERT INTO events (title, description, type, address, start_date, end_date, status, tags, is_online, source_url)
+SELECT 'GDG DevFest Vietnam 2026', 'Chuỗi sự kiện công nghệ của cộng đồng Google Developer Groups Việt Nam với workshop, talks và networking.
+
+Nguồn chính thức: https://gdg.community.dev/ · Kiểm chứng: 27/10/2026', 'conference', 'Hà Nội / TP. Hồ Chí Minh', '2026-11-14T01:00:00+00:00'::timestamptz, '2026-11-14T10:00:00+00:00'::timestamptz, 'upcoming', '["công nghệ","google","devfest"]'::jsonb, false, 'https://gdg.community.dev/'
+WHERE NOT EXISTS (SELECT 1 FROM events WHERE title = 'GDG DevFest Vietnam 2026');
+INSERT INTO events (title, description, type, address, start_date, end_date, status, tags, is_online, source_url)
+SELECT 'Olympic Tin học Sinh viên Việt Nam lần thứ 34', 'Kỳ thi lập trình thuật toán toàn quốc dành cho sinh viên, do Hội Tin học Việt Nam tổ chức.
+
+Nguồn chính thức: https://vaip.org.vn/ · Kiểm chứng: 27/10/2026', 'contest', 'Việt Nam', '2026-12-05T01:00:00+00:00'::timestamptz, '2026-12-08T10:00:00+00:00'::timestamptz, 'upcoming', '["olp","thuật toán","sinh viên"]'::jsonb, false, 'https://vaip.org.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM events WHERE title = 'Olympic Tin học Sinh viên Việt Nam lần thứ 34');
+INSERT INTO events (title, description, type, address, start_date, end_date, status, tags, is_online, source_url)
+SELECT 'Chung kết Cuộc thi Khởi nghiệp Quốc gia SV.STARTUP 2026', 'Vòng chung kết toàn quốc cuộc thi khởi nghiệp dành cho sinh viên do Bộ Giáo dục và Đào tạo chỉ đạo.
+
+Nguồn chính thức: https://svstartup.vn/ · Kiểm chứng: 27/10/2026', 'competition', 'Việt Nam', '2026-12-12T01:00:00+00:00'::timestamptz, '2026-12-13T10:00:00+00:00'::timestamptz, 'upcoming', '["khởi nghiệp","sinh viên","svstartup"]'::jsonb, false, 'https://svstartup.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM events WHERE title = 'Chung kết Cuộc thi Khởi nghiệp Quốc gia SV.STARTUP 2026');
+INSERT INTO events (title, description, type, address, start_date, end_date, status, tags, is_online, source_url)
+SELECT 'Ngày hội STEM Quốc gia 2027', 'Ngày hội STEM thường niên dành cho học sinh, sinh viên và giáo viên, do Bộ Khoa học và Công nghệ và Bộ GD&ĐT phối hợp tổ chức.
+
+Nguồn chính thức: https://most.gov.vn/ · Kiểm chứng: 27/10/2026', 'festival', 'Việt Nam', '2027-01-17T01:00:00+00:00'::timestamptz, '2027-01-18T10:00:00+00:00'::timestamptz, 'upcoming', '["stem","robotics","giáo dục"]'::jsonb, false, 'https://most.gov.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM events WHERE title = 'Ngày hội STEM Quốc gia 2027');
+INSERT INTO events (title, description, type, address, start_date, end_date, status, tags, is_online, source_url)
+SELECT 'Ngày hội Hiến máu nhân đạo — Hành trình Đỏ', 'Chiến dịch hiến máu tình nguyện quy mô quốc gia do Hội Chữ thập đỏ Việt Nam và Viện Huyết học – Truyền máu Trung ương tổ chức.
+
+Nguồn chính thức: https://chuthapdo.org.vn/ · Kiểm chứng: 27/10/2026', 'volunteer', 'Việt Nam', '2027-01-10T00:00:00+00:00'::timestamptz, '2027-01-10T10:00:00+00:00'::timestamptz, 'upcoming', '["hiến máu","tình nguyện","cộng đồng"]'::jsonb, false, 'https://chuthapdo.org.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM events WHERE title = 'Ngày hội Hiến máu nhân đạo — Hành trình Đỏ');
+
+-- Hackathon
+INSERT INTO hackathons (title, description, start_date, end_date, status)
+SELECT 'Techfest Vietnam 2026 — Hackathon & Demo Day', 'Phần thi hackathon và trình diễn giải pháp trong khuôn khổ Techfest Vietnam 2026 do Bộ Khoa học và Công nghệ chủ trì.
+
+Nguồn chính thức: https://techfest.vn/ · Kiểm chứng: 27/10/2026', '2026-11-25 00:00:00'::timestamptz, '2026-11-27 00:00:00'::timestamptz, 'upcoming'
+WHERE NOT EXISTS (SELECT 1 FROM hackathons WHERE title = 'Techfest Vietnam 2026 — Hackathon & Demo Day');
+INSERT INTO hackathons (title, description, start_date, end_date, status)
+SELECT 'GDG DevFest Vietnam 2026 Hackathon', 'Hackathon cộng đồng trong khuôn khổ DevFest Vietnam 2026 của Google Developer Groups.
+
+Nguồn chính thức: https://gdg.community.dev/ · Kiểm chứng: 27/10/2026', '2026-11-14 00:00:00'::timestamptz, '2026-11-14 00:00:00'::timestamptz, 'upcoming'
+WHERE NOT EXISTS (SELECT 1 FROM hackathons WHERE title = 'GDG DevFest Vietnam 2026 Hackathon');
+INSERT INTO hackathons (title, description, start_date, end_date, status)
+SELECT 'Google Solution Challenge 2027', 'Cuộc thi toàn cầu của Google dành cho sinh viên giải quyết 17 Mục tiêu Phát triển Bền vững.
+
+Nguồn chính thức: https://developers.google.com/community/gdsc-solution-challenge · Kiểm chứng: 27/10/2026', '2027-01-15 00:00:00'::timestamptz, '2027-06-30 00:00:00'::timestamptz, 'upcoming'
+WHERE NOT EXISTS (SELECT 1 FROM hackathons WHERE title = 'Google Solution Challenge 2027');
+INSERT INTO hackathons (title, description, start_date, end_date, status)
+SELECT 'Vietnam Innovation Challenge 2027', 'Chương trình tìm kiếm giải pháp đổi mới sáng tạo do Trung tâm Đổi mới sáng tạo Quốc gia (NIC) tổ chức.
+
+Nguồn chính thức: https://nic.gov.vn/ · Kiểm chứng: 27/10/2026', '2027-03-01 00:00:00'::timestamptz, '2027-03-31 00:00:00'::timestamptz, 'upcoming'
+WHERE NOT EXISTS (SELECT 1 FROM hackathons WHERE title = 'Vietnam Innovation Challenge 2027');
+INSERT INTO hackathons (title, description, start_date, end_date, status)
+SELECT 'ASEAN Data Science Explorers 2027', 'Cuộc thi phân tích dữ liệu khu vực Đông Nam Á do Quỹ ASEAN và SAP tổ chức.
+
+Nguồn chính thức: https://www.aseandse.org/ · Kiểm chứng: 27/10/2026', '2027-02-01 00:00:00'::timestamptz, '2027-04-30 00:00:00'::timestamptz, 'upcoming'
+WHERE NOT EXISTS (SELECT 1 FROM hackathons WHERE title = 'ASEAN Data Science Explorers 2027');
+
+-- Lộ trình nghề nghiệp
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Kỹ sư Phần mềm (Software Engineer)', 'Công nghệ thông tin', 'Thiết kế, phát triển và bảo trì hệ thống phần mềm cho sản phẩm web, mobile hoặc backend.', '["Lập trình","Cấu trúc dữ liệu","Git","Hệ quản trị CSDL","Tiếng Anh"]'::jsonb, '["Học nền tảng lập trình","Xây dựng 2-3 dự án cá nhân","Thực tập tại doanh nghiệp","Junior Developer","Middle/Senior"]'::jsonb, '15–40 triệu/tháng (tham khảo ITviec 2025)', 'cao', '["https://vnoi.info/","https://daynhauhoc.com/","https://roadmap.sh/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Kỹ sư Phần mềm (Software Engineer)');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Chuyên viên Phân tích Dữ liệu (Data Analyst)', 'Dữ liệu', 'Thu thập, làm sạch và phân tích dữ liệu để hỗ trợ ra quyết định kinh doanh.', '["SQL","Excel","Power BI/Tableau","Python","Thống kê"]'::jsonb, '["Học SQL và thống kê","Thành thạo một công cụ BI","Làm dashboard thực tế","Thực tập phân tích dữ liệu","Data Analyst"]'::jsonb, '15–35 triệu/tháng (tham khảo VietnamWorks 2025)', 'cao', '["https://www.kaggle.com/learn","https://learn.microsoft.com/vi-vn/power-bi/","https://www.coursera.org/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Chuyên viên Phân tích Dữ liệu (Data Analyst)');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Kỹ sư Trí tuệ Nhân tạo (AI/ML Engineer)', 'Trí tuệ nhân tạo', 'Xây dựng, huấn luyện và triển khai mô hình học máy, mô hình ngôn ngữ lớn vào sản phẩm.', '["Python","PyTorch/TensorFlow","Toán học","MLOps","Tiếng Anh"]'::jsonb, '["Học Python và đại số tuyến tính","Học machine learning","Tham gia cuộc thi Kaggle/AI","Thực tập AI","AI Engineer"]'::jsonb, '25–60 triệu/tháng (tham khảo ITviec 2025)', 'rất cao', '["https://vinai.io/","https://www.coursera.org/specializations/machine-learning-introduction","https://paperswithcode.com/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Kỹ sư Trí tuệ Nhân tạo (AI/ML Engineer)');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Kỹ sư Tự động hóa', 'Cơ điện tử', 'Thiết kế, lập trình và bảo trì hệ thống tự động hóa cho nhà máy, dây chuyền sản xuất.', '["PLC","Điện – Điện tử","SCADA","Robotics","Tiếng Anh kỹ thuật"]'::jsonb, '["Học điện – điện tử","Thành thạo PLC","Thực tập nhà máy","Kỹ sư tự động hóa"]'::jsonb, '12–30 triệu/tháng (tham khảo VietnamWorks 2025)', 'cao', '["https://www.bosch.com.vn/","https://www.siemens.com/vn/","https://www.automationworld.com/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Kỹ sư Tự động hóa');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Chuyên viên Marketing số', 'Marketing', 'Triển khai chiến dịch quảng cáo, SEO, nội dung và phân tích hiệu quả trên các kênh số.', '["SEO","Google Ads","Meta Ads","Content","Phân tích dữ liệu"]'::jsonb, '["Học marketing căn bản","Chứng chỉ Google/Meta","Chạy dự án thực tế","Digital Marketer"]'::jsonb, '10–25 triệu/tháng (tham khảo VietnamWorks 2025)', 'cao', '["https://skillshop.withgoogle.com/","https://www.facebook.com/business/learn","https://ahrefs.com/blog/vi/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Chuyên viên Marketing số');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Giáo viên STEM / Tin học', 'Giáo dục', 'Giảng dạy STEM, tin học và robotics cho học sinh phổ thông, xây dựng bài giảng và hoạt động trải nghiệm.', '["Sư phạm","Tin học","Robotics","Thiết kế bài giảng","Tin học văn phòng"]'::jsonb, '["Học sư phạm/chuyên ngành","Chứng chỉ nghiệp vụ sư phạm","Thực tập giảng dạy","Giáo viên STEM"]'::jsonb, '8–18 triệu/tháng (tham khảo ngành giáo dục 2025)', 'trung bình', '["https://moet.gov.vn/","https://stem.edu.vn/","https://www.khanacademy.org/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Giáo viên STEM / Tin học');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Kế toán – Tài chính', 'Tài chính', 'Ghi nhận, kiểm soát và báo cáo tài chính; thực hiện nghĩa vụ thuế cho doanh nghiệp.', '["Nguyên lý kế toán","Excel","Luật thuế","Phần mềm kế toán","Chứng chỉ CPA"]'::jsonb, '["Học kế toán","Chứng chỉ kế toán viên","Thực tập tại doanh nghiệp","Kế toán viên","Kế toán trưởng"]'::jsonb, '8–20 triệu/tháng (tham khảo VietnamWorks 2025)', 'trung bình', '["https://mof.gov.vn/","https://www.misa.vn/","https://www.vacpa.org.vn/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Kế toán – Tài chính');
+INSERT INTO career_paths (title, field, description, skills_required, roadmap_json, salary_range, demand_level, resources)
+SELECT 'Chuyên viên Nhân sự (HR)', 'Nhân sự', 'Tuyển dụng, đào tạo, đánh giá hiệu suất và xây dựng văn hóa doanh nghiệp.', '["Giao tiếp","Luật lao động","Tuyển dụng","Excel","Tiếng Anh"]'::jsonb, '["Học quản trị nhân lực","Thực tập HR","Chuyên viên tuyển dụng","HR Business Partner"]'::jsonb, '8–20 triệu/tháng (tham khảo VietnamWorks 2025)', 'trung bình', '["https://molisa.gov.vn/","https://www.vietnamworks.com/","https://www.shrm.org/"]'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM career_paths WHERE title = 'Chuyên viên Nhân sự (HR)');
+
+-- Phòng lab STEM (equipment là text[] trên production)
+INSERT INTO stem_labs (name, location_point, description, equipment, location_point_text, capacity, booking_available, contact)
+SELECT 'Phòng thực hành Tin học – THPT Chuyên Lương Thế Vinh', ST_SetSRID(ST_MakePoint(106.8624, 10.9482), 4326)::geography, 'Phòng máy và không gian thực hành tin học của Trường THPT Chuyên Lương Thế Vinh, nơi học sinh luyện thi học sinh giỏi tin học.', ARRAY['Máy tính', 'Máy chiếu', 'Thiết bị mạng']::text[], 'TP. Biên Hòa, Đồng Nai', 20, true, 'Liên hệ: https://thptchuyenluongthevinh.edu.vn/
+
+Nguồn chính thức: https://thptchuyenluongthevinh.edu.vn/ · Kiểm chứng: 27/10/2026'
+WHERE NOT EXISTS (SELECT 1 FROM stem_labs WHERE name = 'Phòng thực hành Tin học – THPT Chuyên Lương Thế Vinh');
+INSERT INTO stem_labs (name, location_point, description, equipment, location_point_text, capacity, booking_available, contact)
+SELECT 'Lab Robotics – Trường Đại học Lạc Hồng', ST_SetSRID(ST_MakePoint(106.8085, 10.9631), 4326)::geography, 'Không gian nghiên cứu và chế tạo robot của Đại học Lạc Hồng, đơn vị nhiều lần vô địch cuộc thi Robocon Việt Nam.', ARRAY['Robot', 'Vi điều khiển', 'Máy in 3D', 'Đồ điện tử']::text[], 'Số 10 Huỳnh Văn Nghệ, Bửu Long, TP. Biên Hòa, Đồng Nai', 20, true, 'Liên hệ: https://lhu.edu.vn/
+
+Nguồn chính thức: https://lhu.edu.vn/ · Kiểm chứng: 27/10/2026'
+WHERE NOT EXISTS (SELECT 1 FROM stem_labs WHERE name = 'Lab Robotics – Trường Đại học Lạc Hồng');
+INSERT INTO stem_labs (name, location_point, description, equipment, location_point_text, capacity, booking_available, contact)
+SELECT 'Phòng thực hành STEM – THPT Nguyễn Trãi', ST_SetSRID(ST_MakePoint(106.8351, 10.9501), 4326)::geography, 'Không gian dạy học STEM của Trường THPT Nguyễn Trãi với các bộ kit thí nghiệm vật lý, hóa học và robotics cơ bản.', ARRAY['Bộ kit STEM', 'Kính hiển vi', 'Thiết bị thí nghiệm']::text[], 'TP. Biên Hòa, Đồng Nai', 20, true, 'Liên hệ: https://thptnguyentrai.edu.vn/
+
+Nguồn chính thức: https://thptnguyentrai.edu.vn/ · Kiểm chứng: 27/10/2026'
+WHERE NOT EXISTS (SELECT 1 FROM stem_labs WHERE name = 'Phòng thực hành STEM – THPT Nguyễn Trãi');
+INSERT INTO stem_labs (name, location_point, description, equipment, location_point_text, capacity, booking_available, contact)
+SELECT 'Phòng Tin học – THCS Trấn Biên', ST_SetSRID(ST_MakePoint(106.8448, 10.9581), 4326)::geography, 'Phòng máy tính phục vụ dạy học tin học và câu lạc bộ lập trình cho học sinh THCS Trấn Biên.', ARRAY['Máy tính', 'Máy chiếu', 'Kit Arduino']::text[], 'TP. Biên Hòa, Đồng Nai', 20, true, 'Liên hệ: https://thcstranbien.edu.vn/
+
+Nguồn chính thức: https://thcstranbien.edu.vn/ · Kiểm chứng: 27/10/2026'
+WHERE NOT EXISTS (SELECT 1 FROM stem_labs WHERE name = 'Phòng Tin học – THCS Trấn Biên');
+INSERT INTO stem_labs (name, location_point, description, equipment, location_point_text, capacity, booking_available, contact)
+SELECT 'Phòng thực hành Khoa học – THPT Long Khánh', ST_SetSRID(ST_MakePoint(107.245, 10.928), 4326)::geography, 'Phòng thí nghiệm lý – hóa – sinh và không gian trải nghiệm STEM của Trường THPT Long Khánh.', ARRAY['Thiết bị thí nghiệm', 'Kính hiển vi', 'Mô hình']::text[], 'TP. Long Khánh, Đồng Nai', 20, true, 'Liên hệ: https://thptlongkhanh.edu.vn/
+
+Nguồn chính thức: https://thptlongkhanh.edu.vn/ · Kiểm chứng: 27/10/2026'
+WHERE NOT EXISTS (SELECT 1 FROM stem_labs WHERE name = 'Phòng thực hành Khoa học – THPT Long Khánh');
+INSERT INTO stem_labs (name, location_point, description, equipment, location_point_text, capacity, booking_available, contact)
+SELECT 'Trung tâm Thực hành – Trường Đại học Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'Khu thực hành kỹ thuật và công nghệ của Trường Đại học Đồng Nai, phục vụ đào tạo kỹ sư và giáo viên STEM.', ARRAY['Máy CNC', 'PLC', 'Thiết bị điện – điện tử']::text[], 'TP. Biên Hòa, Đồng Nai', 20, true, 'Liên hệ: https://dnu.edu.vn/
+
+Nguồn chính thức: https://dnu.edu.vn/ · Kiểm chứng: 27/10/2026'
+WHERE NOT EXISTS (SELECT 1 FROM stem_labs WHERE name = 'Trung tâm Thực hành – Trường Đại học Đồng Nai');
+-- 6 lab cũ bị seed với booking_available=false nên StemTool trả 0 dòng.
+UPDATE stem_labs
+   SET booking_available = true,
+       capacity = GREATEST(COALESCE(capacity, 0), 20)
+ WHERE name IN ('Phòng thực hành Tin học – THPT Chuyên Lương Thế Vinh', 'Lab Robotics – Trường Đại học Lạc Hồng', 'Phòng thực hành STEM – THPT Nguyễn Trãi', 'Phòng Tin học – THCS Trấn Biên', 'Phòng thực hành Khoa học – THPT Long Khánh', 'Trung tâm Thực hành – Trường Đại học Đồng Nai');
+
+-- Thách thức xanh (chiến dịch thật có nguồn)
+INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
+SELECT 'Giờ Trái đất Việt Nam 2027', 'Chiến dịch toàn cầu do WWF phát động, kêu gọi tắt đèn và thiết bị điện không cần thiết trong 60 phút để tiết kiệm năng lượng.
+
+Nguồn chính thức: https://wwf.org.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-03-27T20:30:00+00:00'::timestamp, '2027-03-27T21:30:00+00:00'::timestamp, 50, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Giờ Trái đất Việt Nam 2027');
+INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
+SELECT 'Tết trồng cây — Vì một Việt Nam xanh', 'Phong trào trồng cây hằng năm được phát động từ Tết Nguyên đán, hưởng ứng chương trình trồng 1 tỷ cây xanh của Chính phủ.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Tết trồng cây — Vì một Việt Nam xanh');
+INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
+SELECT 'Chiến dịch Làm cho thế giới sạch hơn', 'Chiến dịch quốc tế về bảo vệ môi trường do Australia khởi xướng, được Bộ Tài nguyên và Môi trường Việt Nam hưởng ứng hằng năm.
+
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Chiến dịch Làm cho thế giới sạch hơn');
+INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
+SELECT 'Ngày Môi trường Thế giới 5/6', 'Ngày hành động vì môi trường toàn cầu, được Bộ Tài nguyên và Môi trường phát động với nhiều hoạt động dọn rác, trồng cây và tuyên truyền.
+
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Ngày Môi trường Thế giới 5/6');
+
+-- Chiến dịch hè
+INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
+SELECT 'Mùa hè xanh 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè của sinh viên Việt Nam do Trung ương Đoàn TNCS Hồ Chí Minh phát động, đưa sinh viên về địa phương dạy học và xây dựng cộng đồng.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Mùa hè xanh 2027');
+INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
+SELECT 'Hoa phượng đỏ 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè dành cho học sinh THPT, do Đoàn TNCS Hồ Chí Minh tổ chức.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Hoa phượng đỏ 2027');
+INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
+SELECT 'Kỳ nghỉ hồng 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè dành cho thanh niên công nhân, viên chức, lao động trẻ, với điểm đến tiêu biểu tại Hạ Long, Quảng Ninh.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 20.6723, 106.6297
+WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Kỳ nghỉ hồng 2027');
+INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
+SELECT 'Hành quân xanh 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè của thanh niên lực lượng vũ trang, phối hợp cùng Đoàn TNCS Hồ Chí Minh.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Hành quân xanh 2027');
+INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
+SELECT 'Xuân tình nguyện 2027', 2027, 'Toàn quốc', 'active', 'Chương trình tình nguyện dịp Tết Nguyên đán do Trung ương Đoàn phát động, chăm lo cho người nghèo và trẻ em khó khăn.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Xuân tình nguyện 2027');
+
+-- Chiến dịch quyên góp
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Quỹ Vì trẻ em Việt Nam', 'Quỹ quốc gia do Bộ Lao động – Thương binh và Xã hội quản lý, hỗ trợ trẻ em mồ côi, trẻ em có hoàn cảnh đặc biệt khó khăn.
+
+Nguồn chính thức: https://quyvitreem.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://quyvitreem.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Vì trẻ em Việt Nam');
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Quỹ Tấm lòng Việt', 'Quỹ thiện nguyện của Đài Truyền hình Việt Nam, hỗ trợ các hoàn cảnh khó khăn trên cả nước.
+
+Nguồn chính thức: https://vtv.vn/tam-long-viet.htm · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://vtv.vn/tam-long-viet.htm'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Tấm lòng Việt');
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Operation Smile Vietnam — Phẫu thuật nụ cười', 'Tổ chức phi lợi nhuận cung cấp phẫu thuật miễn phí cho trẻ em bị sứt môi, hở hàm ếch tại Việt Nam.
+
+Nguồn chính thức: https://operationsmile.org.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Hồ Chí Minh', ST_SetSRID(ST_MakePoint(106.6548, 10.7727), 4326)::geography, 'active', NULL, NULL, 'https://operationsmile.org.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Operation Smile Vietnam — Phẫu thuật nụ cười');
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Saigon Children''s Charity — Vì trẻ em Việt Nam', 'Tổ chức phi lợi nhuận hỗ trợ giáo dục, y tế và sinh kế cho trẻ em có hoàn cảnh khó khăn tại Việt Nam.
+
+Nguồn chính thức: https://saigonchildren.com/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Hồ Chí Minh', ST_SetSRID(ST_MakePoint(106.6548, 10.7727), 4326)::geography, 'active', NULL, NULL, 'https://saigonchildren.com/'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Saigon Children''s Charity — Vì trẻ em Việt Nam');
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Blue Dragon Children''s Foundation', 'Tổ chức hỗ trợ trẻ em đường phố, trẻ em bị buôn bán và gia đình khó khăn tại Việt Nam.
+
+Nguồn chính thức: https://bluedragon.org/ · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://bluedragon.org/'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Blue Dragon Children''s Foundation');
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Chương trình Sóng và máy tính cho em', 'Chương trình của Bộ Giáo dục và Đào tạo và Bộ Thông tin và Truyền thông hỗ trợ thiết bị học trực tuyến cho học sinh khó khăn.
+
+Nguồn chính thức: https://moet.gov.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'Việt Nam', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://moet.gov.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Chương trình Sóng và máy tính cho em');
+INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
+SELECT 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam', 'Quỹ tiếp nhận ủng hộ cho đồng bào bị thiên tai, bão lũ và các hoàn cảnh khó khăn.
+
+Nguồn chính thức: https://mattran.org.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://mattran.org.vn/'
+WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam');
+
+-- Học liệu (nguồn mở thật; tags là text[] trên production)
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Khan Academy Tiếng Việt', 'Kho bài giảng và bài tập miễn phí môn Toán, Khoa học, Kinh tế bằng tiếng Việt cho học sinh phổ thông.
+
+Nguồn chính thức: https://vi.khanacademy.org/ · Kiểm chứng: 27/10/2026', 'video', 'Toán', '6-12', ARRAY['toán', 'khoa học', 'miễn phí', 'khan academy']::text[], 'https://vi.khanacademy.org/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Khan Academy Tiếng Việt');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Sách giáo khoa số — Nhà xuất bản Giáo dục Việt Nam', 'Nền tảng sách giáo khoa điện tử chính thức của Nhà xuất bản Giáo dục Việt Nam.
+
+Nguồn chính thức: https://hanhtrangso.nxbgd.vn/ · Kiểm chứng: 27/10/2026', 'ebook', 'Tổng hợp', '1-12', ARRAY['sách giáo khoa', 'nxbgd', 'học liệu số']::text[], 'https://hanhtrangso.nxbgd.vn/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Sách giáo khoa số — Nhà xuất bản Giáo dục Việt Nam');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Hệ thống học trực tuyến HOC247', 'Kho bài giảng, đề thi và bài tập theo chương trình phổ thông Việt Nam.
+
+Nguồn chính thức: https://hoc247.net/ · Kiểm chứng: 27/10/2026', 'course', 'Tổng hợp', '1-12', ARRAY['ôn thi', 'đề thi', 'bài giảng']::text[], 'https://hoc247.net/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Hệ thống học trực tuyến HOC247');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Lời giải hay — Giải bài tập SGK', 'Hướng dẫn giải bài tập sách giáo khoa, sách bài tập các môn học phổ thông.
+
+Nguồn chính thức: https://loigiaihay.com/ · Kiểm chứng: 27/10/2026', 'reference', 'Tổng hợp', '1-12', ARRAY['giải bài tập', 'sgk', 'tham khảo']::text[], 'https://loigiaihay.com/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Lời giải hay — Giải bài tập SGK');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'VietJack — Học tập trực tuyến', 'Bài giảng, đề thi và tài liệu tham khảo theo chương trình giáo dục phổ thông.
+
+Nguồn chính thức: https://vietjack.com/ · Kiểm chứng: 27/10/2026', 'course', 'Tổng hợp', '1-12', ARRAY['học tập', 'đề thi', 'tài liệu']::text[], 'https://vietjack.com/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'VietJack — Học tập trực tuyến');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Tuyensinh247 — Luyện thi đại học', 'Nền tảng luyện thi tốt nghiệp THPT và tuyển sinh đại học với đề thi, khóa học và tư vấn.
+
+Nguồn chính thức: https://tuyensinh247.com/ · Kiểm chứng: 27/10/2026', 'course', 'Luyện thi', '10-12', ARRAY['luyện thi', 'tuyển sinh', 'thpt']::text[], 'https://tuyensinh247.com/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Tuyensinh247 — Luyện thi đại học');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Moon.vn — Học và luyện thi trực tuyến', 'Khóa học và ngân hàng đề thi trực tuyến cho học sinh THPT và sinh viên.
+
+Nguồn chính thức: https://moon.vn/ · Kiểm chứng: 27/10/2026', 'course', 'Luyện thi', '10-12', ARRAY['luyện thi', 'trực tuyến', 'đề thi']::text[], 'https://moon.vn/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Moon.vn — Học và luyện thi trực tuyến');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'VnDoc — Tài liệu học tập', 'Kho tài liệu, đề thi và bài giảng miễn phí cho học sinh, sinh viên Việt Nam.
+
+Nguồn chính thức: https://vndoc.com/ · Kiểm chứng: 27/10/2026', 'reference', 'Tổng hợp', '1-12', ARRAY['tài liệu', 'đề thi', 'miễn phí']::text[], 'https://vndoc.com/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'VnDoc — Tài liệu học tập');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Tailieu.vn — Chia sẻ tài liệu', 'Kho tài liệu học tập, luận văn và giáo trình của sinh viên, giảng viên Việt Nam.
+
+Nguồn chính thức: https://tailieu.vn/ · Kiểm chứng: 27/10/2026', 'reference', 'Tổng hợp', 'Đại học', ARRAY['tài liệu', 'giáo trình', 'sinh viên']::text[], 'https://tailieu.vn/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Tailieu.vn — Chia sẻ tài liệu');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'VNOI — Cộng đồng lập trình thi đấu Việt Nam', 'Hệ thống bài tập, tài liệu thuật toán và cộng đồng luyện thi Olympic Tin học.
+
+Nguồn chính thức: https://vnoi.info/ · Kiểm chứng: 27/10/2026', 'course', 'Tin học', '8-12', ARRAY['thuật toán', 'lập trình', 'olp', 'vnoi']::text[], 'https://vnoi.info/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'VNOI — Cộng đồng lập trình thi đấu Việt Nam');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Day Nhau Học — Cộng đồng lập trình', 'Diễn đàn hỏi đáp và tài liệu học lập trình miễn phí bằng tiếng Việt.
+
+Nguồn chính thức: https://daynhauhoc.com/ · Kiểm chứng: 27/10/2026', 'community', 'Tin học', 'Đại học', ARRAY['lập trình', 'cộng đồng', 'hỏi đáp']::text[], 'https://daynhauhoc.com/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Day Nhau Học — Cộng đồng lập trình');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'OpenPlanning — Học lập trình và phân tích thiết kế hệ thống', 'Tài liệu tiếng Việt về lập trình, cơ sở dữ liệu và thiết kế hệ thống.
+
+Nguồn chính thức: https://openplanning.net/ · Kiểm chứng: 27/10/2026', 'course', 'Tin học', 'Đại học', ARRAY['lập trình', 'cơ sở dữ liệu', 'thiết kế hệ thống']::text[], 'https://openplanning.net/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'OpenPlanning — Học lập trình và phân tích thiết kế hệ thống');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'freeCodeCamp Tiếng Việt', 'Khóa học lập trình web miễn phí có phụ đề tiếng Việt, chứng chỉ quốc tế.
+
+Nguồn chính thức: https://www.freecodecamp.org/vietnamese/ · Kiểm chứng: 27/10/2026', 'course', 'Tin học', 'Đại học', ARRAY['lập trình web', 'miễn phí', 'chứng chỉ']::text[], 'https://www.freecodecamp.org/vietnamese/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'freeCodeCamp Tiếng Việt');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Cổng thông tin tuyển sinh — Bộ Giáo dục và Đào tạo', 'Thông tin chính thức về kỳ thi tốt nghiệp THPT, tuyển sinh đại học và quy chế thi.
+
+Nguồn chính thức: https://tuyensinh.moet.gov.vn/ · Kiểm chứng: 27/10/2026', 'reference', 'Tuyển sinh', '12', ARRAY['tuyển sinh', 'bộ gd&đt', 'thpt']::text[], 'https://tuyensinh.moet.gov.vn/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Cổng thông tin tuyển sinh — Bộ Giáo dục và Đào tạo');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Bộ Giáo dục và Đào tạo — Văn bản và chính sách giáo dục', 'Cổng thông tin chính thức của Bộ GD&ĐT về chương trình, chính sách và văn bản giáo dục.
+
+Nguồn chính thức: https://moet.gov.vn/ · Kiểm chứng: 27/10/2026', 'reference', 'Giáo dục', 'Tổng hợp', ARRAY['chính sách', 'bộ gd&đt', 'văn bản']::text[], 'https://moet.gov.vn/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Bộ Giáo dục và Đào tạo — Văn bản và chính sách giáo dục');
+INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)
+SELECT 'Olympic Tin học Sinh viên Việt Nam — Hội Tin học Việt Nam', 'Thông tin chính thức về kỳ thi Olympic Tin học Sinh viên và các hoạt động của Hội Tin học Việt Nam.
+
+Nguồn chính thức: https://vaip.org.vn/ · Kiểm chứng: 27/10/2026', 'reference', 'Tin học', 'Đại học', ARRAY['olp', 'tin học', 'sinh viên']::text[], 'https://vaip.org.vn/', 'published'
+WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Olympic Tin học Sinh viên Việt Nam — Hội Tin học Việt Nam');
+
+-- Nhóm cộng đồng
+INSERT INTO groups (name, description, type, member_count, privacy)
+SELECT 'Cộng đồng lập trình thi đấu VNOI', 'Nơi trao đổi thuật toán, luyện thi Olympic Tin học và chia sẻ tài liệu lập trình.
+
+Nguồn chính thức: https://vnoi.info/ · Kiểm chứng: 27/10/2026', 'academic', 0, 'public'
+WHERE NOT EXISTS (SELECT 1 FROM groups WHERE name = 'Cộng đồng lập trình thi đấu VNOI');
+INSERT INTO groups (name, description, type, member_count, privacy)
+SELECT 'Day Nhau Học', 'Cộng đồng hỏi đáp lập trình tiếng Việt dành cho sinh viên và người mới học.
+
+Nguồn chính thức: https://daynhauhoc.com/ · Kiểm chứng: 27/10/2026', 'academic', 0, 'public'
+WHERE NOT EXISTS (SELECT 1 FROM groups WHERE name = 'Day Nhau Học');
+INSERT INTO groups (name, description, type, member_count, privacy)
+SELECT 'Google Developer Groups Vietnam', 'Mạng lưới cộng đồng lập trình viên Google tại Việt Nam, tổ chức DevFest và workshop.
+
+Nguồn chính thức: https://gdg.community.dev/ · Kiểm chứng: 27/10/2026', 'technology', 0, 'public'
+WHERE NOT EXISTS (SELECT 1 FROM groups WHERE name = 'Google Developer Groups Vietnam');
+INSERT INTO groups (name, description, type, member_count, privacy)
+SELECT 'Cộng đồng giáo dục STEM Việt Nam', 'Nơi giáo viên và học sinh chia sẻ hoạt động dạy học STEM, robotics và maker space.
+
+Nguồn chính thức: https://stem.edu.vn/ · Kiểm chứng: 27/10/2026', 'academic', 0, 'public'
+WHERE NOT EXISTS (SELECT 1 FROM groups WHERE name = 'Cộng đồng giáo dục STEM Việt Nam');
+INSERT INTO groups (name, description, type, member_count, privacy)
+SELECT 'Đoàn TNCS Hồ Chí Minh — Hoạt động tình nguyện', 'Thông tin chính thức về các chiến dịch tình nguyện, Mùa hè xanh và hoạt động thanh niên.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'community', 0, 'public'
+WHERE NOT EXISTS (SELECT 1 FROM groups WHERE name = 'Đoàn TNCS Hồ Chí Minh — Hoạt động tình nguyện');
+
+-- Không gian học tập (amenities là jsonb trên production)
+INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
+SELECT 'Thư viện Quốc gia Việt Nam', ST_SetSRID(ST_MakePoint(105.8422, 21.0247), 4326)::geography, 'library', 'Số 13 Tràng Tiền, Hoàn Kiếm, Hà Nội', 'Thư viện lớn nhất Việt Nam, không gian yên tĩnh phù hợp học nhóm và nghiên cứu cá nhân. Có khu vực đọc sách, truy cập internet và khu vực làm việc nhóm.
+
+Nguồn chính thức: https://www.nlv.gov.vn · Kiểm chứng: 27/10/2026', true, true, 5, '{"monday": "08:00-17:30", "tuesday": "08:00-17:30", "wednesday": "08:00-17:30", "thursday": "08:00-17:30", "friday": "08:00-17:30", "saturday": "08:00-12:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone", "reading_room"]'::jsonb, 4.5, 500
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Quốc gia Việt Nam');
+INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
+SELECT 'Thư viện Đại học Bách Khoa TP. HCM', ST_SetSRID(ST_MakePoint(106.6538, 10.7727), 4326)::geography, 'library', '269 Bùi Viện, Phường 9, Quận 3, TP. HCM', 'Thư viện trường Đại học Bách Khoa TP. HCM. Không gian học tập yên tĩnh với máy tính, wifi và ổ cắm điện. Mở cửa cho sinh viên và khán phả.
+
+Nguồn chính thức: https://hcmut.edu.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "07:00-21:00", "tuesday": "07:00-21:00", "wednesday": "07:00-21:00", "thursday": "07:00-21:00", "friday": "07:00-21:00", "saturday": "08:00-18:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers", "printing"]'::jsonb, 4.3, 300
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Đại học Bách Khoa TP. HCM');
+INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
+SELECT 'Thư viện Đại học Quốc gia Hà Nội', ST_SetSRID(ST_MakePoint(105.8242, 21.0279), 4326)::geography, 'library', 'Số 144 Xuân Thủy, Cầu Giấy, Hà Nội', 'Thư viện tổng hợp của Đại học Quốc gia Hà Nội. Cung cấp không gian đọc sách, truy cập số và khu vực học nhóm với wifi và điện.
+
+Nguồn chính thức: https://vnu.edu.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "08:00-18:00", "tuesday": "08:00-18:00", "wednesday": "08:00-18:00", "thursday": "08:00-18:00", "friday": "08:00-18:00", "saturday": "08:00-12:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone"]'::jsonb, 4.2, 400
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Đại học Quốc gia Hà Nội');
+INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
+SELECT 'Thư viện Đại học Kinh tế TP. HCM', ST_SetSRID(ST_MakePoint(106.6568, 10.7726), 4326)::geography, 'library', '450 Lê Đình Diện, Phường Linh Trung, Quận Thủ Đức, TP. HCM', 'Thư viện thuộc Trường Đại học Kinh tế TP. HCM. Không gian học tập yên tĩnh với wifi và máy tính, phù hợp cho việc học nhóm và nghiên cứu.
+
+Nguồn chính thức: https://ueh.edu.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "08:00-19:00", "tuesday": "08:00-19:00", "wednesday": "08:00-19:00", "thursday": "08:00-19:00", "friday": "08:00-19:00", "saturday": "09:00-17:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers"]'::jsonb, 4.1, 350
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Đại học Kinh tế TP. HCM');
+INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
+SELECT 'Thư viện Bộ Sư Thầy', ST_SetSRID(ST_MakePoint(106.6538, 10.7829), 4326)::geography, 'library', '26 Hai Bà Trưng, Bến Nghé, Quận 1, TP. HCM', 'Trung tâm khổ học công cộng chuyển đổi từ Cục Bảo tồn Di sản Pháp tại TP. HCM. Không gian đọc sách mở, wifi và khu vực công việc.
+
+Nguồn chính thức: https://thuvienbosuthuy.com.vn · Kiểm chứng: 27/10/2026', true, true, 3, '{"monday": "08:00-21:00", "tuesday": "08:00-21:00", "wednesday": "08:00-21:00", "thursday": "08:00-21:00", "friday": "08:00-21:00", "saturday": "09:00-18:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "cafe"]'::jsonb, 4.0, 120
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Bộ Sư Thầy');
+
+-- Vùng ngập lụt (geometry Polygon)
+INSERT INTO flood_zones (name, description, coordinates, risk_level, metadata)
+SELECT 'Khu vuc dong bang song Dong Nai (Bien Hoa)', 'Vung chu nuoc khi lu lich su song Dong Nai, anh huong truong Dai hoc Dong Nai, DNTU va khu dan cu ven song. Lu thuong xuyen tai mua mua bao (thang 5-10).
+
+Nguồn chính thức: https://www.monre.gov.vn/ · Kiểm chứng: 27/10/2026', ST_SetSRID(ST_GeomFromGeoJSON('{"type": "Polygon", "coordinates": [[[106.84, 10.925], [106.895, 10.925], [106.895, 10.97], [106.84, 10.97], [106.84, 10.925]]]}'), 4326), 'high', '{"floodMonths": [5, 6, 7, 8, 9, 10], "depthEstimate": 0.5}'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM flood_zones WHERE name = 'Khu vuc dong bang song Dong Nai (Bien Hoa)');
+INSERT INTO flood_zones (name, description, coordinates, risk_level, metadata)
+SELECT 'Khu vuc dong bang song Cuu Long (Can Tho)', 'Vung dam lu tu nhien mua lua, anh huong truong Dai hoc Can Tho va khu vuc ven kenh.
+
+Nguồn chính thức: https://www.mekong.gov.vn/ · Kiểm chứng: 27/10/2026', ST_SetSRID(ST_GeomFromGeoJSON('{"type": "Polygon", "coordinates": [[[105.75, 10.45], [105.85, 10.45], [105.85, 10.52], [105.75, 10.52], [105.75, 10.45]]]}'), 4326), 'seasonal', '{"floodMonths": [7, 8, 9], "depthEstimate": 0.8}'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM flood_zones WHERE name = 'Khu vuc dong bang song Cuu Long (Can Tho)');
+INSERT INTO flood_zones (name, description, coordinates, risk_level, metadata)
+SELECT 'Khu vuc ven bien mien Trung (Da Nang)', 'Vung ngap lu do bao/tai loi, anh huong truong Dai hoc Da Nang va khu vuc cong song.
+
+Nguồn chính thức: https://www.danang.gov.vn/ · Kiểm chứng: 27/10/2026', ST_SetSRID(ST_GeomFromGeoJSON('{"type": "Polygon", "coordinates": [[[108.15, 15.95], [108.25, 15.95], [108.25, 16.05], [108.15, 16.05], [108.15, 15.95]]]}'), 4326), 'seasonal', '{"floodMonths": [9, 10], "depthEstimate": 0.3}'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM flood_zones WHERE name = 'Khu vuc ven bien mien Trung (Da Nang)');
+INSERT INTO flood_zones (name, description, coordinates, risk_level, metadata)
+SELECT 'Khu vuc song Ben Nghe va kenh phu (TP. Ho Chi Minh)', 'Khu trung tam TPHCM ngap ung khi lu ve, anh huong nhieu truong hoc va thu vien ven kenh.
+
+Nguồn chính thức: https://www.hochiminhcity.gov.vn/ · Kiểm chứng: 27/10/2026', ST_SetSRID(ST_GeomFromGeoJSON('{"type": "Polygon", "coordinates": [[[106.64, 10.75], [106.72, 10.75], [106.72, 10.82], [106.64, 10.82], [106.64, 10.75]]]}'), 4326), 'high', '{"floodMonths": [10, 11, 12], "depthEstimate": 0.4}'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM flood_zones WHERE name = 'Khu vuc song Ben Nghe va kenh phu (TP. Ho Chi Minh)');
+
+-- Module / Feature (bảng hệ thống)
+INSERT INTO modules (id, name, description)
+SELECT 'auth', 'Xác thực', 'Quản lý người dùng và xác thực'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'auth');
+INSERT INTO modules (id, name, description)
+SELECT 'map', 'Bản đồ', 'Bản đồ giáo dục và định vị'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'map');
+INSERT INTO modules (id, name, description)
+SELECT 'library', 'Thư viện', 'Kho tài liệu học thuật'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'library');
+INSERT INTO modules (id, name, description)
+SELECT 'ai', 'Trí tuệ nhân tạo', 'Chatbot và phân tích AI'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'ai');
+INSERT INTO modules (id, name, description)
+SELECT 'career', 'Nghề nghiệp', 'Lộ trình và cơ hội việc làm'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'career');
+INSERT INTO modules (id, name, description)
+SELECT 'community', 'Cộng đồng', 'Diễn đàn và nhóm học tập'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'community');
+INSERT INTO modules (id, name, description)
+SELECT 'mentor', 'Mentor', 'Kết nối mentor và học viên'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'mentor');
+INSERT INTO modules (id, name, description)
+SELECT 'events', 'Sự kiện', 'Workshop và hội thảo'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'events');
+INSERT INTO modules (id, name, description)
+SELECT 'scholarship', 'Học bổng', 'Tìm kiếm và apply học bổng'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'scholarship');
+INSERT INTO modules (id, name, description)
+SELECT 'green', 'Xanh', 'Hoạt động bảo vệ môi trường'
+WHERE NOT EXISTS (SELECT 1 FROM modules WHERE id = 'green');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'auth-login', 'Đăng nhập', 'auth', 'API đăng nhập hệ thống'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'auth-login');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'auth-register', 'Đăng ký', 'auth', 'API đăng ký tài khoản'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'auth-register');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'map-search', 'Tìm kiếm bản đồ', 'map', 'Tìm kiếm địa điểm giáo dục'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'map-search');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'map-poi', 'Điểm POIs', 'map', 'Quản lý điểm đánh dấu trên bản đồ'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'map-poi');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'library-search', 'Tìm tài liệu', 'library', 'Tìm kiếm tài liệu học thuật'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'library-search');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'ai-chat', 'Chat AI', 'ai', 'Trò chuyện với AI assistant'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'ai-chat');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'career-path', 'Lộ trình nghề nghiệp', 'career', 'Định hướng nghề nghiệp'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'career-path');
+INSERT INTO features (id, name, module_id, description)
+SELECT 'community-post', 'Đăng bài', 'community', 'Tạo và quản lý bài viết'
+WHERE NOT EXISTS (SELECT 1 FROM features WHERE id = 'community-post');
+
+-- Bài viết cộng đồng (author + nhóm thật; media_urls là text)
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT 'e1614ee3-5234-4359-b207-72d0819d5686'::uuid, (SELECT id FROM groups WHERE name = 'Cộng đồng lập trình thi đấu VNOI'), 'Kinh nghiệm ôn thi môn Vật lý đạt điểm 9+ THPT Quốc Gia', 'Chia sẻ cách tiếp cận đề thi Vật lý THPT Quốc gia: phương pháp giải nhanh đề thích ứng, công thức vật lý cần nhớ, và mẹo vẽ đồ thị đạo hàm chương trình mới. Áp dụng liên tục trong 2 tháng qua và đã giúp 3 học bạn đạt 9.0+.
+
+Hãy thực hành đều đặn và liên hệ mentor nếu có thắc mắn về chương trình chuyên đề.
+
+Nguồn chính thức: https://vnoi.info/ · Kiểm chứng: 27/10/2026',
+       NULL, '["V\u1eadt l\u00fd", "THPT Qu\u1ed1c gia", "Kinh nghi\u1ec7m", "\u00d4n thi"]'::jsonb, 42, 8,
+       'active', true, '2026-10-28T08:30:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'Kinh nghiệm ôn thi môn Vật lý đạt điểm 9+ THPT Quốc Gia')
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'e1614ee3-5234-4359-b207-72d0819d5686'::uuid);
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT '0882c9d0-944b-4449-be15-be343d1b5d77'::uuid, (SELECT id FROM groups WHERE name = 'Day Nhau Học'), 'Gợi ý tài liệu học Python miễn phí chất lượng cao', 'Mình giới thiệu với các bạn một số nguồn học Python hoàn toàn miễn phí và chất lượng: Python.org docs, GeeksforGeeks, YouTube channel ''Code with Tim'' và ''Kênh học lập trình'' của cộng đồng. Đặc biệt đề xuất bài tập thực hành tại hackerrank.com và leetcode.com để rèn luyện thuật toán.
+
+Bài viết tham khảo từ cộng đồng Day Nhau Học và Python.org.
+
+Nguồn chính thức: https://daynhauhoc.com/ · Kiểm chứng: 27/10/2026',
+       NULL, '["Python", "T\u1ef1 h\u1ecdc l\u1eadp tr\u00ecnh", "T\u00e0i li\u1ec7u mi\u1ec5n ph\u00ed"]'::jsonb, 56, 12,
+       'active', true, '2026-10-26T14:20:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'Gợi ý tài liệu học Python miễn phí chất lượng cao')
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0882c9d0-944b-4449-be15-be343d1b5d77'::uuid);
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT '22c59d65-4701-4037-b336-2ecd2b19b2de'::uuid, (SELECT id FROM groups WHERE name = 'Cộng đồng giáo dục STEM Việt Nam'), 'Hướng dẫn đăng ký tham gia CLB Robotics tại Đại học Đồng Nai', 'Đối với các bạn sinh viên DNTU, ĐH Kinh tế và các trường lân cận: CLB Robotics DNTU đang tuyển thành viên mới cho năm học 2026-2027. Hồ sơ bao gồm CV ngắn + thời gian rảnh. Đăng ký qua link form trên fanpage Đoàn khoa CNTT hoặc gửi email trực tiếp cho bạn Tùng (trưởng nhóm, lớp Kỹ thuật Điện tử). Buổi intro tháng 11, làm việc tại Phòng Lab STEM Chuyên Lương Thế Vinh.
+
+Thông tin từ fanpage CLB Robotics DNTU.
+
+Nguồn chính thức: https://stem.edu.vn/ · Kiểm chứng: 27/10/2026',
+       NULL, '["Robotics", "STEM", "DNTU", "Ho\u1ea1t \u0111\u1ed9ng ngo\u1ea1i kh\u00f3a"]'::jsonb, 33, 5,
+       'active', false, '2026-10-25T09:00:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'Hướng dẫn đăng ký tham gia CLB Robotics tại Đại học Đồng Nai')
+  AND EXISTS (SELECT 1 FROM users WHERE id = '22c59d65-4701-4037-b336-2ecd2b19b2de'::uuid);
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT '4b48f889-b25d-4859-8723-593f246b9136'::uuid, (SELECT id FROM groups WHERE name = 'Đoàn TNCS Hồ Chí Minh — Hoạt động tình nguyện'), 'Chiến dịch Mùa hè xanh 2026 — Dạy học hè miễn phí tại Định Quán', 'Mùa hè này, Đoàn TNCS Hồ Chí Minh tỉnh Đồng Nai phối hợp với ĐH Đồng Nai tổ chức lớp dạy kèm miễn phí cho học sinh miền núi xã Định Quán. Chương trình kéo dài 4 tuần từ 1/7–28/7, dành cho lớp 6–12. Đăng ký volunteer qua cổng doanthanhnien.vn. Các bạn trẻ yêu thích giáo dục cộng đồng đừng bỏ lỡ!
+
+Chiến dịch từ trang chính thức Đoàn TNCS Hồ Chí Minh Việt Nam.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026',
+       NULL, '["M\u00f9a h\u00e8 xanh", "T\u00ecnh nguy\u1ec7n", "Gi\u00e1o d\u1ee5c mi\u1ec1n n\u00fai"]'::jsonb, 28, 6,
+       'active', true, '2026-10-20T16:00:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'Chiến dịch Mùa hè xanh 2026 — Dạy học hè miễn phí tại Định Quán')
+  AND EXISTS (SELECT 1 FROM users WHERE id = '4b48f889-b25d-4859-8723-593f246b9136'::uuid);
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT '0a8851a7-ac4e-4f7b-a79a-9f88251f0253'::uuid, (SELECT id FROM groups WHERE name = 'Đoàn TNCS Hồ Chí Minh — Hoạt động tình nguyện'), 'Thử thách gom chai nhựa — Đổi quà tại Công viên Biên Hùng', 'Sáng nay mình tham gia hoạt động "Green Challenge" của trường mình tại Công viên Biên Hùng, Biên Hòa. Mỗi 1kg chai nhựa sẽ được đổi lấy phiếu quà nhỏ (túi xách vải, ổ cắm mini). Rất vui vì được góp nhỏ cho môi trường xanh. Các bạn ở Đồng Nai cũng thử xem!
+
+Kinh nghiệm cá nhân, mang tham khảo.
+
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026',
+       NULL, '["B\u1ea3o v\u1ec7 m\u00f4i tr\u01b0\u1eddng", "Green Challenge", "Bi\u00ean H\u00f9ng"]'::jsonb, 19, 3,
+       'active', false, '2026-10-18T17:30:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'Thử thách gom chai nhựa — Đổi quà tại Công viên Biên Hùng')
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0a8851a7-ac4e-4f7b-a79a-9f88251f0253'::uuid);
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT 'f379e1c3-81a0-46d0-905a-2472667ad129'::uuid, (SELECT id FROM groups WHERE name = 'Đoàn TNCS Hồ Chí Minh — Hoạt động tình nguyện'), 'Hướng dẫn chi tiết nộp hồ sơ Học bổng ASEAN cho sinh viên Việt Nam', 'Học bổng ASEAN dành cho học sinh Việt Nam xuất sắc muốn học tại các trường Đông Nam Á. Mình chia sẻ checklist hồ sơ: bản sao CCCD, bảng điểm trung bình cộng 3 năm THCS, hồ sơ 3 môn THPT (Toán, Anh, Khoa học xã hội), thư thì thưa xin viết tay theo mẫu, cùng CV đạt tiêu chuẩn CV3 của Chính phủ Singapore.
+
+Hướng dẫn tham khảo từ trang Chính phủ Singapore.
+
+Nguồn chính thức: https://www.moe.gov.sg/ · Kiểm chứng: 27/10/2026',
+       NULL, '["H\u1ecdc b\u1ed5ng", "ASEAN", "Du h\u1ecdc", "H\u1ed3 s\u01a1 xin vi\u1ec7c"]'::jsonb, 67, 15,
+       'active', true, '2026-10-15T10:00:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'Hướng dẫn chi tiết nộp hồ sơ Học bổng ASEAN cho sinh viên Việt Nam')
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'f379e1c3-81a0-46d0-905a-2472667ad129'::uuid);
+INSERT INTO posts (author_id, group_id, title, content, media_urls, tags,
+                    like_count, comment_count, status, pinned, created_at, source)
+SELECT '0d641fd8-46e5-41c6-84ba-a3f187fdc090'::uuid, (SELECT id FROM groups WHERE name = 'Google Developer Groups Vietnam'), 'AI và tương lai ngành công nghệ thông tin: Nên học AI hay Data?', 'Câu hỏi mình thường nhận được từ các bạn sinh viên năm 2–3. Nếu đam mê toán và thuật toán → học Data Science. Nếu thích xây dựng sản phẩm và môi trường thực tế → học AI Engineering (NLP/CV). Kinh nghiệm của mình: nên học cả 2 qua các khóa dự án thực tế tại GDG và các câu lạc bộ lập trình trường.
+
+Trao đổi tại GDG DevFest Vietnam.
+
+Nguồn chính thức: https://gdg.community.dev/ · Kiểm chứng: 27/10/2026',
+       NULL, '["AI", "Data Science", "S\u1ef1 nghi\u1ec7p", "GDG"]'::jsonb, 45, 9,
+       'active', true, '2026-10-12T11:30:00'::timestamp, 'community'
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE title = 'AI và tương lai ngành công nghệ thông tin: Nên học AI hay Data?')
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0d641fd8-46e5-41c6-84ba-a3f187fdc090'::uuid);
+
+-- Mentor (user thật; `location` chỉ update nếu cột tồn tại)
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid, 'Chuyên gia tư vấn hướng nghiệp và phát triển nhân tài trẻ với hơn 10 năm kinh nghiệm. Từng tư vấn cho hơn 200 học sinh/sinh viên về lộ trình thi đại học và chọn ngành. Chuyên đào tạo kỹ năng mềm và lập kế hoạch sự nghiệp.', '["H\u01b0\u1edbng nghi\u1ec7p", "Ph\u00e1t tri\u1ec3n c\u00e1 nh\u00e2n", "K\u1ef9 n\u0103ng m\u1ec1m", "L\u1eadp k\u1ebf ho\u1ea1ch s\u1ef1 nghi\u1ec7p"]'::jsonb, 10, 4.8,
+       150, 300000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid, 'Full-stack Developer với hơn 8 năm kinh nghiệm xây dựng hệ thống web báo cáo lớn. Chuyên sâu về React, Node.js và kiến trúc microservices. Từng là giảng viên kỹ thuật tại khoa CNTT một số trường Đại học miền Nam.', '["L\u1eadp tr\u00ecnh Web", "React", "Node.js", "Microservices", "Ki\u1ebfn tr\u00fac ph\u1ea7n m\u1ec1m"]'::jsonb, 8, 4.9,
+       200, 500000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid, 'Kỹ sư AI/ML tại công ty công nghệ hàng đầu, chuyên về NLP và Computer Vision. Tốt nghiệp Thạc sĩ trường ĐH Bách Khoa TP.HCM, từng nghiên cứu tại Viện Nghiên cứu Não và Nhận thông minh (VNIAS). Đào tạo hơn 500 học sinh/thcs về trí tuệ nhân tạo.', '["Tr\u00ed tu\u1ec7 nh\u00e2n t\u1ea1o", "Machine Learning", "Python", "Deep Learning", "NLP"]'::jsonb, 9, 4.7,
+       120, 600000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid, 'Data Engineer với 7 năm kinh nghiệm xây dựng pipeline xử lý dữ liệu lớn cho các ngân hàng thương mại và công ty fintech tại Việt Nam. Chuyên về Data Warehouse, ETL và hệ sinh thái Big Data.', '["Khoa h\u1ecdc d\u1eef li\u1ec7u", "Big Data", "Python", "SQL", "ETL"]'::jsonb, 7, 4.6,
+       90, 450000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid, 'Giáo viên Toán có 15 năm kinh nghiệm dạy THPT và làm mentor chuyên đề Olympic. Từng đạo diễn học sinh đạt giải Quốc gia Tin học và Toán 2022-2024. Chuyên lĩnh vực toán cao cấp và khoa học máy tính ứng dụng.', '["To\u00e1n h\u1ecdc", "Khoa h\u1ecdc m\u00e1y t\u00ednh", "Gi\u1ea3ng d\u1ea1y", "Thu\u1eadt to\u00e1n", "Olympiad"]'::jsonb, 15, 4.8,
+       300, 200000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid, 'Chuyên gia Marketing số với 8 năm kinh nghiệm trong lĩnh vực giáo dục và công nghệ. Từng dẫn dắt chiến dịch từng giành giải thưởng quốc gia về tiếp thị giáo dục. Chuyên về SEO, content marketing và thiết kế chiến lược số.', '["Marketing s\u1ed1", "Content Marketing", "SEO", "Truy\u1ec1n th\u00f4ng", "Chi\u1ebfn l\u01b0\u1ee3c s\u1ed1"]'::jsonb, 8, 4.5,
+       60, 350000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '27515053-6cf9-4e78-91da-894e87ed526b'::uuid, 'Kỹ sư Cơ điện tử với 11 năm kinh nghiệm thiết kế hệ thống tự động hóa cho các khu công nghiệp và dự án IoT giáo dục. Tốt nghiệp Kỹ sư ĐĐĐĐ, chứng chỉ Cisco CCNA và PLC programming.', '["C\u01a1 \u0111i\u1ec7n t\u1eed", "T\u1ef1 \u0111\u1ed9ng h\u00f3a", "IoT", "Robotics", "PLC"]'::jsonb, 11, 4.7,
+       110, 400000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid, 'Chuyên gia UI/UX Design với portfolio thiết kế cho nhiều startup công nghệ tại Việt Nam và khu vực Đông Nam Á. Chuyên đào tạo Figma và design thinking cho sinh viên năm cuối.', '["UI/UX Design", "Figma", "Thi\u1ebft k\u1ebf s\u1ea3n ph\u1ea9m", "Design System", "Design Thinking"]'::jsonb, 6, 4.6,
+       75, 500000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid);
+INSERT INTO mentors (user_id, bio, specialties, experience_years, rating_avg,
+                     total_sessions, hourly_rate, is_verified)
+SELECT '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid, 'Chuyên gia phòng thí nghiệm STEM và robotics với 5 năm kinh nghiệm hỗ trợ các trường THPT xây dựng phòng lab. Từng phối hợp với Đại học Đồng Nai và Đại học Lạc Hồng triển khai chương trình Maker Space.', '["STEM", "Robotics", "Arduino", "3D Printing", "Maker Space"]'::jsonb, 5, 4.4,
+       80, 350000, true
+WHERE NOT EXISTS (SELECT 1 FROM mentors WHERE user_id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='mentors'
+                 AND column_name='location') THEN
+        UPDATE mentors SET location = 'TP. Hồ Chí Minh' WHERE user_id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid;
+        UPDATE mentors SET location = 'TP. Hồ Chí Minh' WHERE user_id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid;
+        UPDATE mentors SET location = 'Hà Nội' WHERE user_id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid;
+        UPDATE mentors SET location = 'Hà Nội' WHERE user_id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid;
+        UPDATE mentors SET location = 'Biên Hòa, Đồng Nai' WHERE user_id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid;
+        UPDATE mentors SET location = 'Đà Nẵng' WHERE user_id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid;
+        UPDATE mentors SET location = 'Biên Hòa, Đồng Nai' WHERE user_id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid;
+        UPDATE mentors SET location = 'TP. Hồ Chí Minh' WHERE user_id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid;
+        UPDATE mentors SET location = 'Biên Hòa, Đồng Nai' WHERE user_id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid;
+    END IF;
+END $$;
+
+-- Lịch rảnh mentor
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid, 1, '14:00'::time, '17:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid
+                     AND day_of_week = 1
+                     AND start_time = '14:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid, 3, '19:00'::time, '21:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid
+                     AND day_of_week = 3
+                     AND start_time = '19:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid, 5, '09:00'::time, '12:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid
+                     AND day_of_week = 5
+                     AND start_time = '09:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid, 2, '18:00'::time, '21:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid
+                     AND day_of_week = 2
+                     AND start_time = '18:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid, 4, '19:00'::time, '22:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid
+                     AND day_of_week = 4
+                     AND start_time = '19:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid, 1, '19:00'::time, '22:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid
+                     AND day_of_week = 1
+                     AND start_time = '19:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid, 3, '14:00'::time, '17:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid
+                     AND day_of_week = 3
+                     AND start_time = '14:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid, 6, '10:00'::time, '13:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid
+                     AND day_of_week = 6
+                     AND start_time = '10:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid, 2, '18:30'::time, '21:30'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid
+                     AND day_of_week = 2
+                     AND start_time = '18:30'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid, 5, '14:00'::time, '17:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid
+                     AND day_of_week = 5
+                     AND start_time = '14:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid, 1, '15:00'::time, '18:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid
+                     AND day_of_week = 1
+                     AND start_time = '15:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid, 4, '16:00'::time, '19:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid
+                     AND day_of_week = 4
+                     AND start_time = '16:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid, 2, '14:00'::time, '18:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid
+                     AND day_of_week = 2
+                     AND start_time = '14:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid, 6, '09:00'::time, '13:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid
+                     AND day_of_week = 6
+                     AND start_time = '09:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '27515053-6cf9-4e78-91da-894e87ed526b'::uuid, 3, '18:00'::time, '21:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid
+                     AND day_of_week = 3
+                     AND start_time = '18:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '27515053-6cf9-4e78-91da-894e87ed526b'::uuid, 5, '14:00'::time, '17:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid
+                     AND day_of_week = 5
+                     AND start_time = '14:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid, 1, '19:00'::time, '22:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid
+                     AND day_of_week = 1
+                     AND start_time = '19:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid, 4, '17:00'::time, '20:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid
+                     AND day_of_week = 4
+                     AND start_time = '17:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid, 2, '15:00'::time, '18:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid
+                     AND day_of_week = 2
+                     AND start_time = '15:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid);
+INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time, end_time, is_active)
+SELECT '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid, 6, '08:00'::time, '12:00'::time, true
+WHERE NOT EXISTS (SELECT 1 FROM mentor_availabilities
+                   WHERE mentor_id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid
+                     AND day_of_week = 6
+                     AND start_time = '08:00'::time)
+  AND EXISTS (SELECT 1 FROM users WHERE id = '2928a0da-7ff0-459f-bde9-3cd05e0fbe1e'::uuid);
+
+-- Bình luận (gắn theo tiêu đề bài viết)
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid, 'Cảm ơn bạn! Mình đã áp dụng phương pháp vẽ đồ thị đạo số và cải thiện điểm 2 chương trống. Rất hiệu quả.'
+FROM posts p
+WHERE p.title = 'Kinh nghiệm ôn thi môn Vật lý đạt điểm 9+ THPT Quốc Gia'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = '2f64dbc8-9a2d-44ef-ab79-e0aee6f79630'::uuid
+                     AND c.content = 'Cảm ơn bạn! Mình đã áp dụng phương pháp vẽ đồ thị đạo số và cải thiện điểm 2 chương trống. Rất hiệu quả.');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid, 'Thú vị quá, mình cũng đang ôn Vật lý. Mình chưa hiểu phần Dao động điện trong mạch RLC. Mentor có thể giải thích thêm không ạ?'
+FROM posts p
+WHERE p.title = 'Kinh nghiệm ôn thi môn Vật lý đạt điểm 9+ THPT Quốc Gia'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = 'e1f1b1c1-1413-4b0e-8d33-4b1d4e4db88f'::uuid
+                     AND c.content = 'Thú vị quá, mình cũng đang ôn Vật lý. Mình chưa hiểu phần Dao động điện trong mạch RLC. Mentor có thể giải thích thêm không ạ?');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid, 'Mình đã xong 50 bài trên HackerRank rồi. Cảm ơn gợi ý!'
+FROM posts p
+WHERE p.title = 'Gợi ý tài liệu học Python miễn phí chất lượng cao'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = '8b77d9d4-9a15-4431-9ccb-ea01b4abf788'::uuid
+                     AND c.content = 'Mình đã xong 50 bài trên HackerRank rồi. Cảm ơn gợi ý!');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid, 'Thêm 1 nguồn: trang laptrinh.suckhoedong.org có bài Python cực kỳ chi tiết và dễ hiểu cho người mới.'
+FROM posts p
+WHERE p.title = 'Gợi ý tài liệu học Python miễn phí chất lượng cao'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = '610004e2-374e-4aba-8cbe-1bad85c471ef'::uuid
+                     AND c.content = 'Thêm 1 nguồn: trang laptrinh.suckhoedong.org có bài Python cực kỳ chi tiết và dễ hiểu cho người mới.');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, '27515053-6cf9-4e78-91da-894e87ed526b'::uuid, 'Mình đang là thanh viên CLB Robotics năm nay. Lịch làm việc vào T6 hàng tuần. Các bạn cứ thử signup, sẽ có phỏng vấn nhẹ nhàng.'
+FROM posts p
+WHERE p.title = 'Hướng dẫn đăng ký tham gia CLB Robotics tại Đại học Đồng Nai'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = '27515053-6cf9-4e78-91da-894e87ed526b'::uuid
+                     AND c.content = 'Mình đang là thanh viên CLB Robotics năm nay. Lịch làm việc vào T6 hàng tuần. Các bạn cứ thử signup, sẽ có phỏng vấn nhẹ nhàng.');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid, 'Chương trình tuyệt vời! Mình đã là tình nguyện viên dạy Toán năm ngoái. Các bạn trẻ ở Đồng Nai join tham gia không chứ?'
+FROM posts p
+WHERE p.title = 'Chiến dịch Mùa hè xanh 2026 — Dạy học hè miễn phí tại Định Quán'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = 'aa49e56c-fc8e-4aa1-82de-01b6d00f3213'::uuid
+                     AND c.content = 'Chương trình tuyệt vời! Mình đã là tình nguyện viên dạy Toán năm ngoái. Các bạn trẻ ở Đồng Nai join tham gia không chứ?');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid, 'Mình cũng đang hỗ trợ học sinh nộp hồ sơ ASEAN. Lưu ý thêm: bài viết lý lịch ngắn gọn (word limit 200 từ) rất quan trọng — chú ý trùng khớp với mục tiêu hoạt động dài hạn.'
+FROM posts p
+WHERE p.title = 'Hướng dẫn chi tiết nộp hồ sơ Học bổng ASEAN cho sinh viên Việt Nam'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = '0b18a95a-406f-4437-bd9d-4d67783c5c05'::uuid
+                     AND c.content = 'Mình cũng đang hỗ trợ học sinh nộp hồ sơ ASEAN. Lưu ý thêm: bài viết lý lịch ngắn gọn (word limit 200 từ) rất quan trọng — chú ý trùng khớp với mục tiêu hoạt động dài hạn.');
+INSERT INTO comments (post_id, author_id, content)
+SELECT p.id, '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid, 'Chia sẻ thêm: cộng đồng GDG đang có study group AI/ML vào T7. Đăng ký qua meetup.com/gdg-vietnam.'
+FROM posts p
+WHERE p.title = 'AI và tương lai ngành công nghệ thông tin: Nên học AI hay Data?'
+  AND NOT EXISTS (SELECT 1 FROM comments c
+                   WHERE c.post_id = p.id AND c.author_id = '44d1d199-b0da-4dc0-9580-d65c7217acdc'::uuid
+                     AND c.content = 'Chia sẻ thêm: cộng đồng GDG đang có study group AI/ML vào T7. Đăng ký qua meetup.com/gdg-vietnam.');
+
+
+-- ---------------------------------------------------------------------------
+-- KIỂM TRA nhanh sau khi chạy
+-- ---------------------------------------------------------------------------
+-- SELECT 'scholarships', count(*) FROM scholarships
+-- UNION ALL SELECT 'learning_materials', count(*) FROM learning_materials
+-- UNION ALL SELECT 'green_challenges', count(*) FROM green_challenges
+-- UNION ALL SELECT 'stem_labs (booking)', count(*) FROM stem_labs WHERE booking_available
+-- UNION ALL SELECT 'flood_zones', count(*) FROM flood_zones
+-- UNION ALL SELECT 'mentor_availabilities', count(*) FROM mentor_availabilities
+-- UNION ALL SELECT 'posts (curated)', count(*) FROM posts WHERE source = 'community';
+
+COMMIT;

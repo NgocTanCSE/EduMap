@@ -630,7 +630,7 @@ def _load_flood_zones(bbox: Tuple[float, float, float, float]) -> List[Dict[str,
         rows = pg_query(
             """SELECT id::text AS id, name, description,
                       ST_AsGeoJSON(coordinates) AS coordinates,
-                      "riskLevel" AS "riskLevel", metadata
+                      risk_level, metadata
                FROM flood_zones LIMIT 500"""
         )
     else:
@@ -685,7 +685,7 @@ def _load_flood_zones(bbox: Tuple[float, float, float, float]) -> List[Dict[str,
                 "name": r.get("name") or "",
                 "description": r.get("description") or "",
                 "polygon": polygon,
-                "risk_level": r.get("riskLevel") or "seasonal",
+                "risk_level": r.get("risk_level") or r.get("riskLevel") or "seasonal",
                 "flood_months": md.get("floodMonths", [5, 6, 7, 8, 9, 10]),
                 "depth_estimate_m": md.get("depthEstimate", 0.5),
                 "source": md.get("source", "CSDL EduMap — bản ghi ngập lịch sử"),

@@ -414,7 +414,7 @@ CREATE TABLE bookings (
     -- Thanh toán lịch hẹn (dùng chung với `payment.rs`).
     "payment_status" VARCHAR(50) DEFAULT 'pending', -- unpaid/paid/refunded
     "amount" DECIMAL(10,2) DEFAULT 0,               -- hourly_rate của mentor
-    "transaction_id" VARCHAR(255),                  // liên kết sang business_transactions
+    "transaction_id" VARCHAR(255),                  -- liên kết sang business_transactions
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -723,6 +723,17 @@ CREATE TABLE support_tickets (
 );
 
 -- 40. internships
+-- 55. organizations
+CREATE TABLE IF NOT EXISTS organizations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(255) NOT NULL UNIQUE,
+    description TEXT,
+    logo_url TEXT,
+    website_url TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE internships (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     company_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
@@ -966,17 +977,6 @@ CREATE TABLE alumni_networks (
 );
 CREATE INDEX idx_alumni_networks_location ON alumni_networks USING GIST (location);
 
--- 55. organizations
-CREATE TABLE IF NOT EXISTS organizations (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255) NOT NULL UNIQUE,
-    description TEXT,
-    logo_url TEXT,
-    website_url TEXT,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
 -- 56. certificate_templates
 CREATE TABLE IF NOT EXISTS certificate_templates (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -1080,10 +1080,10 @@ CREATE TABLE IF NOT EXISTS flood_zones (
     name VARCHAR(255) NOT NULL,
     description TEXT,
     coordinates GEOMETRY(Polygon, 4326) NOT NULL,
-    riskLevel VARCHAR(50) NOT NULL DEFAULT 'seasonal',
+    risk_level VARCHAR(50) NOT NULL DEFAULT 'seasonal',
     metadata JSONB,
-    "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_flood_zones_coordinates ON flood_zones USING GIST (coordinates);
 

@@ -171,8 +171,8 @@ const DB_INSERT_POI: &str = r#"
 "#;
 
 const DB_SELECT_FLOOD_ZONES: &str = r#"
-    SELECT id, name, riskLevel, ST_AsText(coordinates) AS coordinates,
-           metadata, createdAt AS "createdAt", updatedAt AS "updatedAt"
+    SELECT id::text AS id, name, risk_level, ST_AsText(coordinates) AS coordinates,
+           metadata, created_at, updated_at
     FROM flood_zones
 "#;
 
@@ -1113,9 +1113,9 @@ pub async fn get_distance_table(
 }
 
 /// `GET /map/routing/flood-zones` — the currently active flood zones. The real
-/// `flood_zones` table has `riskLevel` + `createdAt`/`updatedAt` (no
-/// `start_date`/`end_date`/`is_active` column), so the zones are passed through
-/// as they are.
+/// `flood_zones` table is snake_case (`risk_level`, `created_at`, `updated_at`)
+/// with no `start_date`/`end_date`/`is_active` column, so the zones are passed
+/// through as they are.
 pub async fn get_flood_zones(
     State(pool): State<DbPool>,
     Query(_q): Query<FloodZonesQuery>,
@@ -1129,7 +1129,7 @@ pub async fn get_flood_zones(
         serde_json::json!({
             "id": crate::db::text(&z, "id"),
             "name": crate::db::text(&z, "name"),
-            "riskLevel": crate::db::text(&z, "riskLevel"),
+            "riskLevel": crate::db::text(&z, "risk_level"),
             "coordinates": crate::db::opt_text(&z, "coordinates"),
             "metadata": crate::db::json(&z, "metadata"),
         })

@@ -4,7 +4,6 @@ sys.path.insert(0, os.path.dirname(__file__))
 from db_utils import get_conn, upsert_rows, Jsonb, sync_seq
 from crawl_scope import crawl_years, year_scope_range
 
-_CRAWL_YEARS = crawl_years()
 _YEAR_MIN, _YEAR_MAX = year_scope_range()
 
 def _svg_icon(char="🏆"):
@@ -22,9 +21,11 @@ BADGES = [
 ]
 
 GREEN_CHALLENGES = [
-    {"title": "Chương trình tái chế rác thải", "description": "Thu thập và tái chế 5kg rác plastic", "type": "recycle", "start_date": f"{_YEAR_MIN}-01-01", "end_date": f"{_YEAR_MAX}-12-31", "points_reward": 80, "status": "active"},
-    {"title": "Ngày hội đi bộ xanh", "description": "Tham gia buổi đi bộ xanh cộng đồng", "type": "walk", "start_date": f"{_YEAR_MIN}-03-01", "end_date": f"{_YEAR_MAX}-09-30", "points_reward": 60, "status": "active"},
-    {"title": "Trồng cây xanh", "description": "Trồng 1 cây xanh tại công viên", "type": "plant", "start_date": f"{_YEAR_MIN}-02-15", "end_date": f"{_YEAR_MAX}-11-30", "points_reward": 100, "status": "active"},
+    # §26 data policy: chỉ seed thách thức xanh có nguồn chính thức. Ba bản ghi
+    # cũ ("Trồng cây xanh", "Ngày hội đi bộ xanh", "Chương trình tái chế rác
+    # thải") do module này tự đặt, không có nguồn → đã xoá khỏi danh sách và
+    # được dọn khỏi DB bởi migrations/seed_production.sql.
+    # Nguồn chiến dịch thật nằm ở scripts/real_vn_data.py:GREEN_CHALLENGES.
 ]
 
 def run():
