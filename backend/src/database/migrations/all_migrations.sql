@@ -14,6 +14,33 @@
 -- ============================================================================
 
 -- --------------------------------------------------------------------------
+-- 0. ENSURE COLUMNS (production drift guard)
+-- --------------------------------------------------------------------------
+-- Production DB được tạo từ nhiều đường khác nhau nên vài bảng thiếu cột mà
+-- schema.sql khai (vd: audit_logs.user_id, chat_messages.group_id). File này
+-- chạy với ON_ERROR_STOP=1 → MỘT index lỗi chặn toàn bộ crawler. Khối này thêm
+-- các cột trước khi index tham chiếu (idempotent).
+ALTER TABLE IF EXISTS audit_logs ADD COLUMN IF NOT EXISTS "user_id" UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE IF EXISTS chat_messages ADD COLUMN IF NOT EXISTS "group_id" UUID REFERENCES groups(id) ON DELETE CASCADE;
+ALTER TABLE IF EXISTS chat_messages ADD COLUMN IF NOT EXISTS "media_url" TEXT;
+ALTER TABLE IF EXISTS chat_messages ADD COLUMN IF NOT EXISTS "is_read" BOOLEAN DEFAULT false;
+ALTER TABLE IF EXISTS scholarships ADD COLUMN IF NOT EXISTS "owner_id" UUID REFERENCES users(id);
+ALTER TABLE IF EXISTS scholarships ADD COLUMN IF NOT EXISTS "image_url" TEXT;
+ALTER TABLE IF EXISTS scholarships ADD COLUMN IF NOT EXISTS "source_url" TEXT;
+ALTER TABLE IF EXISTS scholarships ADD COLUMN IF NOT EXISTS "published_at" TIMESTAMP WITH TIME ZONE;
+ALTER TABLE IF EXISTS scholarships ADD COLUMN IF NOT EXISTS "location_scope" TEXT;
+ALTER TABLE IF EXISTS posts ADD COLUMN IF NOT EXISTS "source" TEXT;
+ALTER TABLE IF EXISTS posts ADD COLUMN IF NOT EXISTS "source_url" TEXT;
+ALTER TABLE IF EXISTS posts ADD COLUMN IF NOT EXISTS "published_at" TIMESTAMP WITH TIME ZONE;
+ALTER TABLE IF EXISTS posts ADD COLUMN IF NOT EXISTS "location_scope" TEXT;
+ALTER TABLE IF EXISTS events ADD COLUMN IF NOT EXISTS "source_url" TEXT;
+ALTER TABLE IF EXISTS events ADD COLUMN IF NOT EXISTS "published_at" TIMESTAMP WITH TIME ZONE;
+ALTER TABLE IF EXISTS locations ADD COLUMN IF NOT EXISTS "source_url" TEXT;
+ALTER TABLE IF EXISTS donation_campaigns ADD COLUMN IF NOT EXISTS "source_url" TEXT;
+ALTER TABLE IF EXISTS donation_campaigns ADD COLUMN IF NOT EXISTS "published_at" TIMESTAMP WITH TIME ZONE;
+ALTER TABLE IF EXISTS donation_campaigns ADD COLUMN IF NOT EXISTS "location_scope" TEXT;
+
+-- --------------------------------------------------------------------------
 -- INDEX — index còn thiếu
 -- nguồn: add_missing_indexes.sql (622 dòng)
 -- --------------------------------------------------------------------------
