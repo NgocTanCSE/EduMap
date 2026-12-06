@@ -52,7 +52,7 @@ export default function AdminUsersPage() {
 
         <div className="flex flex-wrap gap-3 justify-between items-end">
           <div>
-            <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-primary">
+            <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-foreground">
               <Users className="w-6 h-6 sm:w-8 sm:h-8 shrink-0"/>
               Quản lý Người dùng
             </h1>
@@ -104,7 +104,7 @@ export default function AdminUsersPage() {
                   {users.map(user => (<tr key={user.id} className="hover:bg-card/20 transition-colors">
                       <td className="p-3 sm:p-6">
                         <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-sm font-bold border border-border">
+                          <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center text-sm font-bold border border-border">
                             {user.full_name?.charAt(0) || user.email.charAt(0)}
                           </div>
                           <div>
@@ -114,12 +114,12 @@ export default function AdminUsersPage() {
                         </div>
                       </td>
                       <td className="p-3 sm:p-6">
-                        <span className="px-2 py-1 rounded bg-primary/10 text-primary text-[10px] font-bold border border-primary/20">
+                        <span className="px-2 py-1 rounded bg-secondary text-foreground/70 text-[10px] font-bold border border-border">
                           {user.role}
                         </span>
                       </td>
                       <td className="p-3 sm:p-6">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${user.status === 'active' ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive'}`}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${user.status === 'active' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
                           {user.status === 'active' ? <CheckCircle className="w-3 h-3"/> : <XCircle className="w-3 h-3"/>}
                           {user.status}
                         </span>
@@ -131,7 +131,7 @@ export default function AdminUsersPage() {
                         <div className="flex justify-end gap-2">
                           {user.status === 'active' ? (<button onClick={() => handleUpdateStatus(user.id, 'banned')} className="p-2 rounded-lg bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors title='Chặn người dùng'">
                               <XCircle className="w-4 h-4"/>
-                            </button>) : (<button onClick={() => handleUpdateStatus(user.id, 'active')} className="p-2 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary transition-colors title='Bỏ chặn'">
+                            </button>) : (<button onClick={() => handleUpdateStatus(user.id, 'active')} className="p-2 rounded-lg bg-success/10 hover:bg-success/20 text-success transition-colors title='Bỏ chặn'">
                               <CheckCircle className="w-4 h-4"/>
                             </button>)}
                           <button className="p-2 rounded-lg hover:bg-card/20 transition-colors">

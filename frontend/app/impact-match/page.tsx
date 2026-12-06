@@ -20,8 +20,8 @@ const URGENCY_LABELS: Record<string, string> = {
 };
 const URGENCY_COLORS: Record<string, string> = {
     critical: 'bg-destructive/20 text-destructive border-destructive/30',
-    high: 'bg-primary/20 text-primary border-primary/30',
-    medium: 'bg-primary/10 text-primary/80 border-primary/20',
+    high: 'bg-warning/20 text-warning border-warning/30',
+    medium: 'bg-secondary text-foreground/70 border-border',
     low: 'bg-muted/40 text-foreground/60 border-border',
 };
 export default function ImpactMatchPage() {
@@ -177,7 +177,7 @@ export default function ImpactMatchPage() {
     </span>);
     const NeedCard = ({ need }: {
         need: SponsorNeed;
-    }) => (<div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-all hover:border-primary/50 relative flex flex-col justify-between">
+    }) => (<div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 relative flex flex-col justify-between">
       <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
         <BookmarkButton targetType="impact_need" targetId={need.id} size="sm"/>
       </div>
@@ -205,14 +205,14 @@ export default function ImpactMatchPage() {
           <span>{formatCurrency(Number(need.cost_estimate))}</span>
         </div>
         <div className="flex min-w-0 items-center gap-1 text-muted-foreground text-[11px]">
-          <MapPin className="w-3 h-3 shrink-0 text-primary"/>
+          <MapPin className="w-3 h-3 shrink-0 text-muted-foreground"/>
           <span className="truncate">{need.location || 'Toàn quốc'}</span>
         </div>
       </div>
     </div>);
     const SponsorCard = ({ sponsor }: {
         sponsor: SponsorProfile;
-    }) => (<div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-all hover:border-primary/50 relative flex flex-col justify-between">
+    }) => (<div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 relative flex flex-col justify-between">
       <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
         <BookmarkButton targetType="impact_sponsor" targetId={sponsor.id} size="sm"/>
       </div>
@@ -225,7 +225,7 @@ export default function ImpactMatchPage() {
           {sponsor.description || 'Chưa có mô tả cho nhà tài trợ này.'}
         </p>
         <div className="flex flex-wrap gap-1 mb-3 min-h-[1.75rem]">
-          {sponsor.focus_areas?.slice(0, 3).map(fa => (<span key={fa} className="px-2 py-0.5 bg-primary/10 border border-primary/20 rounded-md text-[10px] font-medium text-primary">
+          {sponsor.focus_areas?.slice(0, 3).map(fa => (<span key={fa} className="px-2 py-0.5 bg-secondary border border-border rounded-md text-[10px] font-medium text-foreground/70">
               {fa}
             </span>))}
         </div>
@@ -237,7 +237,7 @@ export default function ImpactMatchPage() {
           <span>{formatCurrency(Number(sponsor.budget_amount))}</span>
         </div>
         <div className="flex min-w-0 items-center gap-1 text-muted-foreground text-[11px]">
-          <MapPin className="w-3 h-3 shrink-0 text-primary"/>
+          <MapPin className="w-3 h-3 shrink-0 text-muted-foreground"/>
           <span className="truncate">{sponsor.location || 'Toàn quốc'}</span>
         </div>
       </div>
@@ -248,13 +248,13 @@ export default function ImpactMatchPage() {
     }) => {
         const need = match.need;
         const sponsor = match.sponsor;
-        return (<Card className="border-primary/30 bg-gradient-to-b from-primary/5 to-background">
+        return (<Card className="border-border bg-gradient-to-b from-secondary/40 to-background">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">#{idx + 1} — {need?.title || match.need_id}</CardTitle>
-            <div className="flex items-center gap-2 bg-primary/10 border border-primary/30 px-3 py-1 rounded-full">
-              <TrendingUp className="w-4 h-4 text-primary"/>
-              <span className="font-bold text-primary">{Math.round(match.match_score)}%</span>
+            <div className="flex items-center gap-2 bg-secondary border border-border px-3 py-1 rounded-full">
+              <TrendingUp className="w-4 h-4 text-foreground/70"/>
+              <span className="font-bold text-foreground">{Math.round(match.match_score)}%</span>
             </div>
           </div>
         </CardHeader>
@@ -294,7 +294,7 @@ export default function ImpactMatchPage() {
               <h5 className="text-xs font-semibold text-muted-foreground uppercase mb-1.5">Bước tiếp theo</h5>
               <ul className="space-y-1">
                 {match.next_steps.map((s, i) => (<li key={i} className="flex items-start gap-2 text-sm text-foreground/70">
-                    <Clock className="w-4 h-4 text-primary mt-0.5 shrink-0"/>
+                    <Clock className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0"/>
                     <span>{s}</span>
                   </li>))}
               </ul>
@@ -346,16 +346,16 @@ export default function ImpactMatchPage() {
         </div>
       </div>
 
-      {rankResponse?.degraded && (<div className="p-4 bg-primary/10 border border-primary/30 rounded-xl flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-primary"/>
-          <span className="text-sm text-primary">
+      {rankResponse?.degraded && (<div className="p-4 bg-warning/10 border border-warning/30 rounded-xl flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-warning"/>
+          <span className="text-sm text-warning">
             {rankResponse.reason || 'AI đang ngoại tuyến — đang sử dụng kết quả dự phòng dựa trên tiêu chí chi phí.'}
           </span>
         </div>)}
 
       {showResults && rankedMatches.length > 0 && (<div className="space-y-6">
           <div className="flex items-center gap-2 text-xl font-bold">
-            <Sparkles className="text-primary/70"/>
+            <Sparkles className="text-muted-foreground"/>
             <h2>Kết quả ghép nối ({rankedMatches.length} cặp)</h2>
         </div>
           <div className="space-y-4">
@@ -370,7 +370,7 @@ export default function ImpactMatchPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <div>
           <h3 className="text-lg font-semibold mb-4 pb-2 border-b border-border flex items-center gap-2">
-            <Target className="w-5 h-5 text-primary"/>
+            <Target className="w-5 h-5 text-muted-foreground"/>
             Nhu cầu ({needs.length})
           </h3>
           {loading ? (<div className="space-y-3">
@@ -385,7 +385,7 @@ export default function ImpactMatchPage() {
 
         <div>
           <h3 className="text-lg font-semibold mb-4 pb-2 border-b border-border flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-primary"/>
+            <TrendingUp className="w-5 h-5 text-muted-foreground"/>
             Nhà tài trợ ({sponsors.length})
           </h3>
           {loading ? (<div className="space-y-3">

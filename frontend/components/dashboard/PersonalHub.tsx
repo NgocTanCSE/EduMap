@@ -79,7 +79,7 @@ export function PersonalHub() {
     return (<section id="ca-nhan" className="scroll-mt-6 rounded-[22px] border border-border/80 bg-card p-6 shadow-orvel">
       <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/60">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+          <div className="h-10 w-10 rounded-xl bg-secondary flex items-center justify-center text-foreground/70">
             <User className="h-5 w-5"/>
           </div>
           <div>

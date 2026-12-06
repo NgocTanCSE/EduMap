@@ -57,7 +57,7 @@ export default function InternshipPage() {
         </div>) : filteredInternships.length > 0 ? (<>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {paginatedInternships.map(job => (<Link href={`/internships/${job.id}`} key={job.id} className="block group h-full">
-                <div className="h-full rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all hover:border-primary/50 flex flex-col justify-between relative">
+                <div className="h-full rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 flex flex-col justify-between relative">
                   <div className="absolute top-3.5 right-3.5 z-10">
                     <BookmarkButton targetType="internships" targetId={job.id} size="sm"/>
                   </div>
@@ -65,7 +65,7 @@ export default function InternshipPage() {
                   <div>
                     <div className="flex items-center gap-3 mb-3 pr-8">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary/80">
-                        {job.company?.avatar_url ? (<img src={job.company.avatar_url} alt={job.company?.full_name || ''} className="h-full w-full object-cover"/>) : (<Building2 className="h-5 w-5 text-primary" aria-hidden="true"/>)}
+                        {job.company?.avatar_url ? (<img src={job.company.avatar_url} alt={job.company?.full_name || ''} className="h-full w-full object-cover"/>) : (<Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true"/>)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${job.status === 'open'
@@ -80,14 +80,14 @@ export default function InternshipPage() {
                     </div>
 
                     
-                    <h3 className="text-base font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2 min-h-[3rem] mb-2">
+                    <h3 className="text-base font-bold text-foreground group-hover:text-foreground/80 transition-colors line-clamp-2 min-h-[3rem] mb-2">
                       {job.title}
                     </h3>
 
                     
                     <div className="space-y-1.5 text-xs text-muted-foreground mb-4">
                       <div className="flex items-center gap-1.5 truncate">
-                        <MapPin className="w-3.5 h-3.5 text-primary shrink-0"/>
+                        <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0"/>
                         <span className="truncate">{job.location || 'Biên Hòa, Đồng Nai'}</span>
                       </div>
                       <div className="flex items-center gap-1.5 font-semibold text-accent">
@@ -106,7 +106,7 @@ export default function InternshipPage() {
                     <span className="rounded-md bg-secondary/80 px-2 py-0.5 text-[10px] font-medium text-foreground truncate max-w-[140px]">
                       {job.field || 'Thực tập'}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-primary group-hover:text-primary/80">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-foreground group-hover:text-foreground/70">
                       Chi tiết <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/>
                     </span>
                   </div>

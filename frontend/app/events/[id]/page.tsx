@@ -82,7 +82,7 @@ export default function EventDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!event) {
@@ -104,11 +104,11 @@ export default function EventDetailPage({ params }: {
         </Link>
 
         {ticket ? (<div className="max-w-2xl mx-auto">
-            <div className="border border-primary/30 rounded-xl overflow-hidden">
-              <div className="bg-primary p-8 text-center">
-                <CheckCircle2 className="w-14 h-14 text-foreground mx-auto mb-4"/>
+            <div className="border border-border rounded-xl overflow-hidden">
+              <div className="bg-secondary p-8 text-center">
+                <CheckCircle2 className="w-14 h-14 text-success mx-auto mb-4"/>
                 <h2 className="text-xl font-semibold">VÉ THAM GIA CỦA BẠN</h2>
-                <p className="text-foreground/80 text-sm mt-2">Mã vé: {ticket.ticket_code}</p>
+                <p className="text-foreground/70 text-sm mt-2">Mã vé: {ticket.ticket_code}</p>
               </div>
 
               <div className="p-8 flex flex-col md:flex-row gap-8 items-center">
@@ -125,7 +125,7 @@ export default function EventDetailPage({ params }: {
                   </div>
 
                   <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
-                    <MapPin className="w-4 h-4 text-primary"/> {ticket.location}
+                    <MapPin className="w-4 h-4 text-muted-foreground"/> {ticket.location}
                   </div>
 
                   <div className="pt-6 border-t border-border flex gap-3">
@@ -148,7 +148,7 @@ export default function EventDetailPage({ params }: {
               <div className="rounded-xl overflow-hidden border border-border aspect-video relative">
                 <Thumb src={event.image_url} fallbackSrc={eventIllustration(event.type, event.title)} alt={event.title} aspect="16/10"/>
                 <div className="absolute bottom-6 left-6 right-6">
-                  <span className="px-3 py-1 rounded-full bg-primary text-[10px] font-bold mb-3 inline-block uppercase">
+                  <span className="px-3 py-1 rounded-full bg-secondary text-foreground/70 border border-border text-[10px] font-bold mb-3 inline-block uppercase">
                     {event.type || 'Sự kiện'}
                   </span>
                   <h1 className="text-2xl font-semibold text-foreground">{event.title}</h1>
@@ -157,19 +157,19 @@ export default function EventDetailPage({ params }: {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="p-5 rounded-xl bg-card border border-border space-y-2">
-                  <Calendar className="text-primary w-5 h-5"/>
+                  <Calendar className="text-muted-foreground w-5 h-5"/>
                   <p className="text-[10px] text-muted-foreground/60 font-bold uppercase">Thời gian</p>
                   <p className="text-sm font-medium">{startDate.toLocaleDateString('vi-VN')}</p>
                 </div>
                 <div className="p-5 rounded-xl bg-card border border-border space-y-2">
-                  <Clock className="text-primary w-5 h-5"/>
+                  <Clock className="text-muted-foreground w-5 h-5"/>
                   <p className="text-[10px] text-muted-foreground/60 font-bold uppercase">Bắt đầu</p>
                   <p className="text-sm font-medium">
                     {startDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
                 <div className="p-5 rounded-xl bg-card border border-border space-y-2">
-                  <MapPin className="text-primary w-5 h-5"/>
+                  <MapPin className="text-muted-foreground w-5 h-5"/>
                   <p className="text-[10px] text-muted-foreground/60 font-bold uppercase">Địa điểm</p>
                   <p className="text-sm font-medium truncate">{event.location}</p>
                 </div>
@@ -194,17 +194,17 @@ export default function EventDetailPage({ params }: {
                       <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">
                         Tình trạng chỗ
                       </span>
-                      <span className="text-xs font-bold text-primary">
+                      <span className="text-xs font-bold text-foreground">
                         {event.registered_count} / {event.capacity}
                       </span>
                     </div>
                     <div className="h-2.5 w-full bg-foreground/10 rounded-full overflow-hidden mt-2">
-                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }}/>
+                      <div className="h-full bg-foreground/50 rounded-full transition-all" style={{ width: `${progress}%` }}/>
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 p-4 rounded-xl bg-primary/10 border border-primary/10">
-                    <ShieldCheck className="w-5 h-5 text-primary shrink-0"/>
+                  <div className="flex items-start gap-3 p-4 rounded-xl bg-secondary border border-border">
+                    <ShieldCheck className="w-5 h-5 text-success shrink-0"/>
                     <div>
                       <p className="text-xs font-bold">EduMap Verified</p>
                       <p className="text-[10px] text-muted-foreground/60">

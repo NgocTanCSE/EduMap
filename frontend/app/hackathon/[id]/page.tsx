@@ -96,7 +96,7 @@ export default function HackathonDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary/80 animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!hackathon) {
@@ -120,10 +120,10 @@ export default function HackathonDetailPage({ params }: {
           <BookmarkButton targetType="hackathon" targetId={hackathon.id} size="sm" className="absolute top-4 right-4 z-20"/>
           <div className="max-w-3xl space-y-5">
             <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border inline-block ${isOngoing
-            ? 'bg-primary/20 text-primary border-accent/30'
+            ? 'bg-success/20 text-success border-success/30'
             : isCompleted
                 ? 'bg-foreground/5 text-muted-foreground/65 border-border'
-                : 'bg-primary/20 text-primary/70 border-primary/30'}`}>
+                : 'bg-secondary text-foreground/70 border-border'}`}>
               {isOngoing ? 'ĐANG DIỄN RA' : isCompleted ? 'ĐÃ KẾT THÚC' : 'SẮP MỞ ĐĂNG KÝ'}
             </span>
 
@@ -131,12 +131,12 @@ export default function HackathonDetailPage({ params }: {
 
             <div className="flex flex-wrap items-center gap-6 pt-2 text-sm text-foreground/55">
               <div className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-primary/70"/>
+                <Calendar className="w-5 h-5 text-muted-foreground"/>
                 {new Date(hackathon.start_date).toLocaleDateString('vi-VN')} -{' '}
                 {new Date(hackathon.end_date).toLocaleDateString('vi-VN')}
               </div>
               <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-primary"/> Team (3-5 thành viên)
+                <Users className="w-5 h-5 text-muted-foreground"/> Team (3-5 thành viên)
               </div>
             </div>
           </div>
@@ -147,7 +147,7 @@ export default function HackathonDetailPage({ params }: {
           <div className="lg:col-span-2 space-y-8">
             <div className="prose prose-invert max-w-none">
               <h2 className="text-xl font-semibold flex items-center gap-2">
-                <Code className="text-primary/80 w-5 h-5"/> Thể lệ & Yêu cầu
+                <Code className="text-muted-foreground w-5 h-5"/> Thể lệ & Yêu cầu
               </h2>
               <Card className="mt-4 p-6 border-border">
                 <div className="text-foreground/70 leading-relaxed whitespace-pre-wrap">
@@ -160,10 +160,10 @@ export default function HackathonDetailPage({ params }: {
           
           <div className="space-y-6">
             {registeredTeam ? (<Card className="p-8 text-center space-y-4 border-accent/30">
-                <div className="w-14 h-14 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-2">
-                  <CheckCircle2 className="w-7 h-7 text-primary"/>
+                <div className="w-14 h-14 bg-success/20 rounded-full flex items-center justify-center mx-auto mb-2">
+                  <CheckCircle2 className="w-7 h-7 text-success"/>
                 </div>
-                <h3 className="text-xl font-bold text-primary">Đã đăng ký thành công!</h3>
+                <h3 className="text-xl font-bold text-foreground">Đã đăng ký thành công!</h3>
                 <p className="text-sm font-bold text-foreground">Đội: {registeredTeam.team_name}</p>
 
                 <div className="pt-6 mt-6 border-t border-accent/20 space-y-4">
@@ -173,17 +173,17 @@ export default function HackathonDetailPage({ params }: {
                   </p>
 
                   {registeredTeam.status === 'submitted' ? (<div className="text-sm text-center space-y-2">
-                      <CheckCircle2 className="w-6 h-6 text-primary mx-auto"/>
+                      <CheckCircle2 className="w-6 h-6 text-success mx-auto"/>
                       <p className="font-bold text-foreground">Bài dự thi đã được nộp!</p>
                       <p className="text-xs text-muted-foreground/60 break-all">
                         Repo:{' '}
-                        <a href={registeredTeam.repo_url} target="_blank" rel="noreferrer" className="text-primary underline">
+                        <a href={registeredTeam.repo_url} target="_blank" rel="noreferrer" className="text-foreground underline">
                           {registeredTeam.repo_url}
                         </a>
                       </p>
                       {registeredTeam.demo_video && (<p className="text-xs text-muted-foreground/60 break-all">
                           Video:{' '}
-                          <a href={registeredTeam.demo_video} target="_blank" rel="noreferrer" className="text-primary underline">
+                          <a href={registeredTeam.demo_video} target="_blank" rel="noreferrer" className="text-foreground underline">
                             {registeredTeam.demo_video}
                           </a>
                         </p>)}
@@ -207,7 +207,7 @@ export default function HackathonDetailPage({ params }: {
                     </form>)}
                 </div>
               </Card>) : isCompleted ? (<Card className="p-8 text-center">
-                <Trophy className="w-12 h-12 text-primary mx-auto mb-4"/>
+                <Trophy className="w-12 h-12 text-muted-foreground mx-auto mb-4"/>
                 <h3 className="text-xl font-bold mb-2">Cuộc thi đã kết thúc</h3>
                 <p className="text-sm text-muted-foreground/65">
                   Cảm ơn các đội thi đã tham gia. Kết quả sẽ được công bố trên trang chủ.
@@ -215,7 +215,7 @@ export default function HackathonDetailPage({ params }: {
               </Card>) : (<form onSubmit={handleRegister} className="bg-card border border-border rounded-xl p-8 space-y-6">
                 <div>
                   <h3 className="text-xl font-bold flex items-center gap-2 mb-2">
-                    <Code className="text-primary/80 w-5 h-5"/> Đăng ký Đội thi
+                    <Code className="text-muted-foreground w-5 h-5"/> Đăng ký Đội thi
                   </h3>
                   <p className="text-xs text-muted-foreground/60">
                     Chỉ trưởng nhóm cần thực hiện thao tác này.

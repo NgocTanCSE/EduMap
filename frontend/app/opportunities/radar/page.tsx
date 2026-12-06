@@ -74,7 +74,7 @@ function ConfidenceBadge({ confidence, level }: {
         return <Badge className="bg-accent/15 text-accent border-accent/30">Cao ({pct}%)</Badge>;
     }
     if (level === 'medium') {
-        return <Badge className="bg-primary/15 text-primary border-primary/30">Trung bình ({pct}%)</Badge>;
+        return <Badge className="bg-secondary text-foreground/70 border-border">Trung bình ({pct}%)</Badge>;
     }
     return <Badge variant="secondary" className="bg-muted text-foreground/70 border-border">Thấp ({pct}%)</Badge>;
 }
@@ -97,7 +97,7 @@ function ScoreBar({ score }: {
     if (score >= 75)
         color = 'bg-accent';
     else if (score >= 50)
-        color = 'bg-primary';
+        color = 'bg-foreground/40';
     return (<div className="w-full">
       <div className="flex justify-between text-xs mb-1">
         <span>Điểm phù hợp</span>
@@ -130,7 +130,7 @@ function OpportunityCard({ item }: {
           <DeadlinePill deadline={item.deadline}/>
           {eligible ? (<Badge className="bg-accent/15 text-accent border-accent/30">
               <CheckCircle2 className="w-3 h-3 mr-1"/> Đạt điều kiện
-            </Badge>) : (<Badge variant="outline" className="text-xs text-primary">
+            </Badge>) : (<Badge variant="outline" className="text-xs text-foreground/70">
               <AlertCircle className="w-3 h-3 mr-1"/> Cần xem xét
             </Badge>)}
         </div>
@@ -159,7 +159,7 @@ function OpportunityCard({ item }: {
           </div>)}
 
         {item.url && (<div className="mt-3 pt-3 border-t border-border">
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline inline-flex items-center gap-1">
+            <a href={item.url} target="_blank" rel="noopener noreferrer" className="text-sm text-foreground/70 hover:underline inline-flex items-center gap-1">
               <ExternalLink className="w-4 h-4"/>
               Nguồn chính thức ↗
             </a>
@@ -256,7 +256,7 @@ export default function OpportunityRadarPage() {
       <ContentShell>
       <SectionHeader title="Opportunity Radar" subtitle="Tìm học bổng, khóa học miễn phí, cuộc thi phù hợp với hồ sơ của bạn. AI phân tích điều kiện và đưa ra lý do + checklist hồ sơ."/>
 
-      {degraded && (<div className="mb-4 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm text-primary flex items-start gap-2">
+      {degraded && (<div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning flex items-start gap-2">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0"/>
           <div>
             <strong>Chế độ ngoại tuyến:</strong>

@@ -236,7 +236,7 @@ export default function LanguageBridgePage() {
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-border/80 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider mb-2">
             <Languages className="w-3.5 h-3.5"/> Language Bridge AI
           </div>
           <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground">
@@ -280,10 +280,10 @@ export default function LanguageBridgePage() {
         <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-border/80">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-              <FileText className="w-4 h-4 text-primary"/> Văn bản đầu vào
+              <FileText className="w-4 h-4 text-muted-foreground"/> Văn bản đầu vào
             </span>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setText(SAMPLE_TEXT)} className="text-[11px] font-semibold text-primary hover:underline">
+              <button type="button" onClick={() => setText(SAMPLE_TEXT)} className="text-[11px] font-semibold text-foreground/70 hover:text-foreground hover:underline">
                 Văn bản mẫu
               </button>
               <span className="text-muted-foreground text-xs">•</span>
@@ -309,8 +309,8 @@ export default function LanguageBridgePage() {
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {DIFFICULTY_OPTIONS.map((opt) => (<button key={opt.value} type="button" onClick={() => setDifficulty(opt.value)} className={`p-3 text-left rounded-xl border transition-all ${difficulty === opt.value
-                    ? 'border-primary bg-primary/10 text-primary font-bold shadow-xs'
-                    : 'border-border/80 bg-background/50 hover:border-primary/40 text-muted-foreground'}`}>
+                    ? 'border-foreground/40 bg-secondary text-foreground font-bold shadow-xs'
+                    : 'border-border/80 bg-background/50 hover:border-foreground/20 text-muted-foreground'}`}>
                       <div className="text-xs font-bold text-foreground">{opt.label}</div>
                       <div className="text-[10px] text-muted-foreground mt-0.5 leading-snug">{opt.desc}</div>
                     </button>))}
@@ -343,7 +343,7 @@ export default function LanguageBridgePage() {
               </div>
 
               <div>
-                <button type="button" onClick={() => setShowGlossary(!showGlossary)} className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 mb-2">
+                <button type="button" onClick={() => setShowGlossary(!showGlossary)} className="text-xs font-semibold text-foreground/70 hover:text-foreground hover:underline flex items-center gap-1 mb-2">
                   <span>{showGlossary ? '− Ẩn bảng thuật ngữ' : '+ Thêm bảng thuật ngữ chuyên ngành (Glossary)'}</span>
                 </button>
                 {showGlossary && (<textarea value={glossaryText} onChange={(e) => setGlossaryText(e.target.value)} placeholder="VD:&#10;STEM: STEM&#10;AI: Trí tuệ nhân tạo&#10;EduMap: EduMap" rows={3} className="w-full p-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none resize-none font-mono"/>)}
@@ -394,7 +394,7 @@ export default function LanguageBridgePage() {
                 </button>
 
                 <button onClick={isPlaying ? stopBrowserTTS : playBrowserTTS} className="w-full py-3.5 rounded-xl bg-card border border-border hover:bg-muted text-foreground font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all">
-                  {isPlaying ? <Square className="w-4 h-4 text-destructive"/> : <Play className="w-4 h-4 text-primary"/>}
+                  {isPlaying ? <Square className="w-4 h-4 text-destructive"/> : <Play className="w-4 h-4 text-foreground/70"/>}
                   <span>{isPlaying ? 'Dừng đọc' : 'Đọc nhanh (Trình duyệt)'}</span>
                 </button>
               </div>
@@ -420,7 +420,7 @@ export default function LanguageBridgePage() {
           
           {mode === 'simplify' && (<div className="min-h-[260px] flex flex-col justify-between">
               {simplifyLoading ? (<div className="flex flex-col items-center justify-center py-16 space-y-3">
-                  <RefreshCw className="w-8 h-8 text-primary animate-spin"/>
+                  <RefreshCw className="w-8 h-8 text-muted-foreground animate-spin"/>
                   <p className="text-xs font-semibold text-muted-foreground">Đang đơn giản hóa câu từ và giải thích thuật ngữ…</p>
                 </div>) : simplifyResult ? (<div className="space-y-4">
                   <div className="p-4 bg-background border border-border/70 rounded-xl leading-relaxed text-sm text-foreground whitespace-pre-line">
@@ -429,11 +429,11 @@ export default function LanguageBridgePage() {
 
                   {simplifyResult.explained_terms && Object.keys(simplifyResult.explained_terms).length > 0 && (<div className="p-3.5 bg-muted/40 rounded-xl border border-border/60 space-y-2">
                       <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                        <Info className="w-3.5 h-3.5 text-primary"/> Thuật ngữ đã được giải nghĩa:
+                        <Info className="w-3.5 h-3.5 text-muted-foreground"/> Thuật ngữ đã được giải nghĩa:
                       </p>
                       <div className="space-y-1.5">
                         {Object.entries(simplifyResult.explained_terms).map(([term, exp]) => (<div key={term} className="text-xs">
-                            <strong className="text-primary">{term}:</strong> <span className="text-muted-foreground">{exp}</span>
+                            <strong className="text-foreground">{term}:</strong> <span className="text-muted-foreground">{exp}</span>
                           </div>))}
                       </div>
                     </div>)}
@@ -444,7 +444,7 @@ export default function LanguageBridgePage() {
                     setText(simplifyResult.simplified);
                     setMode('tts');
                     toast.info('Đã chuyển bản đơn giản hóa sang bộ phát âm thanh');
-                }} className="text-primary hover:underline font-semibold flex items-center gap-1">
+                }} className="text-foreground/70 hover:text-foreground hover:underline font-semibold flex items-center gap-1">
                       <Volume2 className="w-3.5 h-3.5"/> Nghe bằng giọng đọc
                     </button>
                   </div>
@@ -474,7 +474,7 @@ export default function LanguageBridgePage() {
                     setTtsLang(translateResult.target_language);
                     setMode('tts');
                     toast.info('Đã chuyển bản dịch sang bộ phát âm thanh');
-                }} className="text-primary hover:underline font-semibold flex items-center gap-1">
+                }} className="text-foreground/70 hover:text-foreground hover:underline font-semibold flex items-center gap-1">
                       <Volume2 className="w-3.5 h-3.5"/> Nghe bản dịch
                     </button>
                   </div>
@@ -487,11 +487,11 @@ export default function LanguageBridgePage() {
           
           {mode === 'tts' && (<div className="min-h-[260px] flex flex-col justify-between">
               {ttsLoading ? (<div className="flex flex-col items-center justify-center py-16 space-y-3">
-                  <RefreshCw className="w-8 h-8 text-primary animate-spin"/>
+                  <RefreshCw className="w-8 h-8 text-muted-foreground animate-spin"/>
                   <p className="text-xs font-semibold text-muted-foreground">Đang tổng hợp giọng nói AI…</p>
                 </div>) : ttsResult?.audio_base64 ? (<div className="space-y-4">
                   <div className="p-5 bg-muted/40 rounded-xl border border-border/60 text-center space-y-3">
-                    <div className="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto">
+                    <div className="w-14 h-14 rounded-full bg-secondary text-foreground/70 flex items-center justify-center mx-auto">
                       <Volume2 className="w-7 h-7"/>
                     </div>
                     <div>

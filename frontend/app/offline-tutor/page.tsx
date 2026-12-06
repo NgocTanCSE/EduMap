@@ -185,7 +185,7 @@ export default function OfflineTutorPage() {
             return null;
         const bg = msg.source === 'model'
             ? 'border border-accent/30 bg-accent/10 text-accent'
-            : 'border border-primary/30 bg-primary/10 text-primary';
+            : 'border border-border bg-secondary text-foreground/70';
         const label = msg.source === 'model'
             ? 'Mô hình AI đang chạy'
             : 'Đang dùng bản sao chép mẫu (offline mode)';
@@ -200,11 +200,11 @@ export default function OfflineTutorPage() {
     }, idx: number) => (<div key={idx} className="rounded-lg border border-border bg-background p-3 text-sm">
       <div className="mb-1 font-medium text-foreground">
         Câu {idx + 1} — <span className={`text-xs uppercase ${q.difficulty === 'easy' ? 'text-accent' :
-            q.difficulty === 'hard' ? 'text-destructive' : 'text-primary'}`}>{q.difficulty}</span>
+            q.difficulty === 'hard' ? 'text-destructive' : 'text-muted-foreground'}`}>{q.difficulty}</span>
       </div>
       <div className="mb-2 text-foreground/80">{q.question}</div>
       <details className="text-xs text-foreground/70">
-        <summary className="cursor-pointer font-medium text-primary">Xem đáp án</summary>
+        <summary className="cursor-pointer font-medium text-foreground/70 hover:text-foreground">Xem đáp án</summary>
         <div className="mt-1 text-foreground/70">{q.answer || 'Chưa có lời giải'}</div>
       </details>
     </div>);
@@ -217,7 +217,7 @@ export default function OfflineTutorPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-                <CloudOff className="h-5 w-5 text-primary"/>
+                <CloudOff className="h-5 w-5 text-muted-foreground"/>
                 Trợ lý ngoại tuyến
               </h1>
               <p className="text-sm text-foreground/55">
@@ -227,7 +227,7 @@ export default function OfflineTutorPage() {
             {modelStatus && (<div className="text-right text-xs text-foreground/55">
                 {isModelReady ? (<span className="inline-flex items-center gap-1.5 text-accent">
                     <CheckCircle2 className="h-3.5 w-3.5"/> Mô hình đã sẵn sàng
-                  </span>) : isModelFailed ? (<span className="inline-flex items-center gap-1.5 text-primary">
+                  </span>) : isModelFailed ? (<span className="inline-flex items-center gap-1.5 text-warning">
                     <AlertTriangle className="h-3.5 w-3.5"/> Đang dùng bản sao chép mẫu
                   </span>) : (<span className="inline-flex items-center gap-1.5 text-foreground/40">
                     <Loader2 className="h-3.5 w-3.5 animate-spin"/> Đang tải mô hình…
@@ -242,8 +242,8 @@ export default function OfflineTutorPage() {
           {messages.length === 0 ? (<div className="relative overflow-hidden rounded-[24px] border border-border/80 bg-card p-8 sm:p-12 text-center shadow-orvel max-w-3xl mx-auto my-6">
               <InteractiveGridPattern className="opacity-30 [mask-image:radial-gradient(400px_circle_at_center,white,transparent)]"/>
               <div className="relative z-10">
-                <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-secondary/60 text-primary shadow-xs">
-                <BookOpen aria-hidden="true" className="h-7 w-7 text-primary"/>
+                <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-secondary/60 text-foreground/70 shadow-xs">
+                <BookOpen aria-hidden="true" className="h-7 w-7 text-foreground/70"/>
               </div>
               <h2 className="mb-2 text-lg font-semibold text-foreground/80">
                 Trợ lý ngoại tuyến — Trợ lý AI cục bộ
@@ -262,13 +262,13 @@ export default function OfflineTutorPage() {
               </div>
             </div>) : (messages.map((msg) => (<div key={msg.id} className="space-y-2">
                 {msg.role === 'user' && (<div className="flex justify-end">
-                    <div className="max-w-[80%] rounded-[20px] rounded-tr-xs bg-primary/15 border border-primary/25 px-5 py-3 text-sm font-medium text-foreground shadow-xs">
+                    <div className="max-w-[80%] rounded-[20px] rounded-tr-xs bg-secondary border border-border px-5 py-3 text-sm font-medium text-foreground shadow-xs">
                       {msg.content}
                     </div>
                   </div>)}
 
                 {msg.role === 'assistant' && (<div className="flex gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-card border border-border/80 text-primary shadow-xs">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-card border border-border/80 text-muted-foreground shadow-xs">
                       <BookOpen className="h-4 w-4"/>
                     </div>
                     <div className="flex-1 space-y-2">

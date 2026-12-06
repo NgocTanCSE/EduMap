@@ -57,7 +57,7 @@ export default function LeaderboardPage() {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     const topThree = users.slice(0, 3);
@@ -67,7 +67,7 @@ export default function LeaderboardPage() {
       <div className="w-full mx-auto space-y-12">
 
         <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-widest">
             <Trophy className="w-4 h-4"/> Bảng xếp hạng EduMap
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Vinh danh những nỗ lực</h1>
@@ -79,12 +79,12 @@ export default function LeaderboardPage() {
 
         {progress && currentUser && (<div className="rounded-[22px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel flex flex-col md:flex-row items-center gap-8">
             <div className="relative">
-                <div className="w-24 h-24 rounded-full border-4 border-primary/30 overflow-hidden bg-card/40 shrink-0">
-                    {currentUser.avatar_url ? (<img src={currentUser.avatar_url} onError={onImageError(avatarFallback(currentUser.fullName || currentUser.email))} alt="" className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-3xl font-semibold text-primary">
+                <div className="w-24 h-24 rounded-full border-4 border-border overflow-hidden bg-card/40 shrink-0">
+                    {currentUser.avatar_url ? (<img src={currentUser.avatar_url} onError={onImageError(avatarFallback(currentUser.fullName || currentUser.email))} alt="" className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-3xl font-semibold text-foreground/70">
                             {currentUser.fullName?.[0] || currentUser.email?.[0] || '?'}
                         </div>)}
                 </div>
-                <div className="absolute -bottom-2 -right-2 bg-primary rounded-lg px-2 py-1 text-[10px] font-semibold text-primary-foreground">LEVEL {progress.level}</div>
+                <div className="absolute -bottom-2 -right-2 bg-secondary border border-border rounded-lg px-2 py-1 text-[10px] font-semibold text-foreground/70">LEVEL {progress.level}</div>
             </div>
 
             <div className="flex-1 space-y-4 w-full text-center md:text-left">
@@ -108,12 +108,12 @@ export default function LeaderboardPage() {
                 </div>
 
                 <div className="h-4 w-full bg-card/40 rounded-full overflow-hidden border border-border p-0.5">
-                    <div className="h-full bg-primary rounded-full transition-all duration-1000" style={{ width: `${progress.progress_percent}%` }}/>
+                    <div className="h-full bg-success rounded-full transition-all duration-1000" style={{ width: `${progress.progress_percent}%` }}/>
                 </div>
 
                 <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
                     <span>Cấp độ {progress.level}</span>
-                    <span className="text-primary">{progress.progress_percent}% hoàn thành</span>
+                    <span className="text-foreground">{progress.progress_percent}% hoàn thành</span>
                     <span>Cấp độ {progress.level + 1}</span>
                 </div>
             </div>
@@ -144,13 +144,13 @@ export default function LeaderboardPage() {
                         <div className="w-32 h-32 rounded-full border-4 border-primary overflow-hidden bg-card shadow-lg">
                             <img src={topThree[0].avatar_url || avatarFallback(topThree[0].full_name)} onError={onImageError(avatarFallback(topThree[0].full_name))} alt="" className="w-full h-full object-cover"/>
                         </div>
-                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-primary animate-bounce">
-                            <Crown className="w-10 h-10 fill-primary"/>
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-warning animate-bounce">
+                            <Crown className="w-10 h-10 fill-warning"/>
                         </div>
-                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-primary/80 text-primary-foreground font-semibold px-4 py-1.5 rounded-lg text-base">#1</div>
+                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-secondary border border-border text-foreground font-semibold px-4 py-1.5 rounded-lg text-base">#1</div>
                     </div>
                     <div>
-                        <p className="text-xl font-semibold text-primary">{topThree[0].full_name}</p>
+                        <p className="text-xl font-semibold text-foreground">{topThree[0].full_name}</p>
                         <p className="text-sm text-muted-foreground/60">Level {topThree[0].level} • {topThree[0].points.toLocaleString()} XP</p>
                     </div>
                 </div>)}
@@ -177,14 +177,14 @@ export default function LeaderboardPage() {
         <div className="rounded-[22px] border border-border/80 bg-card overflow-hidden shadow-orvel w-full mx-auto">
             <div className="p-6 border-b border-border flex justify-between items-center bg-card/20">
                 <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/60">Bảng xếp hạng chi tiết</span>
-                <span className="text-xs font-bold text-primary flex items-center gap-2"><Users className="w-4 h-4"/> {users.length} Thành viên</span>
+                <span className="text-xs font-bold text-foreground/70 flex items-center gap-2"><Users className="w-4 h-4"/> {users.length} Thành viên</span>
             </div>
             {users.length === 0 ? (<div className="p-12 text-center text-muted-foreground/60">
                     {leaderboardError
                 ? 'Không thể tải bảng xếp hạng. Vui lòng thử lại.'
                 : 'Chưa có ai trên bảng xếp hạng. Hãy là người đầu tiên tham gia!'}
                 </div>) : (<div className="divide-y divide-white/5">
-                {others.slice((page - 1) * pageSize, page * pageSize).map((user, index) => (<div key={user.id} className={`flex items-center gap-4 p-5 transition-all hover:bg-card/20 group ${user.id === currentUser?.id ? 'bg-primary/10' : ''}`}>
+                {others.slice((page - 1) * pageSize, page * pageSize).map((user, index) => (<div key={user.id} className={`flex items-center gap-4 p-5 transition-all hover:bg-card/20 group ${user.id === currentUser?.id ? 'bg-secondary' : ''}`}>
                         <div className="w-8 text-center font-mono font-bold text-muted-foreground/20 group-hover:text-muted-foreground/60">
                             {(page - 1) * pageSize + index + 4}
                         </div>
@@ -192,7 +192,7 @@ export default function LeaderboardPage() {
                             <img src={user.avatar_url || avatarFallback(user.full_name)} onError={onImageError(avatarFallback(user.full_name))} alt="" className="w-full h-full object-cover"/>
                         </div>
                         <div className="flex-1">
-                            <p className={`font-bold text-sm ${user.id === currentUser?.id ? 'text-primary' : ''}`}>
+                            <p className={`font-bold text-sm ${user.id === currentUser?.id ? 'text-foreground' : ''}`}>
                                 {user.full_name} {user.id === currentUser?.id && '(Bạn)'}
                             </p>
                             <p className="text-[10px] text-muted-foreground/60 uppercase font-semibold">Cấp độ {user.level}</p>

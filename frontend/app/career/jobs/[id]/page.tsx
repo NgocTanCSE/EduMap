@@ -76,23 +76,23 @@ export default function JobDetailPage() {
             <div className="flex justify-between items-start gap-4">
                 <div className="space-y-4">
                     <div className="flex items-center gap-2">
-                        <span className="bg-primary/10 text-primary text-[10px] font-semibold uppercase tracking-widest px-3 py-1 rounded-full border border-primary/20">
+                        <span className="bg-secondary text-foreground/70 text-[10px] font-semibold uppercase tracking-widest px-3 py-1 rounded-full border border-border">
                             {job.job_type.replace('_', ' ')}
                         </span>
                     </div>
                     <h1 className="text-2xl font-semibold">{job.title}</h1>
                     <div className="flex flex-wrap gap-6 text-muted-foreground/60">
                         <div className="flex items-center gap-2">
-                            <Building2 size={20} className="text-primary"/>
+                            <Building2 size={20} className="text-muted-foreground"/>
                             <span className="font-bold text-muted-foreground/70">{job.company_name}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <MapPin size={20} className="text-primary"/>
+                            <MapPin size={20} className="text-muted-foreground"/>
                             <span>{job.location}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Briefcase size={20} className="text-primary"/>
-                            <span className="text-primary font-bold">{job.salary_range}</span>
+                            <Briefcase size={20} className="text-muted-foreground"/>
+                            <span className="text-foreground font-bold">{job.salary_range}</span>
                         </div>
                     </div>
                 </div>
@@ -132,11 +132,11 @@ export default function JobDetailPage() {
                         <button onClick={() => setShowApplyModal(true)} className="w-full bg-primary hover:bg-primary py-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98]">
                             <Send size={18}/> Nộp hồ sơ ứng tuyển
                         </button>
-                    </aside>) : (<aside className="bg-primary/10 border border-accent/30 p-8 rounded-xl space-y-4 text-center">
-                        <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                            <CheckCircle2 size={32} className="text-foreground"/>
+                    </aside>) : (<aside className="bg-secondary border border-border p-8 rounded-xl space-y-4 text-center">
+                        <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <CheckCircle2 size={32} className="text-success"/>
                         </div>
-                        <h2 className="text-2xl font-semibold text-primary">Applied Successfully!</h2>
+                        <h2 className="text-2xl font-semibold text-foreground">Applied Successfully!</h2>
                         <p className="text-muted-foreground/60 text-sm">Your application has been sent to {job.company_name}. You can track its status in your dashboard.</p>
                         <Link href="/career/jobs" className="block w-full bg-card py-3 rounded-xl font-bold mt-4">
                             Back to Search
@@ -159,9 +159,9 @@ export default function JobDetailPage() {
                 <X className="w-5 h-5"/>
               </button>
               <h3 className="text-2xl font-bold mb-2 flex items-center gap-2">
-                <Send className="text-primary/80 w-5 h-5"/> Nộp hồ sơ ứng tuyển
+                <Send className="text-muted-foreground w-5 h-5"/> Nộp hồ sơ ứng tuyển
               </h3>
-              <p className="text-sm text-primary/70 mb-6 font-bold">{job.title}</p>
+              <p className="text-sm text-foreground/70 mb-6 font-bold">{job.title}</p>
 
               <form onSubmit={handleApply} className="space-y-4">
                 <div>
@@ -177,8 +177,8 @@ export default function JobDetailPage() {
                   </label>
                   <div className="relative group">
                     <input type="file" accept=".pdf" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" onChange={e => setCvFile(e.target.files?.[0] || null)} disabled={applying}/>
-                    <div className="bg-card/40 border border-dashed border-border rounded-xl p-4 flex flex-col items-center gap-2 group-hover:border-primary/50 transition-all">
-                      <FileUp className="text-muted-foreground group-hover:text-primary"/>
+                    <div className="bg-card/40 border border-dashed border-border rounded-xl p-4 flex flex-col items-center gap-2 group-hover:border-foreground/20 transition-all">
+                      <FileUp className="text-muted-foreground group-hover:text-foreground"/>
                       <span className="text-xs text-muted-foreground/60">
                         {cvFile ? cvFile.name : "Select your CV file"}
                       </span>

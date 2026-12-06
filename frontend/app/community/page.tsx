@@ -159,7 +159,7 @@ export default function CommunityPage() {
         <div className="flex-1 w-full space-y-6 min-w-0">
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-border/80 shadow-sm">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider mb-2">
                 <Users className="w-3.5 h-3.5"/> EduMap Community
               </div>
               <h1 className="text-2xl font-bold tracking-tight">Cộng Đồng Giáo Dục & Học Thuật</h1>
@@ -189,9 +189,9 @@ export default function CommunityPage() {
                         <X size={20}/>
                       </button>
                       <h2 className="text-xl font-bold mb-4">Tạo bài viết mới</h2>
-                      <div className="bg-primary/10 border border-primary/20 p-3.5 rounded-xl flex items-start gap-3 mb-5">
-                          <ShieldAlert className="text-primary shrink-0 mt-0.5" size={16}/>
-                          <p className="text-xs text-primary/90 leading-relaxed">Nội dung của bạn được AI kiểm duyệt văn minh tự động trước khi hiển thị. Vui lòng tôn trọng các tiêu chuẩn cộng đồng EduMap.</p>
+                      <div className="bg-info/10 border border-info/20 p-3.5 rounded-xl flex items-start gap-3 mb-5">
+                          <ShieldAlert className="text-info shrink-0 mt-0.5" size={16}/>
+                          <p className="text-xs text-info leading-relaxed">Nội dung của bạn được AI kiểm duyệt văn minh tự động trước khi hiển thị. Vui lòng tôn trọng các tiêu chuẩn cộng đồng EduMap.</p>
                       </div>
                       <form onSubmit={handleCreatePost} className="space-y-4">
                           <input type="text" placeholder="Tiêu đề bài viết..." maxLength={255} className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm font-semibold focus:border-primary outline-none" value={newTitle} onChange={e => setNewTitle(e.target.value)}/>
@@ -210,14 +210,14 @@ export default function CommunityPage() {
             {loading && page === 1 ? (<div className="space-y-4">
                   <CardSkeleton /><CardSkeleton /><CardSkeleton />
                 </div>) : posts.length > 0 ? (<>
-                {posts.map(post => (<article key={post.id} className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm hover:shadow-md transition-all hover:border-primary/40 relative group">
+                {posts.map(post => (<article key={post.id} className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 relative group">
                         
                         <div className="flex items-start justify-between gap-3 mb-3">
                             <div className="flex items-center gap-3 min-w-0">
-                                <img src={post.author?.avatar_url || avatarFallback(post.author?.full_name)} onError={onImageError(avatarFallback(post.author?.full_name))} alt="" className="w-11 h-11 rounded-full border border-border object-cover shrink-0 ring-2 ring-primary/10"/>
+                                <img src={post.author?.avatar_url || avatarFallback(post.author?.full_name)} onError={onImageError(avatarFallback(post.author?.full_name))} alt="" className="w-11 h-11 rounded-full border border-border object-cover shrink-0 ring-2 ring-border"/>
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <h4 className="font-bold text-sm text-foreground hover:text-primary transition-colors truncate">
+                                        <h4 className="font-bold text-sm text-foreground hover:text-foreground/70 transition-colors truncate">
                                             {post.author?.full_name || 'Thành viên EduMap'}
                                         </h4>
                                         <CheckCircle2 className="w-3.5 h-3.5 text-accent shrink-0" aria-label="Đã xác thực"/>
@@ -229,7 +229,7 @@ export default function CommunityPage() {
                                             {new Date(post.created_at).toLocaleDateString('vi-VN', { month: 'short', day: 'numeric' })}
                                         </span>
                                     </div>
-                                    {post.group && (<span className="inline-block mt-0.5 text-[11px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
+                                    {post.group && (<span className="inline-block mt-0.5 text-[11px] font-medium text-foreground/70 bg-secondary px-2 py-0.5 rounded-full border border-border">
                                             {post.group.name}
                                         </span>)}
                                 </div>
@@ -240,21 +240,21 @@ export default function CommunityPage() {
 
                         
                         <div onClick={() => setSelectedPost(post)} className="cursor-pointer space-y-2 mb-4">
-                            <h3 className="text-base sm:text-lg font-bold text-foreground group-hover:text-primary transition-colors">
+                            <h3 className="text-base sm:text-lg font-bold text-foreground group-hover:text-foreground/70 transition-colors">
                                 {post.title}
                             </h3>
                             <p className="text-sm text-foreground/80 leading-relaxed line-clamp-4 whitespace-pre-line">
                                 {post.content}
                             </p>
                             {post.media_urls && post.media_urls.length > 0 && (<img src={post.media_urls[0]} alt={post.title} loading="lazy" className="mt-2 h-44 w-full rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
-                            {post.source_url && (<a href={post.source_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="inline-block text-xs font-semibold text-primary hover:underline">
+                            {post.source_url && (<a href={post.source_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="inline-block text-xs font-semibold text-foreground/70 hover:text-foreground hover:underline">
                                 Nguồn chính thức ↗
                               </a>)}
                         </div>
 
                         
                         <div className="pt-3 border-t border-border/70 flex items-center justify-between text-muted-foreground text-xs max-w-md">
-                            <button type="button" onClick={() => setSelectedPost(post)} className="flex items-center gap-2 hover:text-primary transition-colors py-1 px-2.5 rounded-lg hover:bg-primary/10 group/btn">
+                            <button type="button" onClick={() => setSelectedPost(post)} className="flex items-center gap-2 hover:text-foreground transition-colors py-1 px-2.5 rounded-lg hover:bg-secondary group/btn">
                                 <MessageSquare size={16} className="group-hover/btn:scale-110 transition-transform"/>
                                 <span className="font-medium">{post.comment_count || 0}</span>
                             </button>
@@ -270,7 +270,7 @@ export default function CommunityPage() {
                             </button>
                         </div>
                     </article>))}
-                {hasMore && (<button onClick={() => setPage(p => p + 1)} disabled={loading} className="w-full py-3.5 text-xs font-bold text-muted-foreground hover:text-foreground bg-card border border-border/80 hover:border-primary/50 rounded-xl transition-all shadow-sm">
+                {hasMore && (<button onClick={() => setPage(p => p + 1)} disabled={loading} className="w-full py-3.5 text-xs font-bold text-muted-foreground hover:text-foreground bg-card border border-border/80 hover:border-foreground/20 rounded-xl transition-all shadow-sm">
                         {loading ? 'Đang tải thêm...' : 'Tải thêm bài viết'}
                     </button>)}
                 </>) : (<div className="text-center py-16 bg-card border border-dashed border-border rounded-2xl">
@@ -280,7 +280,7 @@ export default function CommunityPage() {
                 ? 'Không tìm thấy bài viết phù hợp với từ khóa.'
                 : 'Chưa có bài viết nào.'}
                     </h3>
-                    {searchTerm ? (<button type="button" onClick={() => setSearchInput('')} className="mt-3 text-xs font-bold text-primary hover:underline">
+                    {searchTerm ? (<button type="button" onClick={() => setSearchInput('')} className="mt-3 text-xs font-bold text-foreground/70 hover:text-foreground hover:underline">
                         Xóa tìm kiếm
                       </button>) : (<p className="text-xs text-muted-foreground max-w-sm mx-auto mt-2">
                         Hãy là người đầu tiên chia sẻ câu hỏi hoặc kinh nghiệm học tập với cộng đồng!
@@ -298,12 +298,12 @@ export default function CommunityPage() {
 
                 <div className="pt-4 border-t border-border/80 space-y-3">
                     <h3 className="font-bold text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                      <Flame size={14} className="text-primary"/> Chủ đề thịnh hành
+                      <Flame size={14} className="text-warning"/> Chủ đề thịnh hành
                     </h3>
                     <ul className="space-y-2">
                         {trendingTags.length > 0 ? trendingTags.map((tag, i) => (<li key={i}>
-                                <button type="button" onClick={() => handleTagClick(tag)} className="text-xs text-muted-foreground hover:text-primary transition-colors font-medium text-left flex items-center gap-1.5">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-primary/60 shrink-0"/>
+                                <button type="button" onClick={() => handleTagClick(tag)} className="text-xs text-muted-foreground hover:text-foreground transition-colors font-medium text-left flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-foreground/40 shrink-0"/>
                                     <span>{tag}</span>
                                 </button>
                             </li>)) : (<li className="text-xs text-muted-foreground italic">
@@ -314,13 +314,13 @@ export default function CommunityPage() {
 
                 <div className="pt-4 border-t border-border/80 space-y-3">
                     <h3 className="font-bold text-xs text-muted-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                      <Users size={14} className="text-primary"/> Nhóm học tập nổi bật
+                      <Users size={14} className="text-muted-foreground"/> Nhóm học tập nổi bật
                     </h3>
                     <div className="space-y-2">
                         {groups.length > 0 ? groups.slice(0, 5).map((group, i) => (<button type="button" key={group.id || i} className={`flex w-full items-center gap-2.5 p-2 rounded-xl text-left transition-all ${selectedGroupId === group.id
-                ? 'bg-primary/10 text-primary font-bold'
+                ? 'bg-secondary text-foreground font-bold'
                 : 'hover:bg-muted/50 text-muted-foreground hover:text-foreground'}`} onClick={() => handleGroupClick(group.id)}>
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${selectedGroupId === group.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'}`}>
+                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold ${selectedGroupId === group.id ? 'bg-foreground text-background' : 'bg-muted text-foreground'}`}>
                                     {(group.name || 'G')[0]}
                                 </div>
                                 <span className="text-xs font-medium truncate flex-1">{group.name}</span>
@@ -359,11 +359,11 @@ export default function CommunityPage() {
               {selectedPost.content}
             </p>
             {selectedPost.media_urls && selectedPost.media_urls.length > 0 && (<img src={selectedPost.media_urls[0]} alt={selectedPost.title} loading="lazy" className="h-56 w-full rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
-            {selectedPost.source_url && (<a href={selectedPost.source_url} target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-primary hover:underline">
+            {selectedPost.source_url && (<a href={selectedPost.source_url} target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-foreground/70 hover:text-foreground hover:underline">
                 Nguồn chính thức ↗
               </a>)}
             {selectedPost.group && (<p className="text-xs text-muted-foreground">
-                Đăng trong nhóm: <strong className="text-primary">{selectedPost.group.name}</strong>
+                Đăng trong nhóm: <strong className="text-foreground">{selectedPost.group.name}</strong>
               </p>)}
           </div>
         </DetailPopup>)}

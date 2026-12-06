@@ -6,13 +6,13 @@ import { BrainCircuit, RefreshCw, Search, BarChart3, AlertTriangle, FileText, Ta
 export const dynamic = 'force-dynamic';
 const QUALITY_COLORS: Record<string, string> = {
     success: 'bg-accent/20 text-accent border-accent/30',
-    partial: 'bg-primary/20 text-primary border-primary/30',
+    partial: 'bg-warning/20 text-warning border-warning/30',
     failed: 'bg-destructive/20 text-destructive border-destructive/30',
     unknown: 'bg-muted/40 text-foreground/60 border-border',
 };
 const QUALITY_ICONS: Record<string, React.ReactNode> = {
     success: <CheckCircle className="w-4 h-4 text-accent"/>,
-    partial: <HelpCircle className="w-4 h-4 text-primary"/>,
+    partial: <HelpCircle className="w-4 h-4 text-warning"/>,
     failed: <XCircle className="w-4 h-4 text-destructive"/>,
 };
 function QualityBadge({ status }: {
@@ -33,7 +33,7 @@ function QualityBar({ score }: {
     if (score < 0.3)
         color = 'bg-destructive';
     else if (score < 0.5)
-        color = 'bg-primary';
+        color = 'bg-warning';
     return (<div className="flex items-center gap-2">
       <div className="w-16 h-2 bg-border rounded-full overflow-hidden">
         <div className={`h-full ${color} transition-all`} style={{ width: `${pct}%` }}/>
@@ -77,7 +77,7 @@ export default function AdminQuestionGapsPage() {
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-primary flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
               <BrainCircuit className="w-8 h-8"/>
               Báo cáo Khoảng trống Tri thức AI
             </h1>
@@ -106,10 +106,10 @@ export default function AdminQuestionGapsPage() {
               </div>)}
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              <SummaryCard title="Tổng truy vấn" value={report.total_queries.toLocaleString('vi-VN')} icon={Search} color="text-primary" bg="bg-primary/10"/>
+              <SummaryCard title="Tổng truy vấn" value={report.total_queries.toLocaleString('vi-VN')} icon={Search} color="text-foreground/70" bg="bg-secondary"/>
               <SummaryCard title="Câu hỏi có khoảng trống" value={report.top_gaps?.length?.toLocaleString('vi-VN') || '0'} icon={AlertTriangle} color="text-destructive" bg="bg-destructive/10"/>
               <SummaryCard title="Chủ đề (cụm)" value={report.clusters?.length?.toLocaleString('vi-VN') || '0'} icon={Tag} color="text-accent" bg="bg-accent/10"/>
-              <SummaryCard title="Giới hạn phân tích" value={report.limit_applied?.toLocaleString('vi-VN') || '10,000'} icon={Database} color="text-primary" bg="bg-primary/10"/>
+              <SummaryCard title="Giới hạn phân tích" value={report.limit_applied?.toLocaleString('vi-VN') || '10,000'} icon={Database} color="text-foreground/70" bg="bg-secondary"/>
             </div>
 
             <div className="p-6 rounded-lg bg-card/30 border border-border">
@@ -192,7 +192,7 @@ function ClusterCard({ cluster }: ClusterCardProps) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-primary"/>
+          <TrendingUp className="w-4 h-4 text-muted-foreground"/>
           <span className="text-xs text-muted-foreground/60">cụm #{cluster.cluster_id}</span>
         </div>
       </div>
@@ -211,8 +211,8 @@ function ClusterCard({ cluster }: ClusterCardProps) {
       {cluster.recommended_docs && cluster.recommended_docs.length > 0 && (<div>
           <span className="text-xs text-muted-foreground/65 uppercase font-bold">Đề xuất tài liệu:</span>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
-            {cluster.recommended_docs.map((doc, i) => (<div key={i} className="p-3 rounded-lg bg-primary/5 border border-primary/20 flex items-start gap-2">
-                <FileText className="w-4 h-4 text-primary flex-shrink-0 mt-0.5"/>
+            {cluster.recommended_docs.map((doc, i) => (<div key={i} className="p-3 rounded-lg bg-primary/5 border border-border flex items-start gap-2">
+                <FileText className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-0.5"/>
                 <span className="text-sm">{doc}</span>
               </div>))}
           </div>

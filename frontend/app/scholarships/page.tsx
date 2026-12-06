@@ -189,7 +189,7 @@ export default function ScholarshipPage() {
               <X className="w-5 h-5"/>
             </button>
             <h3 className="text-2xl font-bold mb-2">Nộp hồ sơ ứng tuyển</h3>
-            <p className="text-sm text-primary/70 mb-6 font-bold">{selectedScholarship.title}</p>
+            <p className="text-sm text-foreground/70 mb-6 font-bold">{selectedScholarship.title}</p>
 
             <form onSubmit={handleApply} className="space-y-4">
               <div>
@@ -232,14 +232,14 @@ export default function ScholarshipPage() {
           Tải lên bảng điểm (PDF) để tự động kiểm tra học bổng
         </h3>
         <div className="flex items-center gap-3">
-          <label className="flex items-center justify-center gap-2 px-4 py-2 bg-primary/10 border border-primary/20 rounded-lg cursor-pointer hover:bg-primary/20 transition-colors text-sm font-medium">
-            <UploadCloud className="w-4 h-4 text-primary"/>
+          <label className="flex items-center justify-center gap-2 px-4 py-2 bg-secondary border border-border rounded-lg cursor-pointer hover:bg-muted transition-colors text-sm font-medium">
+            <UploadCloud className="w-4 h-4 text-foreground/70"/>
             {pdfUploading ? 'Đang xử lý...' : 'Chọn file PDF'}
             <input type="file" accept="application/pdf" onChange={handlePdfUpload} disabled={pdfUploading} className="hidden"/>
           </label>
-          {pdfUploading && <Loader2 className="w-4 h-4 animate-spin text-primary"/>}
+          {pdfUploading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground"/>}
           {pdfTranscript && (<div className="text-xs text-foreground/60">
-              GPA: <span className="font-bold text-primary">{pdfTranscript.gpa ?? 'N/A'}</span> |
+              GPA: <span className="font-bold text-foreground">{pdfTranscript.gpa ?? 'N/A'}</span> |
               Xếp loại: <span className="font-bold text-accent">{pdfTranscript.overall_grade || 'N/A'}</span>
               {pdfTranscript.courses.length > 0 && ` | ${pdfTranscript.courses.length} môn học`}
             </div>)}
@@ -264,27 +264,27 @@ export default function ScholarshipPage() {
             </Card>))}
         </div>) : filteredScholarships.length > 0 ? (<div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {paginatedScholarships.map(item => (<Card key={item.id} className="group flex h-full flex-col justify-between rounded-[22px] border border-border/80 bg-card p-5 shadow-orvel hover:shadow-pop transition-all hover:border-primary/50">
+            {paginatedScholarships.map(item => (<Card key={item.id} className="group flex h-full flex-col justify-between rounded-[22px] border border-border/80 bg-card p-5 shadow-orvel hover:shadow-pop transition-all hover:border-foreground/20">
                 <div>
                   {item.image_url && (<img src={item.image_url} alt={item.title} loading="lazy" className="mb-4 h-32 w-full rounded-[14px] object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-[14px] bg-primary/10 border border-primary/20 flex items-center justify-center text-lg font-bold text-primary shrink-0 shadow-xs">
+                      <div className="w-11 h-11 rounded-[14px] bg-secondary border border-border flex items-center justify-center text-lg font-bold text-foreground/70 shrink-0 shadow-xs">
                         {item.provider?.charAt(0) || 'S'}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs text-primary font-semibold truncate">
+                        <p className="text-xs text-foreground/70 font-semibold truncate">
                           {item.provider || 'Đang cập nhật'}
                         </p>
                         <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                          <MapPin className="w-3 h-3 text-primary"/> Toàn quốc
+                          <MapPin className="w-3 h-3 text-muted-foreground"/> Toàn quốc
                         </span>
                       </div>
                     </div>
                     <BookmarkButton targetType="scholarships" targetId={item.id} size="sm"/>
                   </div>
 
-                  <h3 onClick={() => setSelectedScholarshipDetail(item)} className="text-base font-bold line-clamp-2 text-foreground group-hover:text-primary transition-colors cursor-pointer leading-snug">
+                  <h3 onClick={() => setSelectedScholarshipDetail(item)} className="text-base font-bold line-clamp-2 text-foreground group-hover:text-foreground/70 transition-colors cursor-pointer leading-snug">
                     {item.title}
                   </h3>
                   <p className="mt-2 text-xs text-muted-foreground line-clamp-3 leading-relaxed">
@@ -297,7 +297,7 @@ export default function ScholarshipPage() {
                       {Number(item.value_amount).toLocaleString()} USD
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <Clock className="w-3 h-3 text-primary"/>
+                      <Clock className="w-3 h-3 text-muted-foreground"/>
                       {item.deadline && new Date(item.deadline).getTime() > 0
                     ? new Date(item.deadline).toLocaleDateString('vi-VN')
                     : 'Mở định kỳ'}
@@ -306,8 +306,8 @@ export default function ScholarshipPage() {
 
                   {eligibilityResult[item.id] && (<div className={`mt-3 p-2.5 rounded-xl border text-xs flex items-start gap-2 ${eligibilityResult[item.id].is_eligible
                         ? 'bg-accent/10 border-accent/20 text-accent'
-                        : 'bg-primary/10 border-primary/20 text-primary'}`}>
-                      {eligibilityResult[item.id].is_eligible ? (<CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5"/>) : (<AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5"/>)}
+                        : 'bg-secondary border-border text-foreground/70'}`}>
+                      {eligibilityResult[item.id].is_eligible ? (<CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5"/>) : (<AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-muted-foreground"/>)}
                       <span className="font-medium text-[11px] leading-tight">
                         {eligibilityResult[item.id].message}
                       </span>
@@ -346,7 +346,7 @@ export default function ScholarshipPage() {
                 <span>{Number(selectedScholarshipDetail.value_amount).toLocaleString()} USD</span>
               </div>
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-primary"/>
+                <Clock className="w-4 h-4 text-muted-foreground"/>
                 <span className="font-medium">Hạn nộp:</span>
                 <span>
                   {selectedScholarshipDetail.deadline &&
@@ -356,7 +356,7 @@ export default function ScholarshipPage() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-primary"/>
+                <MapPin className="w-4 h-4 text-muted-foreground"/>
                 <span className="font-medium">Phạm vi:</span>
                 <span>Toàn quốc</span>
               </div>
@@ -372,7 +372,7 @@ export default function ScholarshipPage() {
             </div>
 
             {selectedScholarshipDetail.apply_url && (<div className="text-xs text-muted-foreground/60 pt-2 border-t border-border">
-                <a href={selectedScholarshipDetail.apply_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                <a href={selectedScholarshipDetail.apply_url} target="_blank" rel="noopener noreferrer" className="text-foreground/70 hover:text-foreground hover:underline inline-flex items-center gap-1">
                   Nguồn chính thức ↗ <ExternalLink className="w-3 h-3"/>
                 </a>
               </div>)}

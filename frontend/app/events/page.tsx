@@ -68,22 +68,22 @@ export default function EventsListPage() {
                     <BookmarkButton targetType="event" targetId={event.id} size="sm" className="absolute top-3 right-3 z-10"/>
                   </div>
                   <CardHeader>
-                    <CardTitle className="min-h-[2.75rem] text-base line-clamp-2 group-hover:text-primary transition-colors">
+                    <CardTitle className="min-h-[2.75rem] text-base line-clamp-2 group-hover:text-foreground/70 transition-colors">
                       {event.title}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="flex flex-1 flex-col space-y-2 text-sm text-foreground/60">
                     <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-primary"/>
+                      <Calendar className="w-4 h-4 text-muted-foreground"/>
                       {startDate.toLocaleDateString('vi-VN')} ·{' '}
                       {startDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                     </div>
                     <div className="flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-primary"/>
+                      <MapPin className="w-4 h-4 text-muted-foreground"/>
                       <span className="line-clamp-1">{event.location}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-primary"/>
+                      <Users className="w-4 h-4 text-muted-foreground"/>
                       {event.registered_count}/{capacity} người tham gia
                     </div>
 
@@ -94,10 +94,10 @@ export default function EventsListPage() {
                       <span className="text-foreground/40">chỗ trống</span>
                     </div>
                     <div className="h-1.5 w-full bg-foreground/10 rounded-full overflow-hidden">
-                      <div className={`h-full transition-all ${progress >= 90 ? 'bg-destructive' : 'bg-primary'}`} style={{ width: `${progress}%` }}/>
+                      <div className={`h-full transition-all ${progress >= 90 ? 'bg-destructive' : 'bg-foreground/50'}`} style={{ width: `${progress}%` }}/>
                     </div>
 
-                    <div className="mt-auto flex items-center justify-between pt-2 text-xs font-medium text-primary">
+                    <div className="mt-auto flex items-center justify-between pt-2 text-xs font-medium text-foreground/70">
                       CHI TIẾT <ArrowRight className="w-3 h-3"/>
                     </div>
                   </CardContent>
@@ -112,7 +112,7 @@ export default function EventsListPage() {
             <Thumb src={selectedEvent.image_url} fallbackSrc={eventIllustration(selectedEvent.type, selectedEvent.title)} alt={selectedEvent.title} aspect="16/10" className="rounded-lg"/>
             <div className="space-y-2 text-xs">
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-primary"/>
+                <Calendar className="w-4 h-4 text-muted-foreground"/>
                 <span className="font-medium">Thời gian:</span>
                 <span>
                   {new Date(selectedEvent.start_date).toLocaleDateString("vi-VN")}{" "}
@@ -130,7 +130,7 @@ export default function EventsListPage() {
                 <span>{selectedEvent.location || "Chưa cập nhật"}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-primary"/>
+                <Users className="w-4 h-4 text-muted-foreground"/>
                 <span className="font-medium">Sức chứa:</span>
                 <span>
                   {(Number(selectedEvent.registered_count) || 0)}/
@@ -142,7 +142,7 @@ export default function EventsListPage() {
                 {selectedEvent.description}
               </p>)}
             {(selectedEvent as any).apply_url && (<div className="pt-2 border-t border-border">
-                <a href={(selectedEvent as any).apply_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 text-xs font-medium">
+                <a href={(selectedEvent as any).apply_url} target="_blank" rel="noopener noreferrer" className="text-foreground/70 hover:text-foreground hover:underline inline-flex items-center gap-1 text-xs font-medium">
                   Đăng ký sự kiện <ExternalLink className="w-3 h-3"/>
                 </a>
               </div>)}

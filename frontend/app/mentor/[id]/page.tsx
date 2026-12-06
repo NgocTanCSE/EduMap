@@ -92,8 +92,8 @@ export default function MentorDetailPage() {
                 <div>
                   <h1 className="h1-page mb-2">{mentor.user?.full_name}</h1>
                   <div className="flex items-center gap-4 text-sm font-bold text-muted-foreground/60">
-                    <span className="flex items-center gap-1.5"><Briefcase size={16} className="text-primary/70"/> {mentor.experience_years} năm kinh nghiệm</span>
-                    <span className="flex items-center gap-1.5"><Star size={16} className="text-primary fill-current"/> {mentor.rating_avg} Rating</span>
+                    <span className="flex items-center gap-1.5"><Briefcase size={16} className="text-muted-foreground"/> {mentor.experience_years} năm kinh nghiệm</span>
+                    <span className="flex items-center gap-1.5"><Star size={16} className="text-warning fill-current"/> {mentor.rating_avg} Rating</span>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -123,7 +123,7 @@ export default function MentorDetailPage() {
                         ? 'bg-card/40 border-border text-foreground/40 cursor-not-allowed line-through'
                         : selectedSlot?.start === slot.start
                             ? 'bg-primary border-primary text-primary-foreground shadow-lg'
-                            : 'bg-card border-border text-foreground hover:border-primary hover:bg-muted/30'}`}>
+                            : 'bg-card border-border text-foreground hover:border-foreground/30 hover:bg-muted/30'}`}>
                         {slot.start} - {slot.end}
                       </button>))}
                   </div>) : (<p className="text-sm text-muted-foreground italic text-center py-4">Mentor hiện không có khung giờ rảnh nào hôm nay.</p>)}

@@ -268,8 +268,8 @@ export default function AIChatPage() {
       <div className="flex items-center justify-between mb-3 px-4 py-3 sm:px-5 sm:py-3.5 bg-card border border-border/80 rounded-2xl shadow-sm">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className="bg-primary/10 border border-primary/25 p-2 rounded-xl">
-              <Bot className="w-5 h-5 text-primary"/>
+            <div className="bg-secondary border border-border p-2 rounded-xl">
+              <Bot className="w-5 h-5 text-foreground/70"/>
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-accent ring-2 ring-card"/>
           </div>
@@ -287,7 +287,7 @@ export default function AIChatPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          {isFetchingHistory && <Loader2 className="w-4 h-4 animate-spin text-primary mr-1"/>}
+          {isFetchingHistory && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground mr-1"/>}
           <Button onClick={handleClearChat} variant="ghost" size="sm" className="h-9 px-3 rounded-xl text-xs font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors" title="Làm mới cuộc trò chuyện">
             <Trash2 className="w-3.5 h-3.5 mr-1.5"/> Làm mới
           </Button>
@@ -297,34 +297,34 @@ export default function AIChatPage() {
       <ScrollArea className="flex-1 pr-3">
         <div className="space-y-5 pb-4 max-w-4xl mx-auto">
           {messages.map((m, i) => (<div key={i} className={`flex gap-3 sm:gap-4 ${m.role === 'user' ? 'flex-row-reverse' : ''} animate-in fade-in duration-200`}>
-              <div className={`h-9 w-9 rounded-full border shrink-0 flex items-center justify-center ${m.role === 'user' ? 'border-primary/40 bg-primary/20 text-primary' : 'border-border bg-card text-primary shadow-xs'}`}>
-                {m.role === 'user' ? <User className="w-4 h-4 text-primary"/> : <Bot className="w-4 h-4 text-primary"/>}
+              <div className={`h-9 w-9 rounded-full border shrink-0 flex items-center justify-center ${m.role === 'user' ? 'border-border bg-secondary text-foreground' : 'border-border bg-card text-muted-foreground shadow-xs'}`}>
+                {m.role === 'user' ? <User className="w-4 h-4 text-foreground"/> : <Bot className="w-4 h-4 text-muted-foreground"/>}
               </div>
 
               <div className={`flex flex-col gap-1.5 max-w-[85%] sm:max-w-[78%] ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                 <div className={`p-4 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-sm ${m.role === 'user'
-                ? 'bg-primary text-primary-foreground rounded-tr-xs font-medium'
+                ? 'bg-secondary text-foreground border border-border rounded-tr-xs font-medium'
                 : m.isError
                     ? 'bg-destructive/10 border border-destructive/30 text-destructive rounded-tl-xs'
                     : 'bg-card border border-border/80 text-foreground rounded-tl-xs'}`}>
                   {m.content === '' && m.isStreaming ? (<div className="flex items-center gap-1.5 py-1 px-1">
-                      <span className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                      <span className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                      <span className="w-2 h-2 bg-primary rounded-full animate-bounce"></span>
+                      <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                      <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                      <span className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce"></span>
                     </div>) : (<>
                       <div className="whitespace-pre-wrap">{m.content}</div>
-                      {m.isStreaming && (<span className="inline-block w-1.5 h-3.5 bg-primary rounded-xs animate-pulse ml-1 align-middle"></span>)}
+                      {m.isStreaming && (<span className="inline-block w-1.5 h-3.5 bg-muted-foreground rounded-xs animate-pulse ml-1 align-middle"></span>)}
                     </>)}
                 </div>
 
                 
                 {m.role === 'assistant' && m.sources && m.sources.length > 0 && !m.isStreaming && (<div className="mt-1 flex flex-col gap-1.5 w-full">
                     <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1">
-                      <BookOpen size={11} className="text-primary"/> Nguồn trích dẫn học thuật
+                      <BookOpen size={11} className="text-muted-foreground"/> Nguồn trích dẫn học thuật
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {m.sources.map((s: any, idx: number) => (<div key={idx} className="bg-muted/70 border border-border/70 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-[11px] text-foreground/80 hover:border-primary/40 transition-colors">
-                          <span className="w-1.5 h-1.5 rounded-full bg-primary"/>
+                      {m.sources.map((s: any, idx: number) => (<div key={idx} className="bg-muted/70 border border-border/70 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-[11px] text-foreground/80 hover:border-foreground/20 transition-colors">
+                          <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground"/>
                           <span className="truncate max-w-[200px] font-medium">{s.title || "Tài liệu EduMap"}</span>
                         </div>))}
                     </div>
@@ -339,16 +339,16 @@ export default function AIChatPage() {
           
           {messages.length <= 1 && (<div className="mt-6 pt-4 border-t border-border/60">
               <p className="text-xs font-semibold text-muted-foreground mb-3 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-primary"/> Gợi ý câu hỏi phổ biến:
+                <Sparkles className="w-3.5 h-3.5 text-muted-foreground"/> Gợi ý câu hỏi phổ biến:
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {SUGGESTIONS.map((item, idx) => {
                 const Icon = item.icon;
-                return (<button key={idx} onClick={() => sendMessageWithText(item.text)} className="text-left p-3 rounded-xl bg-card border border-border/80 hover:border-primary/60 hover:bg-primary/5 transition-all flex items-start gap-2.5 group">
-                      <div className="p-1.5 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0 mt-0.5">
+                return (<button key={idx} onClick={() => sendMessageWithText(item.text)} className="text-left p-3 rounded-xl bg-card border border-border/80 hover:border-foreground/30 hover:bg-secondary/40 transition-all flex items-start gap-2.5 group">
+                      <div className="p-1.5 rounded-lg bg-secondary text-foreground/70 group-hover:bg-muted group-hover:text-foreground transition-colors shrink-0 mt-0.5">
                         <Icon className="w-3.5 h-3.5"/>
                       </div>
-                      <span className="text-xs text-foreground/90 font-medium group-hover:text-primary transition-colors">
+                      <span className="text-xs text-foreground/90 font-medium group-hover:text-foreground transition-colors">
                         {item.text}
                       </span>
                     </button>);
@@ -362,7 +362,7 @@ export default function AIChatPage() {
 
       
       <div className="max-w-4xl w-full mx-auto mt-2">
-        <div className="flex items-center gap-2 p-2 bg-card border border-border/80 rounded-2xl shadow-sm focus-within:border-primary transition-all">
+        <div className="flex items-center gap-2 p-2 bg-card border border-border/80 rounded-2xl shadow-sm focus-within:border-foreground/30 transition-all">
           <Input placeholder={isLoading ? "AI đang suy nghĩ và tổng hợp kiến thức..." : "Nhập câu hỏi của bạn về trường học, học bổng hoặc hướng nghiệp..."} value={input} disabled={isLoading} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()} className="flex-1 bg-transparent border-0 shadow-none focus-visible:ring-0 text-xs sm:text-sm h-10 px-3 placeholder:text-muted-foreground"/>
 
           <Button onClick={toggleVoiceRecording} disabled={isLoading} type="button" variant="ghost" size="sm" className={`shrink-0 h-9 w-9 p-0 rounded-xl transition-all ${isVoiceRecording

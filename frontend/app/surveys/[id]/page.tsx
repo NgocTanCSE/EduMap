@@ -96,7 +96,7 @@ export default function TakeSurveyPage({ params }: {
                     </Link>
                 </div>
             </div>) : (<>
-                <div className="bg-card border border-primary/20 rounded-lg p-8 md:p-6 relative overflow-hidden">
+                <div className="bg-card border border-border rounded-lg p-8 md:p-6 relative overflow-hidden">
                     <div className="relative z-10">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/20 text-accent text-[10px] font-bold uppercase tracking-widest mb-4 border border-accent/30">
                             Khảo sát

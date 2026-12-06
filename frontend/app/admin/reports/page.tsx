@@ -28,7 +28,7 @@ export default function AdminAuditLogsPage() {
 
         <div className="flex flex-wrap gap-3 justify-between items-end">
           <div>
-            <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-primary">
+            <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-foreground">
               <Activity className="w-6 h-6 sm:w-8 sm:h-8 shrink-0"/>
               Nhật ký Hoạt động
             </h1>
@@ -69,7 +69,7 @@ export default function AdminAuditLogsPage() {
                         </div>
                       </td>
                       <td className="p-3 sm:p-6">
-                        <span className="px-2 py-1 rounded bg-primary/10 text-primary text-[10px] font-bold border border-primary/20">
+                        <span className="px-2 py-1 rounded bg-secondary text-foreground/70 text-[10px] font-bold border border-border">
                           {log.action}
                         </span>
                       </td>

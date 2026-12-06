@@ -110,7 +110,7 @@ export default function KnowledgeGraphPage() {
     };
     if (authLoading || !user) {
         return (<div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary"/>
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
       </div>);
     }
     return (<ContentShell>
@@ -137,7 +137,7 @@ export default function KnowledgeGraphPage() {
                       {p.description}
                     </p>)}
                 </div>
-                {p.url && (<a href={p.url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline flex items-center gap-1">
+                {p.url && (<a href={p.url} target="_blank" rel="noopener noreferrer" className="text-sm text-foreground/70 hover:text-foreground hover:underline flex items-center gap-1">
                     <ExternalLink className="h-3 w-3"/>
                     Nguồn
                   </a>)}
@@ -149,7 +149,7 @@ export default function KnowledgeGraphPage() {
         <div className="lg:col-span-2">
           <Card className="p-4 h-[600px] relative">
             {loading ? (<div className="flex h-full w-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-primary"/>
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
                 <span className="ml-2 text-muted-foreground">Đang tải knowledge graph...</span>
               </div>) : graph.nodes.length === 0 ? (<div className="flex h-full w-full items-center justify-center text-center">
                 <Network className="h-12 w-12 text-muted-foreground/45 mb-2"/>
@@ -190,7 +190,7 @@ export default function KnowledgeGraphPage() {
                   {selectedNode.description || ""}
                 </p>)}
 
-              {selectedNode.url && (<a href={selectedNode.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-sm text-primary hover:underline">
+              {selectedNode.url && (<a href={selectedNode.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-sm text-foreground/70 hover:text-foreground hover:underline">
                   <ExternalLink className="inline h-3 w-3"/>
                   Truy cập nguồn chính thức
                 </a>)}

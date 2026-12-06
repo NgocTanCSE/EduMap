@@ -183,7 +183,7 @@ export default function CreateEventPage() {
         <div className="space-y-5 lg:col-span-2">
           <div className="rounded-xl border border-border bg-card p-4">
             <div className="mb-3 flex items-center gap-2 label-form">
-              <ImageIcon className="h-4 w-4 text-primary"/> Ảnh bìa sự kiện
+              <ImageIcon className="h-4 w-4 text-muted-foreground"/> Ảnh bìa sự kiện
             </div>
             <div className="mb-4 overflow-hidden rounded-lg border border-border">
               <img src={preview} alt="Ảnh bìa sự kiện" className="aspect-[16/9] w-full object-cover"/>

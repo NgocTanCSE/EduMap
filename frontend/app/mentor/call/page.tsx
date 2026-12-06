@@ -139,8 +139,8 @@ export default function VideoCallPage() {
 
           {isConnected ? (<video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover"/>) : (<div className="absolute inset-0 flex items-center justify-center">
               <div className="text-center">
-                <div className="w-24 h-24 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center mb-4 mx-auto">
-                  <Users className="w-10 h-10 text-primary/70"/>
+                <div className="w-24 h-24 rounded-full bg-secondary border border-border flex items-center justify-center mb-4 mx-auto">
+                  <Users className="w-10 h-10 text-foreground/70"/>
                 </div>
                 <p className="text-xl font-bold text-foreground/80">Mentor: Nguyễn Văn A</p>
                 <p className="text-sm text-muted-foreground/60 mt-1">Đang chờ kết nối...</p>
@@ -148,7 +148,7 @@ export default function VideoCallPage() {
             </div>)}
 
           <div className="absolute bottom-6 left-6 p-3 rounded-xl bg-card/40 border border-border flex items-center gap-2">
-            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-primary' : 'bg-destructive animate-pulse'}`}/>
+            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-success' : 'bg-destructive animate-pulse'}`}/>
             <span className="text-xs font-medium text-foreground/80">{formatDuration(callDuration)}</span>
           </div>
 
@@ -178,15 +178,15 @@ export default function VideoCallPage() {
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {chatMessages.map((msg, idx) => (<div key={idx} className={`flex flex-col ${msg.sender === 'Bạn' ? 'items-end' : 'items-start'}`}>
                   <span className="text-[10px] text-muted-foreground/60 mb-1">{msg.sender}</span>
-                  <div className={`p-2 rounded-xl max-w-[80%] ${msg.sender === 'Bạn' ? 'bg-primary/20 text-primary' : 'bg-card/20 text-foreground/80'}`}>
+                  <div className={`p-2 rounded-xl max-w-[80%] ${msg.sender === 'Bạn' ? 'bg-secondary text-foreground' : 'bg-card/20 text-foreground/80'}`}>
                     <p className="text-xs">{msg.message}</p>
                   </div>
                 </div>))}
             </div>
             <div className="p-4 border-t border-border">
               <div className="flex gap-2">
-                <input type="text" value={newMessage} onChange={(e) => setNewMessage(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && sendMessage()} placeholder="Nhập tin nhắn..." className="flex-1 bg-card/20 border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder-white/40 focus:outline-none focus:border-primary/50"/>
-                <button onClick={sendMessage} className="p-2 rounded-xl bg-primary/20 text-primary/70 hover:bg-primary/30">
+                <input type="text" value={newMessage} onChange={(e) => setNewMessage(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && sendMessage()} placeholder="Nhập tin nhắn..." className="flex-1 bg-card/20 border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder-white/40 focus:outline-none focus:border-foreground/30"/>
+                <button onClick={sendMessage} className="p-2 rounded-xl bg-secondary text-foreground/70 hover:bg-muted">
                   <MessageCircle className="w-4 h-4"/>
                 </button>
               </div>
@@ -212,11 +212,11 @@ export default function VideoCallPage() {
             {isCamOn ? <Video className="w-6 h-6"/> : <VideoOff className="w-6 h-6"/>}
           </button>
 
-          <button onClick={toggleScreenShare} className={`p-4 rounded-lg border transition-all ${isScreenSharing ? 'bg-primary/20 border-primary/30 text-primary/70' : 'bg-card border-border text-foreground hover:bg-card'}`}>
+          <button onClick={toggleScreenShare} className={`p-4 rounded-lg border transition-all ${isScreenSharing ? 'bg-secondary border-foreground/30 text-foreground' : 'bg-card border-border text-foreground hover:bg-card'}`}>
             {isScreenSharing ? <MonitorOff className="w-6 h-6"/> : <Monitor className="w-6 h-6"/>}
           </button>
 
-          <button onClick={() => setShowChat(!showChat)} className={`p-4 rounded-lg border transition-all ${showChat ? 'bg-primary/20 border-primary/30 text-primary/70' : 'bg-card border-border text-foreground hover:bg-card'}`}>
+          <button onClick={() => setShowChat(!showChat)} className={`p-4 rounded-lg border transition-all ${showChat ? 'bg-secondary border-foreground/30 text-foreground' : 'bg-card border-border text-foreground hover:bg-card'}`}>
             <MessageCircle className="w-6 h-6"/>
           </button>
 

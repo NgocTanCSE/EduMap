@@ -158,7 +158,7 @@ function StatusPill({ status }: { status?: string | null }) {
     const key = (status || "unknown").toLowerCase();
     const tone =
         key === "active" || key === "upcoming"
-            ? "bg-primary/10 text-primary border-primary/30"
+            ? "bg-success/10 text-success border-success/30"
             : key === "closed" || key === "ended" || key === "cancelled"
                 ? "bg-destructive/10 text-destructive border-destructive/30"
                 : key === "completed"
@@ -437,7 +437,7 @@ function SchoolConsolePageInner() {
         return (
             <ContentShell>
                 <div className="card-surface mx-auto max-w-xl space-y-4 p-6 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-background text-primary">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/70">
                         <SchoolIcon className="h-6 w-6" />
                     </div>
                     <h1 className="h2-section">Bạn không có quyền truy cập trang này.</h1>
@@ -569,7 +569,7 @@ function SchoolConsolePageInner() {
                                                             href={row.apply_url}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                                                            className="inline-flex items-center gap-1 text-[11px] text-foreground/70 hover:text-foreground hover:underline"
                                                         >
                                                             Nguồn chính thức <ExternalLink className="h-3 w-3" />
                                                         </a>
@@ -932,7 +932,7 @@ function SchoolConsolePageInner() {
 
 export default function SchoolConsolePage() {
     return (
-        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
             <SchoolConsolePageInner />
         </Suspense>
     );

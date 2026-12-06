@@ -54,7 +54,7 @@ export function DashboardContent({ variant = "page" }: {
     if (!isLoggedIn || !user) {
         return (<div className={isDrawer ? "p-5" : "flex min-h-[80vh] w-full items-center justify-center px-4 py-8"}>
         <div className="w-full max-w-lg rounded-[22px] border border-border/80 bg-card p-8 text-center shadow-orvel">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary text-foreground/70">
             <User className="h-7 w-7"/>
           </div>
           <h1 className="mt-5 text-2xl font-bold tracking-tight text-foreground">Chào mừng bạn đến với EduMap!</h1>
@@ -143,7 +143,7 @@ export function DashboardContent({ variant = "page" }: {
             <div className={`flex items-start justify-between gap-4 pb-6 border-b border-border/60 ${isDrawer ? "flex-col" : "flex-col sm:flex-row sm:items-center"}`}>
               <div className="flex items-center gap-4">
                 <div className="relative">
-                  <img src={user.avatar_url || avatarFallback(user.fullName)} onError={onImageError(avatarFallback(user.fullName))} alt={user.fullName} className="h-16 w-16 shrink-0 rounded-2xl border-2 border-primary/20 object-cover shadow-sm"/>
+                  <img src={user.avatar_url || avatarFallback(user.fullName)} onError={onImageError(avatarFallback(user.fullName))} alt={user.fullName} className="h-16 w-16 shrink-0 rounded-2xl border-2 border-border object-cover shadow-sm"/>
                   <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-card bg-success"/>
                 </div>
                 <div>
@@ -153,7 +153,7 @@ export function DashboardContent({ variant = "page" }: {
                     <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success border border-success/20">
                       ● Đang hoạt động
                     </span>
-                    {user.role && (<span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-primary border border-primary/20">
+                    {user.role && (<span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-foreground/70 border border-border">
                         <ShieldCheck className="h-3 w-3"/> {user.role}
                       </span>)}
                   </div>
@@ -177,7 +177,7 @@ export function DashboardContent({ variant = "page" }: {
               <div className="rounded-xl border border-border/60 bg-secondary/30 p-3.5 space-y-1">
                 <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Khu vực học tập</span>
                 <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4 text-primary"/> TP. Biên Hòa, Tỉnh Đồng Nai
+                  <MapPin className="h-4 w-4 text-muted-foreground"/> TP. Biên Hòa, Tỉnh Đồng Nai
                 </p>
               </div>
               <div className="rounded-xl border border-border/60 bg-secondary/30 p-3.5 space-y-1">
@@ -207,7 +207,7 @@ export function DashboardContent({ variant = "page" }: {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Thẻ thông hành học tập</span>
                 <h3 className="text-sm font-bold text-foreground">EduMap Digital Pass</h3>
               </div>
-              <span className="rounded-full bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold px-2 py-0.5">
+              <span className="rounded-full bg-secondary text-foreground/70 border border-border text-[10px] font-bold px-2 py-0.5">
                 Đã xác thực
               </span>
             </div>
@@ -217,12 +217,12 @@ export function DashboardContent({ variant = "page" }: {
               <div className="absolute -right-8 -bottom-8 w-32 h-32 rounded-full bg-primary/5 pointer-events-none"/>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
-                  <div className="h-7 w-7 rounded-lg bg-primary/20 flex items-center justify-center text-primary font-bold text-xs">
+                  <div className="h-7 w-7 rounded-lg bg-secondary flex items-center justify-center text-foreground/70 font-bold text-xs">
                     ED
                   </div>
                   <span className="text-xs font-bold tracking-tight text-foreground">EduMap Biên Hòa</span>
                 </div>
-                <div className="h-5 w-8 rounded bg-primary/20 border border-primary/40 flex items-center justify-center text-[10px] font-mono font-bold text-primary">
+                <div className="h-5 w-8 rounded bg-secondary border border-border flex items-center justify-center text-[10px] font-mono font-bold text-foreground/70">
                   CHIP
                 </div>
               </div>
@@ -260,7 +260,7 @@ export function DashboardContent({ variant = "page" }: {
             return (<div key={s.title} className="rounded-xl border border-border/60 bg-secondary/40 p-3.5 transition-all hover:bg-secondary/70">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-muted-foreground">{s.title}</span>
-                      <div className="h-7 w-7 rounded-lg bg-card flex items-center justify-center text-primary shadow-xs">
+                      <div className="h-7 w-7 rounded-lg bg-card flex items-center justify-center text-foreground/70 shadow-xs">
                         <Icon className="h-3.5 w-3.5"/>
                       </div>
                     </div>
@@ -281,7 +281,7 @@ export function DashboardContent({ variant = "page" }: {
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                <div className="h-8 w-8 rounded-xl bg-secondary flex items-center justify-center text-foreground/70">
                   <Calendar className="h-4 w-4"/>
                 </div>
                 <div>
@@ -307,7 +307,7 @@ export function DashboardContent({ variant = "page" }: {
                 {mentoring.map((m: any) => (<li key={m.id} className="flex items-center justify-between rounded-xl border border-border/70 bg-secondary/40 p-3.5 transition-colors hover:bg-secondary/70">
                     <div className="flex items-center gap-3">
                       <div className="h-10 w-10 rounded-lg bg-card flex flex-col items-center justify-center border border-border/60 text-center">
-                        <span className="text-[10px] font-bold uppercase text-primary">Buổi</span>
+                        <span className="text-[10px] font-bold uppercase text-muted-foreground">Buổi</span>
                         <span className="text-xs font-extrabold text-foreground">1:1</span>
                       </div>
                       <div>
@@ -330,7 +330,7 @@ export function DashboardContent({ variant = "page" }: {
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                <div className="h-8 w-8 rounded-xl bg-secondary flex items-center justify-center text-foreground/70">
                   <Sparkles className="h-4 w-4"/>
                 </div>
                 <div>
@@ -338,7 +338,7 @@ export function DashboardContent({ variant = "page" }: {
                   <p className="text-xs text-muted-foreground">Gợi ý lộ trình cá nhân hóa</p>
                 </div>
               </div>
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary border border-primary/20">
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-foreground/70 border border-border">
                 AI Agent
               </span>
             </div>

@@ -63,7 +63,7 @@ export function PersonalNotifications() {
             Cập nhật mới nhất từ EduMap.
           </p>
         </div>
-        {!loadError && unread > 0 && (<span className="self-start rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+        {!loadError && unread > 0 && (<span className="self-start rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold text-foreground/70">
             {unread} chưa đọc
           </span>)}
       </div>

@@ -49,8 +49,8 @@ function CareerDashboard() {
     };
     return (<div className="w-full mx-auto space-y-12">
       {!loading && !authService.isLoggedIn() && (<section className="bg-card border border-border rounded-xl p-8 text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto">
-            <UserCircle size={32} className="text-primary"/>
+          <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mx-auto">
+            <UserCircle size={32} className="text-foreground/70"/>
           </div>
           <h2 className="text-xl font-semibold">Kết nối để xem tiến trình sự nghiệp</h2>
           <p className="text-sm text-muted-foreground/60 max-w-md mx-auto">
@@ -65,7 +65,7 @@ function CareerDashboard() {
             Đăng nhập ngay
           </button>
           <div className="pt-4">
-            <a href="/career/jobs" className="text-sm font-semibold text-primary hover:underline">
+            <a href="/career/jobs" className="text-sm font-semibold text-foreground/70 hover:underline">
               Khám phá tất cả việc làm (không cần đăng nhập)
             </a>
           </div>
@@ -73,7 +73,7 @@ function CareerDashboard() {
       <section className="rounded-[22px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel">
         <div className="space-y-5">
           <h1 className="text-2xl font-semibold tracking-tight">
-            Khởi động <span className="text-primary">lộ trình nghề nghiệp</span> của bạn
+            Khởi động <span className="text-foreground/70">lộ trình nghề nghiệp</span> của bạn
           </h1>
           <div className="flex flex-wrap gap-4 pt-4">
             <a href="/career/jobs" className="bg-card text-foreground px-8 py-4 rounded-lg font-semibold flex items-center gap-2 hover:bg-muted transition-all">
@@ -88,8 +88,8 @@ function CareerDashboard() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {loading ? (<><StatSkeleton /><StatSkeleton /><StatSkeleton /></>) : [
-            { label: 'Kỹ năng đã có', value: stats.skillsCount, color: 'text-primary/70', icon: Rocket },
-            { label: 'Mục tiêu nghề nghiệp', value: stats.aspirationsCount, color: 'text-primary/70', icon: Target },
+            { label: 'Kỹ năng đã có', value: stats.skillsCount, color: 'text-foreground/70', icon: Rocket },
+            { label: 'Mục tiêu nghề nghiệp', value: stats.aspirationsCount, color: 'text-foreground/70', icon: Target },
             { label: 'Hồ sơ đã nộp', value: stats.applicationsCount, color: 'text-primary', icon: Briefcase }
         ].map((stat, i) => (<div key={i} className="rounded-[22px] border border-border/80 bg-card p-6 shadow-orvel flex items-center justify-between transition-all hover:-translate-y-0.5 hover:shadow-pop">
             <div className="space-y-1">
@@ -103,14 +103,14 @@ function CareerDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         <section className="space-y-6">
           <div className="flex items-center gap-2 text-2xl font-bold">
-            <Sparkles className="text-primary/70"/>
+            <Sparkles className="text-muted-foreground"/>
             <h2>Lộ trình AI gợi ý</h2>
           </div>
           <div className="space-y-4">
             {loading ? (<><CardSkeleton /><CardSkeleton /></>) : suggestions.length > 0 ? suggestions.map((s: any) => (<a key={s.career_id ?? s.title} href="/career/roadmap" className="block">
-                <div className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5 flex items-center justify-between group hover:border-primary/40 hover:bg-secondary/30 transition-all shadow-xs">
+                <div className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5 flex items-center justify-between group hover:border-foreground/20 hover:bg-secondary/30 transition-all shadow-xs">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary/70 font-bold border border-primary/20 text-xs">
+                    <div className="w-12 h-12 bg-secondary rounded-xl flex items-center justify-center text-foreground/70 font-bold border border-border text-xs">
                       {s.match_score !== undefined ? `${s.match_score}%` : 'N/A'}
                     </div>
                     <div>
@@ -118,7 +118,7 @@ function CareerDashboard() {
                       <p className="text-xs text-muted-foreground">{s.field}</p>
                     </div>
                   </div>
-                  <ChevronRight className="text-muted-foreground group-hover:text-primary/70 transition-colors"/>
+                  <ChevronRight className="text-muted-foreground group-hover:text-foreground/70 transition-colors"/>
                 </div>
               </a>)) : (<div className="bg-card/30 border border-dashed border-border p-10 rounded-lg text-center">
                 <p className="text-muted-foreground italic">Chưa có gợi ý. Cập nhật hồ sơ để AI đề xuất lộ trình phù hợp.</p>
@@ -128,14 +128,14 @@ function CareerDashboard() {
 
         <section className="space-y-6">
           <div className="flex items-center gap-2 text-2xl font-bold">
-            <TrendingUp className="text-primary/70"/>
+            <TrendingUp className="text-muted-foreground"/>
             <h2>Cơ hội mới nhất</h2>
           </div>
           <div className="space-y-4">
             {loading ? (<><CardSkeleton /><CardSkeleton /></>) : latestJobs.length > 0 ? latestJobs.map((job: any) => (<a key={job.id} href={`/career/jobs/${job.id}`} className="block">
-                <div className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5 flex items-center justify-between group hover:border-primary/40 hover:bg-secondary/30 transition-all shadow-xs">
+                <div className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5 flex items-center justify-between group hover:border-foreground/20 hover:bg-secondary/30 transition-all shadow-xs">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
+                    <div className="w-12 h-12 bg-secondary rounded-xl flex items-center justify-center text-foreground/70">
                       <Briefcase size={20}/>
                     </div>
                     <div>
@@ -143,7 +143,7 @@ function CareerDashboard() {
                       <p className="text-xs text-muted-foreground">{job.company_name} • {job.location}</p>
                     </div>
                   </div>
-                  <ChevronRight className="text-muted-foreground group-hover:text-primary/70 transition-colors"/>
+                  <ChevronRight className="text-muted-foreground group-hover:text-foreground/70 transition-colors"/>
                 </div>
               </a>)) : (<div className="bg-card/30 border border-dashed border-border p-10 rounded-lg text-center">
                 <p className="text-muted-foreground italic">Hiện chưa có tin tuyển dụng mới.</p>

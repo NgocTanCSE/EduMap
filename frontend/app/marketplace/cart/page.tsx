@@ -135,8 +135,8 @@ export default function CartPage() {
         <div className="mx-auto w-full max-w-3xl space-y-6">
           <MarketplaceNav />
           <div className="rounded-lg border border-border bg-card p-8 text-center sm:p-10">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-primary/20">
-              <CheckCircle2 className="h-10 w-10 text-primary"/>
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-success/15">
+              <CheckCircle2 className="h-10 w-10 text-success"/>
             </div>
             <h1 className="mt-6 text-2xl font-bold">Đặt hàng thành công!</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -178,7 +178,7 @@ export default function CartPage() {
         <MarketplaceNav cartCount={cartCount}/>
 
         <div className="flex items-center gap-4">
-          <Link href="/map?tool=market" aria-label="Quay lại khu chợ" className="rounded-xl border border-border bg-card p-2 transition-colors hover:border-primary/50">
+          <Link href="/map?tool=market" aria-label="Quay lại khu chợ" className="rounded-xl border border-border bg-card p-2 transition-colors hover:border-foreground/20">
             <ArrowLeft className="h-5 w-5"/>
           </Link>
           <div>
@@ -238,7 +238,7 @@ export default function CartPage() {
             })) : (<div className="space-y-6 rounded-lg border border-border bg-card p-6 sm:p-8">
                   <div className="space-y-4">
                     <h2 className="flex items-center gap-2 text-xl font-bold">
-                      <MapPin className="h-5 w-5 text-primary"/> Thông tin nhận hàng
+                      <MapPin className="h-5 w-5 text-muted-foreground"/> Thông tin nhận hàng
                     </h2>
                     <label htmlFor="shipping-address" className="sr-only">
                       Địa chỉ nhận hàng
@@ -248,16 +248,16 @@ export default function CartPage() {
 
                   <div className="space-y-4">
                     <h2 className="flex items-center gap-2 text-xl font-bold">
-                      <CreditCard className="h-5 w-5 text-primary"/> Phương thức thanh toán
+                      <CreditCard className="h-5 w-5 text-muted-foreground"/> Phương thức thanh toán
                     </h2>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <button type="button" aria-pressed={paymentMethod === 'COD'} onClick={() => setPaymentMethod('COD')} className={`rounded-lg border p-4 text-sm font-bold transition-all ${paymentMethod === 'COD'
-                    ? 'border-primary bg-primary/10'
+                    ? 'border-foreground bg-secondary'
                     : 'border-border bg-background'}`}>
                         Thanh toán khi nhận hàng (COD)
                       </button>
                       <button type="button" aria-pressed={paymentMethod === 'BANK_TRANSFER'} onClick={() => setPaymentMethod('BANK_TRANSFER')} className={`rounded-lg border p-4 text-sm font-bold transition-all ${paymentMethod === 'BANK_TRANSFER'
-                    ? 'border-primary bg-primary/10'
+                    ? 'border-foreground bg-secondary'
                     : 'border-border bg-background'}`}>
                         Chuyển khoản ngân hàng
                       </button>
@@ -279,7 +279,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Phí vận chuyển</span>
-                    <span className="text-primary">Miễn phí</span>
+                    <span className="text-success">Miễn phí</span>
                   </div>
                   <div className="h-px bg-border"/>
                   <div className="flex items-end justify-between">

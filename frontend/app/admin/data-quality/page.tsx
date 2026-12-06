@@ -31,7 +31,7 @@ const CATEGORY_OPTIONS: Array<{
 ];
 const PRIORITY_COLORS = {
     high: 'bg-destructive/20 text-destructive border-destructive/30',
-    medium: 'bg-primary/20 text-primary border-primary/30',
+    medium: 'bg-secondary text-foreground/70 border-border',
     low: 'bg-accent/20 text-accent border-accent/30',
 };
 const ANOMALY_TYPE_LABELS: Record<string, string> = {
@@ -110,11 +110,11 @@ export default function AdminDataQualityPage() {
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex flex-wrap gap-3 justify-between items-end">
           <div className="flex items-center gap-4">
-            <div className="p-3 bg-primary rounded-lg">
-              <Database className="w-6 h-6 text-foreground"/>
+            <div className="p-3 bg-secondary rounded-lg">
+              <Database className="w-6 h-6 text-foreground/70"/>
             </div>
             <div>
-              <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-primary">
+              <h1 className="text-xl sm:text-3xl font-bold flex items-center gap-3 text-foreground">
                 <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 shrink-0"/>
                 <span className="break-words">Chất lượng Dữ liệu (AI Anomaly Detector)</span>
               </h1>
@@ -291,7 +291,7 @@ export default function AdminDataQualityPage() {
             <div className="flex flex-wrap gap-4 text-sm">
               {Object.entries(report.source_counts).map(([source, count]) => (<div key={source} className="flex items-center gap-2">
                   <span className="text-muted-foreground/60">{source}:</span>
-                  <span className="font-bold text-primary">{count}</span>
+                  <span className="font-bold text-foreground">{count}</span>
                 </div>))}
             </div>
           </div>)}

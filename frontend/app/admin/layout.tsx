@@ -68,7 +68,7 @@ export default function AdminLayout({ children }: {
               </div>
               <div>
                  <h2 className="font-semibold text-lg tracking-tighter">EDUMAP</h2>
-                 <p className="text-[10px] font-bold text-primary uppercase tracking-widest">Quản trị hệ thống</p>
+                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Quản trị hệ thống</p>
               </div>
            </Link>
         </div>

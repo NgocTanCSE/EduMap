@@ -3684,3 +3684,47 @@ Muốn làm tiếp thì phải sửa từng file có kiểm chứng, không rege
 
 Kiểm chứng: css braces 0; hue/Δhue đo lại khớp light ở 8 token chính.
 Runtime truth = host sau deploy.
+
+### 40.16 Chuẩn hoá tỉ lệ 60/30/10 (2026-12-06)
+
+Chủ repo duyệt làm tiếp. Mục tiêu: giảm lạm dụng `primary`, chỉ giữ cho CTA thật /
+tab active / số liệu lớn. 2 subagent chia theo thư mục (không trùng file), quản lý
+làm `components/ui/**`.
+
+**Đo trước → sau (toàn `frontend/app` + `frontend/components`):**
+
+| Nhóm | Trước | Sau |
+|---|---|---|
+| 60% nền (`bg-background`/`bg-card`) | 666 | 661 |
+| 30% phụ (`bg-secondary`/`bg-muted`) | 346 | **509** |
+| 10% nhấn (`bg-primary`) | 516 | **313** |
+
+**Quy tắc áp dụng:**
+- **Đổi**: hộp icon trang trí `bg-primary/10 + text-primary` → `bg-secondary +
+  text-foreground/70`; badge/chip lặp → `bg-secondary text-foreground/70
+  border-border`; progress track `bg-primary/10` → `bg-muted`; icon lặp trong mọi
+  row list → `text-muted-foreground`; spinner/loader → `text-muted-foreground`.
+- **Giữ**: CTA (`bg-primary` trên button/Link/form-button), tab active
+  (`bg-primary text-primary-foreground`), số liệu lớn 1 chỗ/card, brand mark
+  (`Logo`), chấm nhấn 1.5–2px mỗi khối, `bg-primary/5` (rất nhạt),
+  `text-primary-foreground`, `hover:*`/`focus:*` primary, progress **fill**.
+
+**File đã sửa (63 file, ~130 chỗ).** Nhóm A (subagent): `components/dashboard/**`,
+`app/admin/**` (trừ analytics), `components/hubs/**` — 14 file/60 chỗ, giảm
+`bg-primary` 72→33. Nhóm B (subagent): toàn bộ trang feature (scholarships, career,
+internships, community, mentor, events, hackathon, library, intl, volunteer,
+surveys, school, teacher, sponsor, impact-match, resource-exchange, impact,
+ai-chat, language-bridge, offline-tutor, knowledge-graph, profile, donate,
+marketplace, features, auth).
+
+**Lỗi phát hiện trong lúc làm:** `app/scholarships/[id]/page.tsx` có JSX hỏng sẵn
+(`{pdfUploading && <Loader2 .../>` **thiếu `}`**) → đã sửa thành `.../>}`.
+
+**Kiểm chứng:** 63/63 file parse OK · 0 `text-foreground/70/70` (lỗi regex lần trước
+không tái diễn) · tsc trước/sau đều **92 lỗi** (không đổi → các sửa className không
+tạo lỗi type mới; 92 lỗi là do thiếu `node_modules` local + 7 lỗi type có sẵn).
+
+**Nợ phát hiện (chưa sửa):** `DetailPopup` khai `children` là **bắt buộc** nhưng 2
+nơi gọi (`app/events/page.tsx:110`, `app/scholarships/page.tsx:337`) không truyền
+`children` → TS2741. Trên runtime popup vẫn mở (React bỏ qua) nhưng nội dung con
+không có — cần kiểm tra lại 2 trang đó.

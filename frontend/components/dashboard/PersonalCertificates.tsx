@@ -56,7 +56,7 @@ export function PersonalCertificates() {
             Xem, xác minh và tải các chứng chỉ số đã nhận.
           </p>
         </div>
-        {!loading && !loadError && (<span className="inline-flex items-center gap-2 self-start rounded-lg border border-primary/20 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary">
+        {!loading && !loadError && (<span className="inline-flex items-center gap-2 self-start rounded-lg border border-border bg-secondary px-4 py-2 text-sm font-semibold text-foreground/70">
             <Award className="h-4 w-4"/> {total} chứng chỉ
           </span>)}
       </div>
@@ -71,10 +71,10 @@ export function PersonalCertificates() {
         </div>) : certificates.length > 0 ? (<div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {certificates.map((cert) => (<div key={cert.id} className="flex h-full flex-col rounded-lg border border-border bg-background/40 p-5 transition-colors hover:border-primary/50">
               <div className="flex items-start justify-between gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+                <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-secondary text-foreground/70">
                   <Award className="h-5 w-5"/>
                 </div>
-                <span className="rounded border border-primary/20 bg-primary/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+                <span className="rounded border border-border bg-secondary px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-foreground/70">
                   {cert.template?.type || 'Chứng chỉ'}
                 </span>
               </div>

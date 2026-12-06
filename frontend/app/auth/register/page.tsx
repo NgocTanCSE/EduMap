@@ -60,8 +60,8 @@ export default function RegisterPage() {
             <div className="w-full max-w-md">
                 <div className="bg-card border border-border rounded-[22px] p-6 sm:p-8 shadow-orvel">
                     <div className="text-center mb-6">
-                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-[11px] font-medium text-muted-foreground mb-4">
-                            <EduMapLogo className="h-4 w-4 text-primary" />
+                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary border border-border text-[11px] font-medium text-muted-foreground mb-4">
+                            <EduMapLogo className="h-4 w-4 text-foreground/70" />
                             <span>EduMap</span>
                         </div>
                         <h1 className="text-2xl font-bold text-foreground">Tạo tài khoản</h1>
@@ -101,7 +101,7 @@ export default function RegisterPage() {
 
                     <p className="mt-4 text-center text-[11px] text-muted-foreground">
                         Đã có tài khoản?{" "}
-                        <Link href="/auth/login" className="font-semibold text-primary hover:underline">Đăng nhập</Link>
+                        <Link href="/auth/login" className="font-semibold text-foreground/70 hover:text-foreground hover:underline">Đăng nhập</Link>
                     </p>
                 </div>
             </div>

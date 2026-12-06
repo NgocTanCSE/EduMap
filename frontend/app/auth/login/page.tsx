@@ -188,7 +188,7 @@ function GoogleLoginContent() {
     if (checking) {
         return (<div className="min-h-screen w-full flex items-center justify-center bg-background">
         <div className="flex items-center gap-3 text-muted-foreground">
-          <Loader2 className="w-6 h-6 animate-spin text-primary"/>
+          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground"/>
           <span>Đang kiểm tra trạng thái đăng nhập…</span>
         </div>
       </div>);
@@ -201,8 +201,8 @@ function GoogleLoginContent() {
         <div className="bg-card border border-border rounded-lg p-6 sm:p-10 ">
 
           <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-xs font-medium text-muted-foreground mb-4">
-              <EduMapLogo className="h-4 w-4 text-primary"/>
+            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-secondary border border-border text-xs font-medium text-muted-foreground mb-4">
+              <EduMapLogo className="h-4 w-4 text-foreground/70"/>
               <span>Hệ thống Bản đồ Giáo dục Thông minh EduMap</span>
             </div>
 
@@ -221,7 +221,7 @@ function GoogleLoginContent() {
           <form onSubmit={handleCredentialLogin} className="space-y-3">
             {requires2fa ? (
               <>
-                <p className="rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-foreground">
+                <p className="rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground">
                   Tài khoản đã bật xác thực 2 bước. Nhập mã 6 số từ ứng dụng xác thực.
                 </p>
                 <label className="block space-y-1.5">
@@ -246,8 +246,8 @@ function GoogleLoginContent() {
               {requires2fa ? "Xác nhận mã 2FA" : "Đăng nhập"}
             </button>
             <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <Link href="/auth/forgot-password" className="hover:text-primary hover:underline">Quên mật khẩu?</Link>
-              <Link href="/auth/register" className="hover:text-primary hover:underline">Chưa có tài khoản?</Link>
+              <Link href="/auth/forgot-password" className="hover:text-foreground hover:underline">Quên mật khẩu?</Link>
+              <Link href="/auth/register" className="hover:text-foreground hover:underline">Chưa có tài khoản?</Link>
             </div>
           </form>
 
@@ -270,7 +270,7 @@ function GoogleLoginContent() {
               </p>)}
 
             <p className="text-center text-[11px] text-muted-foreground">
-              Tài khoản mới mặc định là <span className="text-primary font-medium">Học sinh</span>. Vai trò khác do quản trị viên cấp.
+              Tài khoản mới mặc định là <span className="text-foreground font-medium">Học sinh</span>. Vai trò khác do quản trị viên cấp.
             </p>
 
             {errorMessage && !googleReady && (<div className="text-center text-[11px] text-muted-foreground">

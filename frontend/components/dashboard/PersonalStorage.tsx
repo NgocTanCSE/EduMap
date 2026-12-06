@@ -12,7 +12,7 @@ function formatSize(sizeKb: number): string {
 }
 function getFileIcon(mimeType: string) {
     if (mimeType?.startsWith('image/'))
-        return <ImageIcon className="h-5 w-5 text-primary"/>;
+        return <ImageIcon className="h-5 w-5 text-muted-foreground"/>;
     if (mimeType === 'application/pdf')
         return <FileText className="h-5 w-5 text-destructive"/>;
     return <File className="h-5 w-5 text-muted-foreground/65"/>;
@@ -97,7 +97,7 @@ export function PersonalStorage() {
             </p>
           </div>
           <div className="rounded-lg border border-border bg-background/40 px-4 py-2 text-center">
-            <p className="text-xl font-semibold text-primary/70">{formatSize(totalSizeKb)}</p>
+            <p className="text-xl font-semibold text-foreground">{formatSize(totalSizeKb)}</p>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/65">
               Đã dùng
             </p>

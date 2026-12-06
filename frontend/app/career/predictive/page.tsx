@@ -35,7 +35,7 @@ export default function PredictiveCareerPage() {
                 setPaths(suggestions.map((p: any, idx: number) => ({
                     ...p,
                     status: p.match_score > 80 ? 'High Fit' : p.match_score > 60 ? 'Learning' : 'Skill Gap',
-                    color: idx === 0 ? 'text-primary/70' : idx === 1 ? 'text-primary/70' : 'text-primary/70'
+                    color: idx === 0 ? 'text-muted-foreground' : idx === 1 ? 'text-muted-foreground' : 'text-muted-foreground'
                 })));
             }
             else {
@@ -53,8 +53,8 @@ export default function PredictiveCareerPage() {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center gap-4">
-        <Loader2 className="w-12 h-12 text-primary animate-spin"/>
-        <p className="text-primary font-bold animate-pulse uppercase tracking-widest text-xs">AI đang đọc hồ sơ của bạn...</p>
+        <Loader2 className="w-12 h-12 text-muted-foreground animate-spin"/>
+        <p className="text-foreground/70 font-bold animate-pulse uppercase tracking-widest text-xs">AI đang đọc hồ sơ của bạn...</p>
       </div>);
     }
     if (error) {
@@ -78,11 +78,11 @@ export default function PredictiveCareerPage() {
 
         <div className="p-10 rounded-lg bg-card border border-border flex flex-col md:flex-row gap-10 items-center">
            <div className="relative">
-              <div className="w-32 h-32 rounded-full border-4 border-primary/20 flex items-center justify-center relative">
+              <div className="w-32 h-32 rounded-full border-4 border-border flex items-center justify-center relative">
                  <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin-slow"/>
-                 <BrainCircuit className="w-12 h-12 text-primary"/>
+                 <BrainCircuit className="w-12 h-12 text-foreground/70"/>
               </div>
-              <div className="absolute -bottom-2 -right-2 bg-primary p-2 rounded-xl shadow-lg">
+              <div className="absolute -bottom-2 -right-2 bg-secondary border border-border p-2 rounded-xl shadow-lg">
                  <Zap className="w-4 h-4 text-foreground"/>
               </div>
            </div>
@@ -92,10 +92,10 @@ export default function PredictiveCareerPage() {
                  Dựa trên lịch sử học tập, kỹ năng hiện tại và các tương tác của bạn trên hệ thống EduMap, AI đã mô phỏng các kịch bản nghề nghiệp phù hợp nhất.
               </p>
               <div className="flex gap-4 justify-center md:justify-start">
-                 <div className="flex items-center gap-2 text-[10px] text-primary font-bold uppercase tracking-widest bg-primary/10 px-3 py-1.5 rounded-full border border-accent/20">
+                 <div className="flex items-center gap-2 text-[10px] text-foreground/70 font-bold uppercase tracking-widest bg-secondary px-3 py-1.5 rounded-full border border-border">
                     <ShieldCheck className="w-3 h-3"/> Profile Verified
                  </div>
-                 <div className="flex items-center gap-2 text-[10px] text-primary/70 font-bold uppercase tracking-widest bg-primary/10 px-3 py-1.5 rounded-full border border-primary/20">
+                 <div className="flex items-center gap-2 text-[10px] text-foreground/70 font-bold uppercase tracking-widest bg-secondary px-3 py-1.5 rounded-full border border-border">
                     <Activity className="w-3 h-3"/> Data Driven
                  </div>
               </div>
@@ -105,9 +105,9 @@ export default function PredictiveCareerPage() {
         <div className="space-y-6">
            <h2 className="text-xl font-bold px-4">Khả năng thích ứng sự nghiệp</h2>
            <div className="grid grid-cols-1 gap-4">
-              {paths.length > 0 ? paths.map(path => (<div key={path.title} className="p-8 rounded-xl bg-card border border-border hover:border-primary/50 transition-all group flex flex-col md:flex-row items-center justify-between gap-6">
+              {paths.length > 0 ? paths.map(path => (<div key={path.title} className="p-8 rounded-xl bg-card border border-border hover:border-foreground/20 transition-all group flex flex-col md:flex-row items-center justify-between gap-6">
                    <div className="flex items-center gap-6">
-                      <div className="w-16 h-16 rounded-lg bg-card border border-border flex items-center justify-center group-hover:bg-primary/10 transition-colors">
+                      <div className="w-16 h-16 rounded-lg bg-card border border-border flex items-center justify-center group-hover:bg-secondary transition-colors">
                          <Compass className={`w-8 h-8 ${path.color}`}/>
                       </div>
                       <div>
@@ -131,14 +131,14 @@ export default function PredictiveCareerPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-           <div className="p-8 rounded-xl bg-primary/10 border border-primary/20">
+           <div className="p-8 rounded-xl bg-secondary border border-border">
               <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
-                 <Star className="w-5 h-5 text-primary/70"/>
+                 <Star className="w-5 h-5 text-muted-foreground"/>
                  Kỹ năng ưu tiên
               </h3>
               <ul className="space-y-4">
                  {paths[0]?.missing_skills?.slice(0, 3).map(skill => (<li key={skill} className="flex items-center gap-3 text-sm text-foreground/70">
-                      <div className="w-1.5 h-1.5 rounded-full bg-primary/80"/>
+                      <div className="w-1.5 h-1.5 rounded-full bg-foreground/40"/>
                       {skill}
                    </li>)) || (<li className="text-sm text-muted-foreground/60 italic">Cập nhật kỹ năng để nhận gợi ý</li>)}
               </ul>
@@ -146,9 +146,9 @@ export default function PredictiveCareerPage() {
                  KHÁM PHÁ HỌC LIỆU
               </button>
            </div>
-           <div className="p-8 rounded-xl bg-primary/10 border border-primary/20">
+           <div className="p-8 rounded-xl bg-secondary border border-border">
               <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
-                 <Book className="w-5 h-5 text-primary/70"/>
+                 <Book className="w-5 h-5 text-muted-foreground"/>
                  Tài liệu gợi ý từ AI
               </h3>
               <div className="space-y-4">

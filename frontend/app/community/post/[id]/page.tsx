@@ -86,13 +86,13 @@ export default function PostDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary/80 animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!post) {
         return (<div className="min-h-dvh bg-background text-foreground flex flex-col items-center justify-center">
               <h1 className="text-2xl font-bold mb-4">Không tìm thấy bài viết</h1>
-              <Link href="/community" className="text-primary/80 hover:underline">Quay lại Cộng đồng</Link>
+              <Link href="/community" className="text-foreground/70 hover:text-foreground hover:underline">Quay lại Cộng đồng</Link>
           </div>);
     }
     return (<div className="min-h-dvh bg-background text-foreground p-4 md:p-8">
@@ -110,7 +110,7 @@ export default function PostDetailPage({ params }: {
                         <h4 className="font-bold text-muted-foreground/70">{post.author?.full_name}</h4>
                         <p className="text-xs text-muted-foreground flex items-center gap-2">
                             <Clock className="w-3 h-3"/> {new Date(post.created_at).toLocaleString('vi-VN')}
-                            {post.group && <span className="bg-card/20 px-2 py-0.5 rounded text-primary/70 border border-border">{post.group.name}</span>}
+                            {post.group && <span className="bg-card/20 px-2 py-0.5 rounded text-foreground/70 border border-border">{post.group.name}</span>}
                         </p>
                     </div>
                 </div>
@@ -126,7 +126,7 @@ export default function PostDetailPage({ params }: {
             </div>
 
             <div className="mt-8 pt-4 border-t border-border flex items-center gap-6">
-                <button onClick={handleLike} className="flex items-center gap-2 text-muted-foreground/60 hover:text-primary transition-colors font-bold group">
+                <button onClick={handleLike} className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors font-bold group">
                     <Heart size={20} className="group-active:scale-75 transition-transform"/>
                     {post.like_count}
                 </button>
@@ -134,7 +134,7 @@ export default function PostDetailPage({ params }: {
                     <MessageSquare size={20}/>
                     {post.comment_count}
                 </div>
-                <button className="flex items-center gap-2 text-muted-foreground/60 hover:text-primary transition-colors font-bold ml-auto">
+                <button className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors font-bold ml-auto">
                     <Share2 size={20}/>
                 </button>
             </div>
@@ -142,7 +142,7 @@ export default function PostDetailPage({ params }: {
 
         <div className="bg-card/50 border border-border rounded-xl p-6 md:p-8 space-y-8">
             <h3 className="text-xl font-bold flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-primary/80"/> Bình luận ({comments.length})
+                <MessageSquare className="w-5 h-5 text-muted-foreground"/> Bình luận ({comments.length})
             </h3>
 
             <form onSubmit={handleComment} className="flex gap-4">

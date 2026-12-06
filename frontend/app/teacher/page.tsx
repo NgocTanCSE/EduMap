@@ -181,7 +181,7 @@ function BookingStatusPill({ status }: { status: string }) {
     const key = (status || "").toLowerCase();
     const tone =
         key === "confirmed"
-            ? "bg-primary/10 text-primary border-primary/30"
+            ? "bg-success/10 text-success border-success/30"
             : key === "completed"
                 ? "bg-success/10 text-success border-success/30"
                 : key === "cancelled"
@@ -381,7 +381,7 @@ function TeacherConsolePageInner() {
         return (
             <ContentShell>
                 <div className="card-surface mx-auto max-w-xl space-y-4 p-6 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-background text-primary">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/70">
                         <UserRound className="h-6 w-6" />
                     </div>
                     <h1 className="h2-section">Bạn không có quyền truy cập trang này.</h1>
@@ -530,7 +530,7 @@ function TeacherConsolePageInner() {
                                                             href={material.file_url}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                                                            className="inline-flex items-center gap-1 text-sm text-foreground/70 hover:text-foreground hover:underline"
                                                         >
                                                             Mở <ExternalLink className="h-3.5 w-3.5" />
                                                         </a>
@@ -653,7 +653,7 @@ function TeacherConsolePageInner() {
                                                     className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3 py-2"
                                                 >
                                                     <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                                                        <CalendarDays className="h-4 w-4 text-primary" />
+                                                        <CalendarDays className="h-4 w-4 text-muted-foreground" />
                                                         {DAY_LABELS[slot.day_of_week] ?? `Thứ ${slot.day_of_week}`}
                                                     </span>
                                                     <span className="font-mono text-sm text-foreground/70">
@@ -667,7 +667,7 @@ function TeacherConsolePageInner() {
 
                                 <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
                                     <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                                        <CalendarPlus className="h-4 w-4 text-primary" /> Thêm khung giờ
+                                        <CalendarPlus className="h-4 w-4 text-muted-foreground" /> Thêm khung giờ
                                     </h3>
                                     <div>
                                         <label htmlFor="av-day" className="mb-1 block text-xs font-medium">Ngày trong tuần</label>
@@ -872,7 +872,7 @@ function TeacherConsolePageInner() {
 
 export default function TeacherConsolePage() {
     return (
-        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
             <TeacherConsolePageInner />
         </Suspense>
     );

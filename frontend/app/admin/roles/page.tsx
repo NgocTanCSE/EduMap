@@ -37,7 +37,7 @@ export default function AdminRolesPage() {
               <div>
                 <h3 className="font-bold text-lg">{r.name}</h3>
                 <p className="text-sm text-muted-foreground/60">{r.description || 'Không có mô tả'}</p>
-                <span className="text-xs bg-primary/20 text-primary/70 px-2 py-1 rounded-full mt-1 inline-block">
+                <span className="text-xs bg-secondary text-foreground/70 px-2 py-1 rounded-full mt-1 inline-block">
                   Cấp độ: {r.level}
                 </span>
               </div>

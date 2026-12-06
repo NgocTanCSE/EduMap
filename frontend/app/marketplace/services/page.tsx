@@ -133,13 +133,13 @@ export default function ServiceMarketplacePage() {
               <Filter className="h-3.5 w-3.5"/> Danh mục
             </span>
             <button type="button" aria-pressed={category === 'all'} onClick={() => setCategory('all')} className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${category === 'all'
-            ? 'border-primary/50 bg-primary/10 text-primary'
-            : 'border-border bg-background text-muted-foreground hover:border-primary/30 hover:text-foreground'}`}>
+            ? 'border-foreground/40 bg-secondary text-foreground'
+            : 'border-border bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground'}`}>
               Tất cả
             </button>
             {categories.map((item) => (<button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${category === item
-                ? 'border-primary/50 bg-primary/10 text-primary'
-                : 'border-border bg-background text-muted-foreground hover:border-primary/30 hover:text-foreground'}`}>
+                ? 'border-foreground/40 bg-secondary text-foreground'
+                : 'border-border bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground'}`}>
                 {item}
               </button>))}
 
@@ -171,7 +171,7 @@ export default function ServiceMarketplacePage() {
             {hasFilters && (<button type="button" onClick={() => {
                     setQuery('');
                     setCategory('all');
-                }} className="mt-4 text-sm font-semibold text-primary hover:underline">
+                }} className="mt-4 text-sm font-semibold text-foreground/70 hover:text-foreground hover:underline">
                 Xóa bộ lọc
               </button>)}
           </div>) : (<>
@@ -181,11 +181,11 @@ export default function ServiceMarketplacePage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {filteredServices.map((service) => {
                 const isAdding = addingId === service.id;
-                return (<article key={service.id} className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/50">
+                return (<article key={service.id} className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-foreground/20">
                     <div className="relative flex aspect-video items-center justify-center overflow-hidden bg-muted/20">
                       <GraduationCap className="h-20 w-20 text-muted-foreground/20 transition-transform duration-700 group-hover:scale-105"/>
                       <div className="absolute left-3 top-3">
-                        <span className="rounded-full border border-primary/30 bg-primary/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
+                        <span className="rounded-full border border-border bg-secondary px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-foreground/70">
                           {service.category || 'Dịch vụ'}
                         </span>
                       </div>
@@ -195,7 +195,7 @@ export default function ServiceMarketplacePage() {
                     <div className="flex flex-1 flex-col p-5">
                       <div className="mb-1 flex items-start justify-between gap-2">
                         <h2 className="line-clamp-2 text-sm font-bold">{service.name}</h2>
-                        {service.businessVerified && (<span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-primary" title="Đối tác đã được EduMap xác minh">
+                        {service.businessVerified && (<span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-success" title="Đối tác đã được EduMap xác minh">
                             <BadgeCheck className="h-3.5 w-3.5"/> Đã xác minh
                           </span>)}
                       </div>

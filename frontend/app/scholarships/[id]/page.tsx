@@ -148,7 +148,7 @@ export default function ScholarshipDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!scholarship) {
@@ -170,7 +170,7 @@ export default function ScholarshipDetailPage({ params }: {
         <div className="bg-card border border-border rounded-lg p-8 md:p-6 relative overflow-hidden">
           <div className="relative z-10 space-y-6">
             <div className="flex justify-between items-start mb-2">
-              <span className="px-4 py-2 rounded-full bg-primary/20 text-primary/90 text-xs font-bold uppercase tracking-widest border border-primary/30">
+              <span className="px-4 py-2 rounded-full bg-secondary text-foreground/70 text-xs font-bold uppercase tracking-widest border border-border">
                 {scholarship.provider || 'Đang cập nhật'}
               </span>
               <div className="flex items-center gap-2">
@@ -189,7 +189,7 @@ export default function ScholarshipDetailPage({ params }: {
                 {Number(scholarship.value_amount).toLocaleString()} USD
               </span>
               <span className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-primary"/>
+                <Clock className="w-4 h-4 text-muted-foreground"/>
                 Hạn nộp: {deadline.getTime() > 0 ? deadline.toLocaleDateString('vi-VN') : 'Xem trang chính thức'}
               </span>
             </div>
@@ -208,9 +208,9 @@ export default function ScholarshipDetailPage({ params }: {
               </div>
             </div>
 
-            {eligibility && (<div className={`p-4 rounded-xl border ${eligibility.is_eligible ? 'bg-accent/10 border-accent/20' : 'bg-primary/10 border-primary/20'}`}>
+            {eligibility && (<div className={`p-4 rounded-xl border ${eligibility.is_eligible ? 'bg-accent/10 border-accent/20' : 'bg-secondary border-border'}`}>
                 <div className="flex items-start gap-3">
-                  {eligibility.is_eligible ? (<CheckCircle2 className="w-5 h-5 text-accent flex-shrink-0"/>) : (<AlertTriangle className="w-5 h-5 text-primary flex-shrink-0"/>)}
+                  {eligibility.is_eligible ? (<CheckCircle2 className="w-5 h-5 text-accent flex-shrink-0"/>) : (<AlertTriangle className="w-5 h-5 text-warning flex-shrink-0"/>)}
                   <div>
                     <h3 className="font-bold text-sm mb-1">
                       {eligibility.is_eligible ? 'Bạn đủ điều kiện' : 'Bạn chưa đủ điều kiện'}
@@ -240,14 +240,14 @@ export default function ScholarshipDetailPage({ params }: {
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
-                    <Clock className="w-3.5 h-3.5 text-primary"/>
+                    <Clock className="w-3.5 h-3.5 text-muted-foreground"/>
                     <span>
                       Hạn nộp: {deadline.getTime() > 0
             ? deadline.toLocaleDateString('vi-VN')
             : 'Xem trang chính thức'}
                     </span>
                   </div>
-                  {scholarship.apply_url && (<a href={scholarship.apply_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-semibold text-primary hover:underline">
+                  {scholarship.apply_url && (<a href={scholarship.apply_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs font-semibold text-foreground/70 hover:text-foreground hover:underline">
                       Nguồn chính thức ↗
                     </a>)}
                 </div>
@@ -258,14 +258,14 @@ export default function ScholarshipDetailPage({ params }: {
                     <h4 className="text-xs font-bold text-muted-foreground/60 uppercase mb-2 flex items-center gap-2">
                       <FileText className="w-4 h-4"/> Bảng điểm (PDF)
                     </h4>
-                    <label className="flex items-center justify-center gap-2 px-4 py-2 bg-primary/10 border border-primary/20 rounded-lg cursor-pointer hover:bg-primary/20 transition-colors text-xs font-medium">
-                      <UploadCloud className="w-4 h-4 text-primary"/>
+                    <label className="flex items-center justify-center gap-2 px-4 py-2 bg-secondary border border-border rounded-lg cursor-pointer hover:bg-muted transition-colors text-xs font-medium">
+                      <UploadCloud className="w-4 h-4 text-foreground/70"/>
                       {pdfUploading ? 'Đang xử lý...' : 'Chọn file PDF'}
                       <input type="file" accept="application/pdf" onChange={handlePdfUpload} disabled={pdfUploading} className="hidden"/>
                     </label>
-                    {pdfUploading && <Loader2 className="w-4 h-4 animate-spin text-primary"/>}
+                    {pdfUploading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground"/>}
                     {pdfTranscript && (<div className="text-xs text-foreground/60 mt-2">
-                        GPA: <span className="font-bold text-primary">{pdfTranscript.gpa ?? 'N/A'}</span> |
+                        GPA: <span className="font-bold text-foreground">{pdfTranscript.gpa ?? 'N/A'}</span> |
                         Xếp loại: <span className="font-bold text-accent">{pdfTranscript.overall_grade || 'N/A'}</span>
                         {pdfTranscript.courses.length > 0 && ` | ${pdfTranscript.courses.length} môn`}
                       </div>)}
@@ -292,7 +292,7 @@ export default function ScholarshipDetailPage({ params }: {
                 <X className="w-5 h-5"/>
               </button>
               <h3 className="text-2xl font-bold mb-2">Nộp hồ sơ ứng tuyển</h3>
-              <p className="text-sm text-primary/70 mb-6 font-bold">{scholarship.title}</p>
+              <p className="text-sm text-foreground/70 mb-6 font-bold">{scholarship.title}</p>
 
               <form onSubmit={handleApply} className="space-y-4">
                 <div>

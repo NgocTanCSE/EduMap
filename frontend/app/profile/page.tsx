@@ -92,13 +92,13 @@ export default function ProfilePage() {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!user)
         return null;
     return (<div className="min-h-dvh bg-background text-foreground pb-12 w-full">
-      <div className="relative h-36 sm:h-56 md:h-64 w-full bg-gradient-to-r from-primary/30 via-primary/15 to-accent/20 overflow-hidden border-b border-border/80">
+      <div className="relative h-36 sm:h-56 md:h-64 w-full bg-gradient-to-r from-secondary via-muted to-secondary overflow-hidden border-b border-border/80">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(217,119,6,0.15),rgba(255,255,255,0))]"/>
         <div className="absolute top-3 right-3 sm:top-4 sm:right-4 flex items-center gap-2">
           <span className="px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-background/85 backdrop-blur-md border border-border text-foreground/80 shadow-xs">
@@ -113,14 +113,14 @@ export default function ProfilePage() {
 
             <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-5 text-center sm:text-left">
               <div className="relative group cursor-pointer shrink-0" onClick={() => !uploadingAvatar && document.getElementById('avatar-upload-input')?.click()} title="Bấm để thay đổi ảnh đại diện">
-                <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden border-4 border-card bg-secondary shadow-md ring-2 ring-primary/20">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden border-4 border-card bg-secondary shadow-md ring-2 ring-border">
                   <img src={user.avatar_url || avatarFallback(user.fullName)} onError={onImageError(avatarFallback(user.fullName))} alt="Avatar" className="w-full h-full object-cover"/>
                 </div>
                 <div className="absolute inset-0 bg-black/50 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <Camera className="w-5 h-5 text-white"/>
                 </div>
                 {uploadingAvatar && (<div className="absolute inset-0 bg-black/60 rounded-2xl flex items-center justify-center">
-                    <Loader2 className="w-5 h-5 text-primary animate-spin"/>
+                    <Loader2 className="w-5 h-5 text-muted-foreground animate-spin"/>
                   </div>)}
                 <span className="absolute bottom-1 right-1 w-3.5 h-3.5 rounded-full bg-accent ring-2 ring-card" title="Đang hoạt động"/>
               </div>
@@ -161,22 +161,22 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 flex-wrap">
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground">{user.fullName}</h1>
                   <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-accent shrink-0" aria-label="Xác thực"/>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wide">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-secondary text-foreground/70 border border-border uppercase tracking-wide">
                     {user.role}
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground flex items-center justify-center sm:justify-start gap-1.5">
                   <Mail className="w-3.5 h-3.5 shrink-0"/> <span className="truncate max-w-[280px] sm:max-w-none">{user.email}</span>
                 </p>
-                {profileForm.major && (<p className="text-xs text-primary font-medium flex items-center justify-center sm:justify-start gap-1.5">
+                {profileForm.major && (<p className="text-xs text-foreground/70 font-medium flex items-center justify-center sm:justify-start gap-1.5">
                     <Briefcase className="w-3.5 h-3.5 shrink-0"/> Chuyên ngành: {profileForm.major}
                   </p>)}
               </div>
             </div>
 
             <div className="w-full md:w-auto grid grid-cols-2 sm:flex items-center justify-center md:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2 sm:pt-0">
-              <button onClick={() => setActiveTab('settings')} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-card border border-border hover:border-primary/50 text-xs font-bold transition-all shadow-xs">
-                <Edit2 className="w-3.5 h-3.5 text-primary"/> Chỉnh sửa
+              <button onClick={() => setActiveTab('settings')} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-card border border-border hover:border-foreground/20 text-xs font-bold transition-all shadow-xs">
+                <Edit2 className="w-3.5 h-3.5 text-muted-foreground"/> Chỉnh sửa
               </button>
               <button onClick={handleLogout} className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-bold transition-all">
                 <LogOut className="w-3.5 h-3.5"/> Đăng xuất
@@ -187,9 +187,9 @@ export default function ProfilePage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-border/80">
             <div className="bg-muted/40 p-3 sm:p-4 rounded-xl border border-border/60 text-center sm:text-left">
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
-                <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary"/> Cấp độ (Level)
+                <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground"/> Cấp độ (Level)
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-primary">Level {progress?.level || 1}</div>
+              <div className="text-xl sm:text-2xl font-bold text-foreground">Level {progress?.level || 1}</div>
               <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Sinh viên tích cực</div>
             </div>
 
@@ -203,9 +203,9 @@ export default function ProfilePage() {
 
             <div className="bg-muted/40 p-3 sm:p-4 rounded-xl border border-border/60 text-center sm:text-left">
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
-                <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary"/> Huy hiệu
+                <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground"/> Huy hiệu
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-primary">{badges.length}</div>
+              <div className="text-xl sm:text-2xl font-bold text-foreground">{badges.length}</div>
               <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Thành tích học thuật</div>
             </div>
 
@@ -225,7 +225,7 @@ export default function ProfilePage() {
             { id: 'gamification', icon: Award, label: 'Tiến độ & Huy hiệu' },
             { id: 'settings', icon: Settings, label: 'Cài đặt tài khoản' },
         ].map(tab => (<button key={tab.id} onClick={() => setActiveTab(tab.id as any)} className={`flex items-center gap-1.5 sm:gap-2 py-2.5 sm:py-3 px-3 sm:px-4 border-b-2 font-bold text-xs uppercase tracking-wide transition-all whitespace-nowrap shrink-0 ${activeTab === tab.id
-                ? 'border-primary text-primary'
+                ? 'border-foreground text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
               <tab.icon className="w-4 h-4 shrink-0"/>
               <span>{tab.label}</span>
@@ -238,7 +238,7 @@ export default function ProfilePage() {
             <div className="lg:col-span-2 space-y-6">
               <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
                 <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <User className="w-4 h-4 text-primary"/> Thông tin cá nhân
+                  <User className="w-4 h-4 text-muted-foreground"/> Thông tin cá nhân
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs">
@@ -278,7 +278,7 @@ export default function ProfilePage() {
                     <span className="text-muted-foreground font-semibold">{progress.points} / {progress.next_level_points} XP ({Math.round(progress.progress_percent)}%)</span>
                   </div>
                   <div className="h-2.5 w-full bg-muted rounded-full overflow-hidden">
-                    <div className="h-full bg-primary rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(5, progress.progress_percent))}%` }}/>
+                    <div className="h-full bg-success rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(5, progress.progress_percent))}%` }}/>
                   </div>
                   <p className="text-[11px] text-muted-foreground text-center">
                     Tích lũy thêm {progress.points_needed} XP nữa để thăng cấp Level {progress.level + 1}!
@@ -294,19 +294,19 @@ export default function ProfilePage() {
                   <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                     <Trophy className="w-4 h-4 text-accent"/> Top Bảng Xếp Hạng
                   </h3>
-                  <Link href="/leaderboard" className="text-[11px] text-primary hover:underline font-semibold">
+                  <Link href="/leaderboard" className="text-[11px] text-foreground/70 hover:text-foreground hover:underline font-semibold">
                     Xem hết
                   </Link>
                 </div>
                 <div className="space-y-2">
-                  {leaderboard.map((u, idx) => (<div key={u.id} className={`flex items-center gap-3 p-2.5 rounded-xl text-xs border ${u.id === user.id ? 'bg-primary/10 border-primary/30 font-bold' : 'bg-muted/30 border-border/60'}`}>
-                      <span className={`w-5 text-center font-bold ${idx === 0 ? 'text-accent' : idx === 1 ? 'text-primary' : 'text-muted-foreground'}`}>
+                  {leaderboard.map((u, idx) => (<div key={u.id} className={`flex items-center gap-3 p-2.5 rounded-xl text-xs border ${u.id === user.id ? 'bg-secondary border-border font-bold' : 'bg-muted/30 border-border/60'}`}>
+                      <span className={`w-5 text-center font-bold ${idx === 0 ? 'text-accent' : idx === 1 ? 'text-foreground' : 'text-muted-foreground'}`}>
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-foreground font-medium">{u.full_name}</p>
                         <p className="text-[10px] text-muted-foreground">Level {u.level}</p>
                       </div>
-                      <span className="font-semibold text-primary shrink-0">{u.points} XP</span>
+                      <span className="font-semibold text-foreground shrink-0">{u.points} XP</span>
                     </div>))}
                 </div>
               </div>
@@ -315,16 +315,16 @@ export default function ProfilePage() {
               <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-3">
                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Lối tắt nhanh</h3>
                 <div className="space-y-2">
-                  <Link href="/map" className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-primary/10 hover:text-primary transition-all text-xs font-medium border border-border/60">
-                    <span className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 text-primary"/> Bản đồ giáo dục</span>
+                  <Link href="/map" className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-secondary hover:text-foreground transition-all text-xs font-medium border border-border/60">
+                    <span className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 text-muted-foreground"/> Bản đồ giáo dục</span>
                     <ArrowRight className="w-3.5 h-3.5"/>
                   </Link>
-                  <Link href="/community" className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-primary/10 hover:text-primary transition-all text-xs font-medium border border-border/60">
-                    <span className="flex items-center gap-2"><Globe className="w-3.5 h-3.5 text-primary"/> Diễn đàn cộng đồng</span>
+                  <Link href="/community" className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-secondary hover:text-foreground transition-all text-xs font-medium border border-border/60">
+                    <span className="flex items-center gap-2"><Globe className="w-3.5 h-3.5 text-muted-foreground"/> Diễn đàn cộng đồng</span>
                     <ArrowRight className="w-3.5 h-3.5"/>
                   </Link>
-                  <Link href="/map?tool=stem" className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-primary/10 hover:text-primary transition-all text-xs font-medium border border-border/60">
-                    <span className="flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 text-primary"/> Phòng Lab STEM</span>
+                  <Link href="/map?tool=stem" className="flex items-center justify-between p-2.5 rounded-xl bg-muted/40 hover:bg-secondary hover:text-foreground transition-all text-xs font-medium border border-border/60">
+                    <span className="flex items-center gap-2"><Sparkles className="w-3.5 h-3.5 text-muted-foreground"/> Phòng Lab STEM</span>
                     <ArrowRight className="w-3.5 h-3.5"/>
                   </Link>
                 </div>
@@ -337,16 +337,16 @@ export default function ProfilePage() {
             
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-                <Award className="w-5 h-5 text-primary"/> Kệ Huy Hiệu Vinh Danh ({badges.length})
+                <Award className="w-5 h-5 text-muted-foreground"/> Kệ Huy Hiệu Vinh Danh ({badges.length})
               </h3>
               {badges.length > 0 ? (<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
-                  {badges.map((b) => (<div key={b.id} className="p-3 sm:p-4 rounded-xl bg-muted/30 border border-border/80 hover:border-primary/50 text-center flex flex-col items-center justify-center transition-all group">
-                      <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                        <Award className="w-5 h-5 sm:w-6 sm:h-6 text-primary"/>
+                  {badges.map((b) => (<div key={b.id} className="p-3 sm:p-4 rounded-xl bg-muted/30 border border-border/80 hover:border-foreground/20 text-center flex flex-col items-center justify-center transition-all group">
+                      <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-secondary flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                        <Award className="w-5 h-5 sm:w-6 sm:h-6 text-foreground/70"/>
                       </div>
                       <p className="text-xs font-bold text-foreground truncate w-full">{b.badge?.name || 'Huy hiệu'}</p>
                       <p className="text-[10px] text-muted-foreground line-clamp-2 mt-1">{b.badge?.description || 'Thành tích đạt được'}</p>
-                      <span className="text-[10px] text-primary/80 mt-2 block font-medium">
+                      <span className="text-[10px] text-foreground/60 mt-2 block font-medium">
                         {new Date(b.earned_at).toLocaleDateString('vi-VN')}
                       </span>
                     </div>))}
@@ -362,7 +362,7 @@ export default function ProfilePage() {
             
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-base sm:text-lg font-bold text-foreground mb-5 flex items-center gap-2">
-                <Settings className="w-5 h-5 text-primary"/> Cập nhật hồ sơ cá nhân
+                <Settings className="w-5 h-5 text-muted-foreground"/> Cập nhật hồ sơ cá nhân
               </h3>
               <form onSubmit={async (e) => {
                 e.preventDefault();
@@ -469,7 +469,7 @@ export default function ProfilePage() {
             
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-base sm:text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-                <Bell className="w-5 h-5 text-primary"/> Tùy chọn thông báo
+                <Bell className="w-5 h-5 text-muted-foreground"/> Tùy chọn thông báo
               </h3>
               <div className="space-y-3">
                 {[

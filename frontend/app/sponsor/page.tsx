@@ -125,7 +125,7 @@ function fmtDate(value?: string | null): string {
 }
 
 function matchTone(score: number): string {    if (score >= 75) return "bg-success/10 text-success border-success/30";
-    if (score >= 50) return "bg-primary/10 text-primary border-primary/30";
+    if (score >= 50) return "bg-secondary text-foreground/70 border-border";
     return "bg-muted/50 text-foreground/60 border-border";
 }
 
@@ -353,7 +353,7 @@ function SponsorConsolePageInner() {
         return (
             <ContentShell>
                 <div className="card-surface mx-auto max-w-xl space-y-4 p-6 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-background text-primary">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/70">
                         <HandHeart className="h-6 w-6" />
                     </div>
                     <h1 className="h2-section">Bạn không có quyền truy cập trang này.</h1>
@@ -496,7 +496,7 @@ function SponsorConsolePageInner() {
                                                 urgency === "critical"
                                                     ? "bg-destructive/10 text-destructive border-destructive/30"
                                                     : urgency === "high"
-                                                        ? "bg-primary/15 text-primary border-primary/30"
+                                                        ? "bg-warning/15 text-warning border-warning/30"
                                                         : "bg-muted/50 text-foreground/60 border-border";
                                             return (
                                                 <tr key={need.id} className="transition-colors hover:bg-muted/30">
@@ -553,7 +553,7 @@ function SponsorConsolePageInner() {
 
                         {matchesDegraded && (
                             <div className="flex items-start gap-2 border-b border-border bg-muted/40 px-4 py-2 text-xs text-foreground/60">
-                                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
                                 Kết quả dùng phương án dự phòng vì AI chưa sẵn sàng.
                             </div>
                         )}
@@ -700,7 +700,7 @@ function SponsorConsolePageInner() {
                                                         <div className="min-w-[10rem] space-y-1">
                                                             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                                                                 <div
-                                                                    className="h-full rounded-full bg-primary"
+                                                                    className="h-full rounded-full bg-foreground/50"
                                                                     style={{ width: `${pct}%` }}
                                                                 />
                                                             </div>
@@ -715,7 +715,7 @@ function SponsorConsolePageInner() {
                                                     <td className="p-4 text-right">
                                                         <Link
                                                             href="/map?tool=donate"
-                                                            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                                                            className="inline-flex items-center gap-1 text-sm font-semibold text-foreground/70 hover:text-foreground hover:underline"
                                                         >
                                                             Ủng hộ <ExternalLink className="h-3.5 w-3.5" />
                                                         </Link>
@@ -733,7 +733,7 @@ function SponsorConsolePageInner() {
                 {tab === "matches" && sponsors.length > 0 && (
                     <section className="card-surface p-4">
                         <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                            <Users className="h-4 w-4 text-primary" /> Nhà tài trợ trong hệ thống
+                            <Users className="h-4 w-4 text-muted-foreground" /> Nhà tài trợ trong hệ thống
                         </h2>
                         <p className="mt-1 text-xs text-foreground/55">
                             AI chỉ ghép nhu cầu với những nhà tài trợ đang hoạt động có ngân sách đủ chi trả.
@@ -948,7 +948,7 @@ function SponsorConsolePageInner() {
 
 export default function SponsorConsolePage() {
     return (
-        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+        <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
             <SponsorConsolePageInner />
         </Suspense>
     );

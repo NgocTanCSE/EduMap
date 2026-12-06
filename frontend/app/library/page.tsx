@@ -77,14 +77,14 @@ export default function LibraryPage() {
     };
     return (<main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-6">
       <HubTabBar hubId="learn"/>
-      <SectionHeader icon={Library} title="Thư viện học liệu" subtitle="Sách, video và tài liệu mở cho học sinh, sinh viên Biên Hoà." right={<Link href="/dashboard#da-luu" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:text-foreground">
+      <SectionHeader icon={Library} title="Thư viện học liệu" subtitle="Sách, video và tài liệu mở cho học sinh, sinh viên Biên Hoà." right={<Link href="/dashboard#da-luu" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground/80 transition-colors hover:border-foreground/20 hover:text-foreground">
             <Bookmark className="h-4 w-4"/> Đã lưu
           </Link>}/>
 
       <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40"/>
-          <input type="text" placeholder="Bạn muốn tìm tài liệu gì?" aria-label="Tìm tài liệu" className="w-full rounded-lg border border-input bg-card py-2.5 pl-10 pr-3 text-sm text-foreground placeholder:text-foreground/40 focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}/>
+          <input type="text" placeholder="Bạn muốn tìm tài liệu gì?" aria-label="Tìm tài liệu" className="w-full rounded-lg border border-input bg-card py-2.5 pl-10 pr-3 text-sm text-foreground placeholder:text-foreground/40 focus:border-foreground/30 focus:outline-none focus:ring-2 focus:ring-foreground/10" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}/>
         </div>
         <button type="submit" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90">
           Tìm kiếm <ArrowRight className="h-4 w-4"/>
@@ -93,7 +93,7 @@ export default function LibraryPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         {categories.map((cat) => (<button key={cat} onClick={() => setActiveTab(cat)} aria-pressed={activeTab === cat} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeTab === cat
-                ? 'border-primary/50 bg-primary/15 text-primary'
+                ? 'border-foreground/30 bg-secondary text-foreground/70'
                 : 'border-border bg-card text-foreground/60 hover:text-foreground'}`}>
             {cat}
           </button>))}
@@ -107,7 +107,7 @@ export default function LibraryPage() {
             {searchQuery && <span>, tìm kiếm: “<strong className="text-foreground">{searchQuery}</strong>”</span>}
             {activeTab !== 'Tất cả' && <span>, danh mục: <strong className="text-foreground">{activeTab}</strong></span>}
           </p>
-          {isFallback && (<span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+          {isFallback && (<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-foreground/70">
               <Info className="h-3.5 w-3.5"/>
               Đang dùng dữ liệu cục bộ (OpenLibrary không khả dụng)
             </span>)}
@@ -119,10 +119,10 @@ export default function LibraryPage() {
         </div>) : resources.length > 0 ? (<div className="card-grid-4">
           {resources.map(res => {
                 const TypeIcon = res.type === 'video' ? Video : res.type === 'pdf' ? FileText : BookMarked;
-                return (<div key={res.id} className="card-surface card-equal group overflow-hidden transition-colors hover:border-primary/50">
+                return (<div key={res.id} className="card-surface card-equal group overflow-hidden transition-colors hover:border-foreground/20">
                 <div className="relative flex aspect-[16/10] shrink-0 items-center justify-center overflow-hidden bg-background">
                   {res.cover_image_url ? (<img src={res.cover_image_url} alt={res.title} className="h-full w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"/>) : (<TypeIcon aria-hidden="true" className="h-12 w-12 text-foreground/15"/>)}
-                  <span className="absolute left-3 top-3 rounded-full border border-primary/25 bg-background/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary">
+                  <span className="absolute left-3 top-3 rounded-full border border-border bg-background/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-foreground/70">
                     {TYPE_LABEL[res.type] || res.type || 'Tài liệu'}
                   </span>
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[10px] font-semibold text-foreground/60">
@@ -134,7 +134,7 @@ export default function LibraryPage() {
                   <div className="absolute top-3 right-3 z-20">
                     <BookmarkButton targetType="library" targetId={res.id} size="sm"/>
                   </div>
-                  <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+                  <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-foreground/70">
                     {res.title}
                   </h3>
                   <p className="mt-1 line-clamp-1 text-xs text-foreground/55">
@@ -164,7 +164,7 @@ export default function LibraryPage() {
         </div>)}
 
       {hasMore && resources.length > 0 && !loading && (<div className="flex justify-center pt-2">
-          <button onClick={handleLoadMore} disabled={loadingMore} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 disabled:opacity-50">
+          <button onClick={handleLoadMore} disabled={loadingMore} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-foreground/20 disabled:opacity-50">
             {loadingMore && <Loader2 className="h-4 w-4 animate-spin"/>}
             {loadingMore ? 'Đang tải…' : 'Tải thêm tài liệu'}
           </button>

@@ -43,7 +43,7 @@ export default function CareerRoadmapPage() {
       <div className="w-full mx-auto p-8">
 
         <div className="mb-12 p-8 rounded-lg bg-card/50 border border-border">
-           <div className="flex items-center gap-2 text-primary mb-6 uppercase text-[10px] font-semibold tracking-[0.2em]">
+           <div className="flex items-center gap-2 text-muted-foreground mb-6 uppercase text-[10px] font-semibold tracking-[0.2em]">
               <BrainCircuit className="w-4 h-4"/> AI Personalized Generator
            </div>
            <h2 className="text-3xl font-semibold mb-8">Bạn muốn trở thành ai?</h2>
@@ -71,9 +71,9 @@ export default function CareerRoadmapPage() {
         </div>
 
         {roadmap && (<div className="animate-in fade-in slide-in-from-bottom-8 duration-700">
-            <div className="flex items-center gap-6 mb-12 p-8 rounded-xl bg-primary/10 border border-primary/20 relative overflow-hidden">
-              <div className="p-4 bg-primary rounded-lg shadow-lg">
-                <TrendingUp className="w-8 h-8 text-foreground"/>
+            <div className="flex items-center gap-6 mb-12 p-8 rounded-xl bg-secondary border border-border relative overflow-hidden">
+              <div className="p-4 bg-secondary border border-border rounded-lg shadow-lg">
+                <TrendingUp className="w-8 h-8 text-foreground/70"/>
               </div>
               <div className="flex-1">
                 <h1 className="text-2xl font-bold">Lộ trình: {roadmap.target_role}</h1>
@@ -85,17 +85,17 @@ export default function CareerRoadmapPage() {
             </div>
 
             <div className="space-y-4 relative">
-              <div className="absolute left-[39px] top-8 bottom-8 w-0.5 bg-primary/80"/>
+              <div className="absolute left-[39px] top-8 bottom-8 w-0.5 bg-border"/>
 
               {roadmap.steps?.map((step: any, index: number) => (<div key={index} className="flex gap-8 relative group">
-                  <div className={`w-20 h-20 rounded-full flex-shrink-0 flex items-center justify-center border-4 z-10 transition-all ${index === 0 ? 'bg-primary border-primary/60' : 'bg-card border-border group-hover:border-primary/50'}`}>
+                  <div className={`w-20 h-20 rounded-full flex-shrink-0 flex items-center justify-center border-4 z-10 transition-all ${index === 0 ? 'bg-secondary border-foreground/30' : 'bg-card border-border group-hover:border-foreground/20'}`}>
                     <span className="text-xl font-bold text-foreground">{step.step_number}</span>
                   </div>
 
-                  <div className="flex-1 p-8 rounded-lg border border-border bg-card/30 group-hover:border-primary/50 transition-all">
+                  <div className="flex-1 p-8 rounded-lg border border-border bg-card/30 group-hover:border-foreground/20 transition-all">
                     <div className="flex justify-between items-start mb-4">
                        <div>
-                          <h3 className="text-xl font-semibold mb-1 text-primary/90">{step.title}</h3>
+                          <h3 className="text-xl font-semibold mb-1 text-foreground">{step.title}</h3>
                           <div className="flex gap-4 text-[10px] text-muted-foreground/45 uppercase font-semibold tracking-widest">
                              <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5"/> {step.estimated_weeks} tuần</span>
                              <span className="flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5"/> AI Curated Resources</span>

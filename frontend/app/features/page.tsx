@@ -30,7 +30,7 @@ export default function FeaturesHubPage() {
           <div className="space-y-3">
         <div className="relative">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40"/>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tính năng: học bổng, wifi, bản đồ, dịch thuật…" aria-label="Tìm tính năng" className="w-full rounded-2xl border border-border/80 bg-card py-3 pl-10 pr-10 text-sm text-foreground placeholder:text-foreground/40 shadow-sm focus:border-primary/60 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"/>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm tính năng: học bổng, wifi, bản đồ, dịch thuật…" aria-label="Tìm tính năng" className="w-full rounded-2xl border border-border/80 bg-card py-3 pl-10 pr-10 text-sm text-foreground placeholder:text-foreground/40 shadow-sm focus:border-foreground/40 focus:outline-none focus:ring-2 focus:ring-ring/20 transition-all"/>
           {query && (<button type="button" onClick={() => setQuery("")} aria-label="Xoá từ khoá tìm kiếm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-foreground/50 transition-colors hover:bg-muted hover:text-foreground">
               <X className="h-4 w-4"/>
             </button>)}
@@ -38,7 +38,7 @@ export default function FeaturesHubPage() {
 
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setActiveGroup(ALL_GROUPS)} aria-pressed={activeGroup === ALL_GROUPS} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeGroup === ALL_GROUPS
-            ? "border-primary/50 bg-primary/15 text-primary"
+            ? "border-foreground/40 bg-secondary text-foreground"
             : "border-border bg-card text-foreground/60 hover:border-border hover:text-foreground"}`}>
             Tất cả ({FEATURES.length})
           </button>
@@ -46,7 +46,7 @@ export default function FeaturesHubPage() {
             const Icon = group.icon;
             const count = FEATURES.filter((f) => f.group === group.id).length;
             return (<button key={group.id} type="button" onClick={() => setActiveGroup(group.id)} aria-pressed={activeGroup === group.id} className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeGroup === group.id
-                    ? "border-primary/50 bg-primary/15 text-primary"
+                    ? "border-foreground/40 bg-secondary text-foreground"
                     : "border-border bg-card text-foreground/60 hover:text-foreground"}`}>
                 <Icon className="h-3.5 w-3.5"/>
                 {group.label}
@@ -66,7 +66,7 @@ export default function FeaturesHubPage() {
                 return (<section key={group.id} aria-labelledby={`group-${group.id}`}>
                 
                 <div className="mb-3 flex items-start gap-3 border-b border-border pb-2.5">
-                  <GroupIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary"/>
+                  <GroupIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"/>
                   <div className="min-w-0">
                     <h2 id={`group-${group.id}`} className="text-sm font-semibold tracking-tight text-foreground">
                       {group.label}
@@ -83,19 +83,19 @@ export default function FeaturesHubPage() {
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {group.items.map((feature) => {
                         const Icon = feature.icon;
-                        return (<Link key={feature.id} href={feature.href} className="group flex h-full flex-col rounded-[20px] border border-border/80 bg-card p-5 shadow-orvel transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-pop focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+                        return (<Link key={feature.id} href={feature.href} className="group flex h-full flex-col rounded-[20px] border border-border/80 bg-card p-5 shadow-orvel transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-pop focus-visible:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
                         <div className="flex items-start gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-border/70 bg-background/80 text-primary shadow-xs transition-colors group-hover:bg-primary/10">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-border/70 bg-secondary text-foreground/70 shadow-xs transition-colors group-hover:bg-muted">
                             <Icon className="h-4 w-4"/>
                           </span>
-                          <h3 className="min-w-0 flex-1 pt-1.5 text-sm font-semibold leading-tight text-foreground transition-colors group-hover:text-primary">
+                          <h3 className="min-w-0 flex-1 pt-1.5 text-sm font-semibold leading-tight text-foreground transition-colors group-hover:text-foreground/70">
                             <span className="line-clamp-1">{feature.label}</span>
                           </h3>
                         </div>
                         <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-foreground/55">
                           {feature.description}
                         </p>
-                        <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-semibold text-foreground/45 transition-colors group-hover:text-primary">
+                        <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-semibold text-foreground/45 transition-colors group-hover:text-foreground/70">
                           Mở
                           <ArrowUpRight className="h-3 w-3"/>
                         </span>

@@ -65,7 +65,7 @@ export default function OpportunityDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!opportunity) {
@@ -91,7 +91,7 @@ export default function OpportunityDetailPage({ params }: {
                     <Thumb src={opportunityIllustration(opportunity.category, opportunity.title)} alt={opportunity.title} aspect="16/6"/>
                 </div>
                 <div className="flex justify-between items-start mb-2">
-                    <span className="px-4 py-2 rounded-full bg-primary/20 text-primary/90 text-xs font-bold uppercase tracking-widest border border-primary/30">
+                    <span className="px-4 py-2 rounded-full bg-secondary text-foreground/70 text-xs font-bold uppercase tracking-widest border border-border">
                         {opportunity.category}
                     </span>
                     <div className="flex items-center gap-2">
@@ -105,8 +105,8 @@ export default function OpportunityDetailPage({ params }: {
                 <h1 className="text-3xl md:text-3xl font-semibold leading-tight">{opportunity.title}</h1>
 
                 <div className="flex flex-wrap gap-4 text-sm text-muted-foreground/60 pt-4 border-t border-border">
-                    <span className="flex items-center gap-2"><MapPin className="w-4 h-4 text-primary/90"/> {opportunity.address || 'Trực tuyến'}</span>
-                    <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-primary"/> Hạn chót: {opportunity.deadline ? new Date(opportunity.deadline).toLocaleDateString('vi-VN') : 'Không có'}</span>
+                    <span className="flex items-center gap-2"><MapPin className="w-4 h-4 text-muted-foreground"/> {opportunity.address || 'Trực tuyến'}</span>
+                    <span className="flex items-center gap-2"><Calendar className="w-4 h-4 text-muted-foreground"/> Hạn chót: {opportunity.deadline ? new Date(opportunity.deadline).toLocaleDateString('vi-VN') : 'Không có'}</span>
                 </div>
             </div>
         </div>
@@ -115,7 +115,7 @@ export default function OpportunityDetailPage({ params }: {
             <div className="md:col-span-2 space-y-8">
                 <div className="bg-card border border-border rounded-xl p-8">
                     <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-                        <Compass className="w-5 h-5 text-primary"/> Chi tiết cơ hội
+                        <Compass className="w-5 h-5 text-muted-foreground"/> Chi tiết cơ hội
                     </h2>
                     <div className="prose prose-invert max-w-none text-foreground/70 leading-relaxed whitespace-pre-wrap">
                         {opportunity.description}
@@ -124,9 +124,9 @@ export default function OpportunityDetailPage({ params }: {
             </div>
 
             <div className="space-y-6">
-                <div className="bg-gradient-to-b from-primary/10 to-transparent border border-primary/20 rounded-xl p-6 text-center space-y-4">
-                    <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center mx-auto border border-primary/30">
-                        <Users className="w-8 h-8 text-primary"/>
+                <div className="bg-gradient-to-b from-secondary to-transparent border border-border rounded-xl p-6 text-center space-y-4">
+                    <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mx-auto border border-border">
+                        <Users className="w-8 h-8 text-foreground/70"/>
                     </div>
                     <div>
                         <h3 className="font-bold mb-2">Tìm Đồng Đội</h3>

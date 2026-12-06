@@ -42,7 +42,7 @@ export default function HackathonListPage() {
       <div className="rounded-[22px] border border-border/80 bg-card p-6 md:p-8 shadow-orvel">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-3">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/15 text-primary text-xs font-bold uppercase tracking-wider border border-primary/30">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-foreground/70 text-xs font-bold uppercase tracking-wider border border-border">
               <Code className="w-3 h-3"/> Mùa giải mới
             </span>
             <h2 className="text-xl md:text-2xl font-bold">Hackathon Mùa Hè 2026: AI & Education</h2>
@@ -60,8 +60,8 @@ export default function HackathonListPage() {
             </div>
           </div>
           <div className="hidden lg:block">
-            <div className="w-24 h-24 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-              <Code className="w-10 h-10 text-primary"/>
+            <div className="w-24 h-24 rounded-xl bg-secondary border border-border flex items-center justify-center">
+              <Code className="w-10 h-10 text-foreground/70"/>
             </div>
           </div>
         </div>
@@ -71,7 +71,7 @@ export default function HackathonListPage() {
 
       <div>
         <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-primary"/> Các cuộc thi đang diễn ra
+          <Trophy className="w-4 h-4 text-muted-foreground"/> Các cuộc thi đang diễn ra
         </h3>
 
         {loading ? (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -83,13 +83,13 @@ export default function HackathonListPage() {
                 const startDate = new Date(hackathon.start_date);
                 const endDate = new Date(hackathon.end_date);
                 return (<Link href={`/hackathon/${hackathon.id}`} key={hackathon.id} className="group">
-                  <div className="flex flex-col h-full rounded-[22px] border border-border/80 bg-card shadow-orvel hover:shadow-pop transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 overflow-hidden">
-                    <div className="h-1.5 w-full bg-primary rounded-t-lg"/>
+                  <div className="flex flex-col h-full rounded-[22px] border border-border/80 bg-card shadow-orvel hover:shadow-pop transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 overflow-hidden">
+                    <div className="h-1.5 w-full bg-border rounded-t-lg"/>
                     <CardHeader>
                       <span className={`px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full self-start ${hackathon.status === 'ongoing'
-                        ? 'bg-primary/15 text-primary'
+                        ? 'bg-success/15 text-success'
                         : hackathon.status === 'upcoming'
-                            ? 'bg-primary/10 text-primary/70'
+                            ? 'bg-secondary text-foreground/70'
                             : 'bg-foreground/5 text-foreground/40'}`}>
                         {hackathon.status === 'ongoing'
                         ? 'ĐANG DIỄN RA'
@@ -97,7 +97,7 @@ export default function HackathonListPage() {
                             ? 'SẮP MỞ ĐĂNG KÝ'
                             : 'ĐÃ KẾT THÚC'}
                       </span>
-                      <CardTitle className="mt-2 min-h-[2.75rem] text-base line-clamp-2 group-hover:text-primary transition-colors">
+                      <CardTitle className="mt-2 min-h-[2.75rem] text-base line-clamp-2 group-hover:text-foreground/70 transition-colors">
                         {hackathon.title}
                       </CardTitle>
                     </CardHeader>
@@ -106,13 +106,13 @@ export default function HackathonListPage() {
                         {hackathon.description || 'Chưa có thông tin chi tiết.'}
                       </p>
                       <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-primary"/>
+                        <Calendar className="w-4 h-4 text-muted-foreground"/>
                         {startDate.toLocaleDateString('vi-VN')} - {endDate.toLocaleDateString('vi-VN')}
                       </div>
                       <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-primary"/> Đăng ký theo đội (3-5 người)
+                        <Users className="w-4 h-4 text-muted-foreground"/> Đăng ký theo đội (3-5 người)
                       </div>
-                      <div className="mt-auto flex items-center justify-between pt-2 text-xs font-medium text-primary">
+                      <div className="mt-auto flex items-center justify-between pt-2 text-xs font-medium text-foreground/70">
                         XEM CHI TIẾT <ArrowRight className="w-3 h-3"/>
                       </div>
                     </CardContent>

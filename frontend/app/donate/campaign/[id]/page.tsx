@@ -66,7 +66,7 @@ export default function DonationDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!campaign) {
@@ -118,14 +118,14 @@ export default function DonationDetailPage({ params }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Users className="w-5 h-5 text-primary/70"/>
+                <Users className="w-5 h-5 text-muted-foreground"/>
                 Người đóng góp gần đây ({donors.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {donors.length > 0 ? (donors.map(donation => (<div key={donation.id} className="flex justify-between items-center p-4 rounded-xl bg-card border border-border">
                     <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-primary/20 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-secondary flex items-center justify-center">
                         <img src={donation.donor?.avatar_url || avatarFallback(donation.donor?.fullName || donation.donor?.full_name)} onError={onImageError(avatarFallback(donation.donor?.fullName || donation.donor?.full_name))} alt="" className="w-full h-full object-cover"/>
                       </div>
                       <div>
@@ -135,7 +135,7 @@ export default function DonationDetailPage({ params }: {
                         </p>
                       </div>
                     </div>
-                    <p className="text-sm font-medium text-primary/70">
+                    <p className="text-sm font-medium text-foreground/70">
                       {Number(donation.amount).toLocaleString()} VNĐ
                     </p>
                   </div>))) : (<p className="text-center text-muted-foreground/60 py-4 text-sm">
@@ -159,10 +159,10 @@ export default function DonationDetailPage({ params }: {
                   </span>
                 </div>
                 <div className="h-4 w-full bg-foreground/10 rounded-full overflow-hidden mt-2">
-                  <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }}/>
+                  <div className="h-full bg-success rounded-full transition-all" style={{ width: `${progress}%` }}/>
                 </div>
                 <div className="flex justify-between mt-2">
-                  <span className="text-[10px] text-primary/70 font-bold uppercase tracking-wider">
+                  <span className="text-[10px] text-foreground/70 font-bold uppercase tracking-wider">
                     {progress}% hoàn thành
                   </span>
                   <span className="text-[10px] text-muted-foreground/60">
@@ -172,13 +172,13 @@ export default function DonationDetailPage({ params }: {
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                {[100000, 500000, 1000000].map(val => (<button key={val} onClick={() => handleDonation(val)} disabled={submitting || campaign.status !== 'active'} className="py-3 rounded-xl border border-border hover:border-primary/50 transition-colors text-xs font-bold disabled:opacity-50">
+                {[100000, 500000, 1000000].map(val => (<button key={val} onClick={() => handleDonation(val)} disabled={submitting || campaign.status !== 'active'} className="py-3 rounded-xl border border-border hover:border-foreground/20 transition-colors text-xs font-bold disabled:opacity-50">
                     {(val / 1000).toLocaleString()}k
                   </button>))}
               </div>
 
               <div className="space-y-2">
-                <input type="text" value={customAmount} onChange={e => setCustomAmount(e.target.value)} placeholder="Số tiền khác (VNĐ)..." className="w-full bg-card border border-border rounded-xl py-3 px-4 text-base sm:text-sm focus:border-primary outline-none text-primary"/>
+                <input type="text" value={customAmount} onChange={e => setCustomAmount(e.target.value)} placeholder="Số tiền khác (VNĐ)..." className="w-full bg-card border border-border rounded-xl py-3 px-4 text-base sm:text-sm focus:border-primary outline-none text-foreground"/>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox checked={isAnonymous} onCheckedChange={(v) => setIsAnonymous(v)} className="bg-card"/>
                   <span className="text-[10px] text-muted-foreground/65">

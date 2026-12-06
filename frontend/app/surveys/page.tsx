@@ -45,12 +45,12 @@ export default function SurveysPage() {
 
             {loading ? (<div className="flex justify-center py-12"><Loader2 className="w-10 h-10 text-accent animate-spin"/></div>) : surveys.length > 0 ? (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {surveys.map(survey => (<Link href={`/surveys/${survey.id}`} key={survey.id} className="group">
-                            <div className="bg-card border border-border rounded-xl p-6 hover:border-primary/50 transition-all flex flex-col h-full">
+                            <div className="bg-card border border-border rounded-xl p-6 hover:border-foreground/20 transition-all flex flex-col h-full">
                                 <div className="flex justify-between items-start mb-4">
                                     <div className="p-3 bg-accent/10 rounded-xl">
                                         <ClipboardList className="w-6 h-6 text-accent"/>
                                     </div>
-                                    <span className="px-3 py-1 bg-primary/10 text-primary text-[10px] font-bold uppercase rounded border border-accent/20">
+                                    <span className="px-3 py-1 bg-success/10 text-success text-[10px] font-bold uppercase rounded border border-success/20">
                                         ĐANG MỞ
                                     </span>
                                 </div>

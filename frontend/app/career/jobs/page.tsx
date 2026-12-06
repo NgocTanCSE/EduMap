@@ -45,7 +45,7 @@ export default function JobsPage() {
       <div className="px-4 py-6 sm:px-6 sm:py-8">
         <div className="w-full mx-auto space-y-8">
           <header className="space-y-4">
-            <h1 className="text-2xl font-bold text-primary">
+            <h1 className="text-2xl font-bold text-foreground">
               Career Opportunities
             </h1>
             <p className="text-muted-foreground/60">Discover jobs and courses tailored to your professional growth.</p>
@@ -67,7 +67,7 @@ export default function JobsPage() {
 
         <div className="space-y-4">
           {loading ? (<><CardSkeleton /><CardSkeleton /><CardSkeleton /></>) : jobs.length > 0 ? (jobs.map(job => (<Link key={job.id} href={`/career/jobs/${job.id}`} className="block">
-                <div className="relative bg-card border border-border p-6 rounded-lg flex justify-between items-center hover:border-primary/50 transition-all hover:bg-card/50 group">
+                <div className="relative bg-card border border-border p-6 rounded-lg flex justify-between items-center hover:border-foreground/20 transition-all hover:bg-card/50 group">
                   <BookmarkButton targetType="job" targetId={job.id} size="sm" className="absolute top-3 right-3 z-20"/>
                   <div className="flex items-start gap-4 min-w-0">
                     <span className="icon-tile hidden h-14 w-14 sm:flex" aria-hidden="true">
@@ -75,10 +75,10 @@ export default function JobsPage() {
                     </span>
                     <div className="space-y-3 min-w-0">
                       <div className="flex items-center gap-2">
-                          <span className="bg-primary/10 text-primary text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded border border-primary/20">
+                          <span className="bg-secondary text-foreground/70 text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded border border-border">
                               {String(job.job_type || 'full time').replace('_', ' ')}
                           </span>
-                          <h3 className="text-xl font-bold group-hover:text-primary transition-colors">{job.title}</h3>
+                          <h3 className="text-xl font-bold group-hover:text-foreground transition-colors">{job.title}</h3>
                       </div>
 
                       <div className="flex flex-wrap gap-4 text-sm text-muted-foreground/60">
@@ -90,7 +90,7 @@ export default function JobsPage() {
                           <MapPin size={16}/>
                           <span>{job.location}</span>
                         </div>
-                        <div className="flex items-center gap-1 text-primary font-medium">
+                        <div className="flex items-center gap-1 text-foreground font-medium">
                           <Briefcase size={16}/>
                           <span>{job.salary_range}</span>
                         </div>
@@ -104,7 +104,7 @@ export default function JobsPage() {
                     </div>
                   </div>
 
-                  <div className="text-muted-foreground group-hover:text-primary transition-all transform group-hover:translate-x-1">
+                  <div className="text-muted-foreground group-hover:text-foreground transition-all transform group-hover:translate-x-1">
                     <ChevronRight size={32} strokeWidth={1}/>
                   </div>
                 </div>

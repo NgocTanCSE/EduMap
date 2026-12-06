@@ -73,7 +73,7 @@ export default function InternshipDetailPage({ params }: {
     };
     if (loading) {
         return (<div className="min-h-dvh bg-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 text-primary animate-spin"/>
+        <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
       </div>);
     }
     if (!internship) {
@@ -96,19 +96,19 @@ export default function InternshipDetailPage({ params }: {
           <BookmarkButton targetType="internships" targetId={internship.id} size="sm" className="absolute top-4 right-4 z-20"/>
           <div className="flex flex-col md:flex-row gap-6 items-start">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background/60">
-              {internship.company?.avatar_url ? (<img src={internship.company.avatar_url} alt={internship.company?.full_name || ''} className="h-full w-full object-cover"/>) : (<Building2 className="h-8 w-8 text-primary" aria-hidden="true"/>)}
+              {internship.company?.avatar_url ? (<img src={internship.company.avatar_url} alt={internship.company?.full_name || ''} className="h-full w-full object-cover"/>) : (<Building2 className="h-8 w-8 text-muted-foreground" aria-hidden="true"/>)}
             </div>
 
             <div className="flex-1">
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
                 <div>
                   <h1 className="text-2xl font-semibold mb-1">{internship.title}</h1>
-                  <p className="text-lg text-primary font-medium">
+                  <p className="text-lg text-foreground/70 font-medium">
                     {internship.company?.full_name || 'Doanh nghiệp ẩn danh'}
                   </p>
                 </div>
                 <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${isOpen
-            ? 'bg-primary/20 text-primary border-accent/30'
+            ? 'bg-accent/20 text-accent border-accent/30'
             : 'bg-destructive/20 text-destructive border-destructive/30'}`}>
                   {isOpen ? 'ĐANG MỞ ĐĂNG KÝ' : 'ĐÃ ĐÓNG ĐĂNG KÝ'}
                 </span>
@@ -116,17 +116,17 @@ export default function InternshipDetailPage({ params }: {
 
               <div className="flex flex-wrap gap-5 text-sm text-foreground/55">
                 <span className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-primary"/>{' '}
+                  <MapPin className="w-4 h-4 text-muted-foreground"/>{' '}
                   {internship.location ? 'Xem trên bản đồ' : 'Chưa cập nhật địa chỉ'}
                 </span>
                 <span className="flex items-center gap-2">
-                  <DollarSign className="w-4 h-4 text-primary"/> {internship.salary_range || 'Thỏa thuận'}
+                  <DollarSign className="w-4 h-4 text-muted-foreground"/> {internship.salary_range || 'Thỏa thuận'}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-primary/70"/> {internship.field || 'Chưa phân loại'}
+                  <Briefcase className="w-4 h-4 text-muted-foreground"/> {internship.field || 'Chưa phân loại'}
                 </span>
                 <span className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-primary"/>{' '}
+                  <Clock className="w-4 h-4 text-muted-foreground"/>{' '}
                   Đăng ngày {new Date(internship.created_at).toLocaleDateString('vi-VN')}
                 </span>
               </div>
@@ -150,10 +150,10 @@ export default function InternshipDetailPage({ params }: {
           
           <div className="space-y-6">
             {applicationResult ? (<Card className="p-8 text-center space-y-4 border-accent/30">
-                <div className="w-14 h-14 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-2">
-                  <CheckCircle2 className="w-7 h-7 text-primary"/>
+                <div className="w-14 h-14 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-2">
+                  <CheckCircle2 className="w-7 h-7 text-success"/>
                 </div>
-                <h3 className="text-xl font-bold text-primary">Đã nộp đơn thành công!</h3>
+                <h3 className="text-xl font-bold text-foreground">Đã nộp đơn thành công!</h3>
                 <p className="text-xs text-muted-foreground/60">Mã theo dõu hồ sơ của bạn:</p>
                 <p className="text-sm font-mono bg-card/40 p-2 rounded-lg border border-border break-all">
                   {applicationResult.tracking_id}
@@ -161,7 +161,7 @@ export default function InternshipDetailPage({ params }: {
                 <p className="text-[10px] text-muted-foreground/60 pt-4 border-t border-accent/20">
                   Nhà tuyển dụng sẽ liên hệ với bạn nếu hồ sơ phù hợp. Chúc bạn may mắn!
                 </p>
-                <Link href="/internships" className="block mt-4 text-xs font-bold text-primary hover:text-accent">
+                <Link href="/internships" className="block mt-4 text-xs font-bold text-foreground/70 hover:text-foreground">
                   Tìm thêm cơ hội khác
                 </Link>
               </Card>) : !isOpen ? (<Card className="p-8 text-center">
@@ -170,7 +170,7 @@ export default function InternshipDetailPage({ params }: {
                   Vị trí thực tập này không còn nhận thêm hồ sơ ứng tuyển.
                 </p>
               </Card>) : (<Card className="p-8 text-center space-y-4">
-                <h3 className="text-xl font-bold text-primary">Nộp hồ sơ ứng tuyển</h3>
+                <h3 className="text-xl font-bold text-foreground">Nộp hồ sơ ứng tuyển</h3>
                 <p className="text-xs text-muted-foreground/60">
                   Gửi kèm Cover Letter để nhà tuyển dụng hiểu rõ hơn về bạn.
                 </p>
@@ -192,9 +192,9 @@ export default function InternshipDetailPage({ params }: {
                 <X className="w-5 h-5"/>
               </button>
               <h3 className="text-2xl font-bold mb-2 flex items-center gap-2">
-                <Briefcase className="text-primary/80 w-5 h-5"/> Nộp hồ sơ ứng tuyển
+                <Briefcase className="text-muted-foreground w-5 h-5"/> Nộp hồ sơ ứng tuyển
               </h3>
-              <p className="text-sm text-primary/70 mb-6 font-bold">{internship.title}</p>
+              <p className="text-sm text-foreground/70 mb-6 font-bold">{internship.title}</p>
 
               <form onSubmit={handleApply} className="space-y-4">
                 <div>

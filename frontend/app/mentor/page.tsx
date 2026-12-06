@@ -93,35 +93,35 @@ export default function MentorPage() {
 
       {aiMatches.length > 0 && (<section className="space-y-6">
           <div className="flex items-center gap-2">
-            <Sparkles className="text-primary/70 w-6 h-6"/>
+            <Sparkles className="text-muted-foreground w-6 h-6"/>
             <h2 className="h2-section">Cố vấn phù hợp với bạn</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {aiMatches.map((match: any, idx: number) => {
                 const mentorData = mentors.find(m => m.user_id === match.mentor_id) || {};
-                return (<div key={idx} className="bg-gradient-to-b from-primary/20 to-background border border-primary/30 p-6 rounded-xl relative overflow-hidden flex flex-col">
-                  <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-semibold uppercase tracking-widest px-3 py-1 rounded-bl-xl z-10">
+                return (<div key={idx} className="bg-gradient-to-b from-secondary to-background border border-border p-6 rounded-xl relative overflow-hidden flex flex-col">
+                  <div className="absolute top-0 right-0 bg-secondary text-foreground/70 text-[10px] font-semibold uppercase tracking-widest px-3 py-1 rounded-bl-xl z-10">
                     {match.match_score}% Match
                   </div>
                   <div className="flex items-center gap-4 mb-4">
-                    <div className="w-16 h-16 bg-card rounded-full border-2 border-primary/50 flex items-center justify-center font-semibold text-xl text-primary/70 overflow-hidden shrink-0">
+                    <div className="w-16 h-16 bg-card rounded-full border-2 border-border flex items-center justify-center font-semibold text-xl text-foreground/70 overflow-hidden shrink-0">
                       <img src={mentorData.user?.avatar_url || avatarFallback(match.name)} alt="" onError={onImageError(avatarFallback(match.name))} className="w-full h-full object-cover"/>
                     </div>
                     <div>
                       <h3 className="h3-card">{match.name}</h3>
-                      <p className="text-xs text-primary/70 line-clamp-1">{mentorData.specialties?.[0]}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-1">{mentorData.specialties?.[0]}</p>
                     </div>
                   </div>
                   <div className="space-y-2 mb-6 flex-1">
                     <h4 className="label-form">Lý do phù hợp:</h4>
                     <ul className="text-xs text-muted-foreground/60 space-y-1.5">
                       {match.match_reasons?.map((r: string, i: number) => (<li key={i} className="flex items-start gap-1.5 leading-snug">
-                          <span className="text-primary/70 mt-0.5">•</span>
+                          <span className="text-muted-foreground mt-0.5">•</span>
                           <span>{r}</span>
                         </li>))}
                     </ul>
                   </div>
-                  <button onClick={() => setSelectedMentor({ ...match, ...mentorData, _isAiMatch: true })} className="mt-auto block w-full bg-primary/20 hover:bg-primary/40 text-primary/70 border border-primary/30 py-3 rounded-xl font-bold text-center text-sm transition-all">
+                  <button onClick={() => setSelectedMentor({ ...match, ...mentorData, _isAiMatch: true })} className="mt-auto block w-full bg-secondary hover:bg-muted text-foreground/70 hover:text-foreground border border-border py-3 rounded-xl font-bold text-center text-sm transition-all">
                     Xem Hồ Sơ & Đặt Lịch
                   </button>
                 </div>);
@@ -139,7 +139,7 @@ export default function MentorPage() {
       {loading ? (<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {[1, 2, 3, 4].map(i => (<CardSkeleton key={i}/>))}
         </div>) : (<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredMentors.slice((page - 1) * pageSize, page * pageSize).map(mentor => (<div key={mentor.user_id} className="relative p-6 rounded-[22px] border border-border/80 bg-card shadow-orvel hover:shadow-pop hover:border-primary/50 transition-all group flex flex-col">
+          {filteredMentors.slice((page - 1) * pageSize, page * pageSize).map(mentor => (<div key={mentor.user_id} className="relative p-6 rounded-[22px] border border-border/80 bg-card shadow-orvel hover:shadow-pop hover:border-foreground/20 transition-all group flex flex-col">
               <BookmarkButton targetType="mentor" targetId={mentor.user_id} size="sm" className="absolute top-3 right-3 z-20"/>
               <div>
                 <div className="flex gap-6 mb-6">
@@ -151,8 +151,8 @@ export default function MentorPage() {
                   </div>
                   <div className="flex-1">
                     <div className="flex justify-between items-start mb-1">
-                      <h3 className="h3-card group-hover:text-primary transition-colors">{mentor.user?.full_name || "Mentor EduMap"}</h3>
-                      <div className="flex items-center gap-1 bg-primary/10 px-2 py-0.5 rounded border border-primary/20 text-primary">
+                      <h3 className="h3-card group-hover:text-foreground/70 transition-colors">{mentor.user?.full_name || "Mentor EduMap"}</h3>
+                      <div className="flex items-center gap-1 bg-warning/10 px-2 py-0.5 rounded border border-warning/20 text-warning">
                         <Star className="w-3.5 h-3.5 fill-current"/>
                         <span className="text-xs font-semibold">{mentor.rating_avg || 5.0}</span>
                       </div>
@@ -184,12 +184,12 @@ export default function MentorPage() {
       {selectedMentor && (<DetailPopup open={!!selectedMentor} onClose={() => setSelectedMentor(null)} title={selectedMentor.user?.full_name || selectedMentor.name || "Cố vấn"} subtitle={selectedMentor.specialties?.[0] || selectedMentor.bio || ""} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full border-2 border-primary/50 flex-shrink-0 overflow-hidden">
+              <div className="w-16 h-16 rounded-full border-2 border-border flex-shrink-0 overflow-hidden">
                 <img src={selectedMentor.user?.avatar_url || avatarFallback(selectedMentor.user?.full_name || selectedMentor.name)} onError={onImageError(avatarFallback(selectedMentor.user?.full_name || selectedMentor.name))} alt="" className="w-full h-full object-cover"/>
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
-                  <Star className="w-4 h-4 fill-current text-primary"/>
+                  <Star className="w-4 h-4 fill-current text-warning"/>
                   <span className="font-medium">{selectedMentor.rating_avg || "5.0"}</span>
                 </div>
                 {selectedMentor.is_verified && (<span className="text-xs text-accent">✓ Đã xác minh</span>)}
@@ -211,13 +211,13 @@ export default function MentorPage() {
                 </div>
               </div>)}
 
-            {selectedMentor._isAiMatch && selectedMentor.match_score !== undefined && (<div className="p-3 bg-primary/10 border border-primary/20 rounded-lg">
-                <p className="text-xs font-bold text-primary uppercase mb-1">
+            {selectedMentor._isAiMatch && selectedMentor.match_score !== undefined && (<div className="p-3 bg-secondary border border-border rounded-lg">
+                <p className="text-xs font-bold text-foreground/70 uppercase mb-1">
                   Điểm phù hợp AI: {selectedMentor.match_score}%
                 </p>
                 {selectedMentor.match_reasons && (<ul className="text-xs text-muted-foreground/70 space-y-1">
                     {selectedMentor.match_reasons.map((r: string, i: number) => (<li key={i} className="flex items-start gap-1.5">
-                        <span className="text-primary/70 mt-0.5">•</span>
+                        <span className="text-muted-foreground mt-0.5">•</span>
                         <span>{r}</span>
                       </li>))}
                   </ul>)}

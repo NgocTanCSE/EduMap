@@ -152,7 +152,7 @@ export default function IntlPage() {
                             <input type="number" step="any" required value={joinForm.longitude} onChange={e => setJoinForm({ ...joinForm, longitude: e.target.value })} className="w-full bg-background border border-border rounded-xl px-3.5 py-2.5 text-sm focus:border-primary outline-none"/>
                         </div>
                     </div>
-                    <button type="button" onClick={getUserLocation} className="w-full py-2 bg-primary/10 text-primary rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-primary/20 transition-colors">
+                    <button type="button" onClick={getUserLocation} className="w-full py-2 bg-secondary text-foreground/70 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-muted transition-colors">
                         <Navigation className="w-3.5 h-3.5"/> Tự động lấy vị trí hiện tại
                     </button>
                     <div>
@@ -169,7 +169,7 @@ export default function IntlPage() {
       <div className="w-full mx-auto space-y-8">
 
         <div className="text-center space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider">
                 <Globe className="w-4 h-4"/> EduMap International
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Vươn Ra Biển Lớn</h1>
@@ -191,7 +191,7 @@ export default function IntlPage() {
         {activeTab === 'programs' && (<div className="space-y-6 animate-in fade-in duration-300">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <h2 className="text-xl font-bold flex items-center gap-2">
-                        <GraduationCap className="text-primary w-5 h-5"/> Học bổng & Trao đổi ({filteredPrograms.length})
+                        <GraduationCap className="text-muted-foreground w-5 h-5"/> Học bổng & Trao đổi ({filteredPrograms.length})
                     </h2>
                     <div className="relative w-full sm:w-72">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
@@ -202,26 +202,26 @@ export default function IntlPage() {
                     </div>
                 </div>
 
-                {programsLoading ? (<div className="flex justify-center py-16"><Loader2 className="w-8 h-8 text-primary animate-spin"/></div>) : filteredPrograms.length > 0 ? (<>
+                {programsLoading ? (<div className="flex justify-center py-16"><Loader2 className="w-8 h-8 text-muted-foreground animate-spin"/></div>) : filteredPrograms.length > 0 ? (<>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                            {paginatedPrograms.map(program => (<div key={program.id} className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm hover:shadow-md transition-all hover:border-primary/50 flex flex-col justify-between group relative">
+                            {paginatedPrograms.map(program => (<div key={program.id} className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 flex flex-col justify-between group relative">
                                     <div className="absolute top-3 right-3 z-10">
                                       <BookmarkButton targetType="intl_program" targetId={program.id} size="sm"/>
                                     </div>
                                     <div>
                                         <div className="flex items-center gap-2 mb-2.5 pr-8">
-                                            <span className="px-2 py-0.5 bg-primary/10 rounded-full text-[10px] font-bold uppercase tracking-wider text-primary border border-primary/20">
+                                            <span className="px-2 py-0.5 bg-secondary rounded-full text-[10px] font-bold uppercase tracking-wider text-foreground/70 border border-border">
                                                 {program.type || 'Học bổng'}
                                             </span>
                                             {program.application_deadline && (<span className="text-[11px] text-muted-foreground truncate">
                                                     Hạn: {new Date(program.application_deadline).toLocaleDateString('vi-VN')}
                                                 </span>)}
                                         </div>
-                                        <h3 className="text-base font-bold text-foreground mb-1.5 group-hover:text-primary transition-colors line-clamp-2 min-h-[3rem]">
+                                        <h3 className="text-base font-bold text-foreground mb-1.5 group-hover:text-foreground/70 transition-colors line-clamp-2 min-h-[3rem]">
                                             {program.title}
                                         </h3>
                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-3 truncate">
-                                            <MapPin className="w-3.5 h-3.5 text-primary shrink-0"/>
+                                            <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0"/>
                                             <span className="truncate">{program.host_country} • {program.organization}</span>
                                         </div>
                                         <p className="text-xs text-muted-foreground line-clamp-2 mb-4 leading-relaxed">
@@ -231,14 +231,14 @@ export default function IntlPage() {
 
                                     <div>
                                         <div className="flex gap-1.5 mb-4 flex-wrap">
-                                            {program.benefits?.slice(0, 2).map((b, i) => (<span key={i} className="px-2 py-0.5 bg-primary/5 text-primary text-[10px] font-medium rounded border border-primary/15 truncate max-w-[140px]">
+                                            {program.benefits?.slice(0, 2).map((b, i) => (<span key={i} className="px-2 py-0.5 bg-secondary text-foreground/70 text-[10px] font-medium rounded border border-border truncate max-w-[140px]">
                                                     {b}
                                                 </span>))}
                                             {program.benefits && program.benefits.length > 2 && (<span className="px-1.5 py-0.5 bg-muted text-muted-foreground text-[10px] rounded">
                                                     +{program.benefits.length - 2}
                                                 </span>)}
                                         </div>
-                                        {program.apply_url ? (<a href={program.apply_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center w-full py-2 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground text-xs font-bold transition-all gap-1.5">
+                                        {program.apply_url ? (<a href={program.apply_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center w-full py-2 rounded-xl bg-secondary hover:bg-muted text-foreground/70 hover:text-foreground border border-border text-xs font-bold transition-all gap-1.5">
                                                 Ứng tuyển ngay <ArrowRight className="w-3.5 h-3.5"/>
                                             </a>) : (<div className="text-center text-xs text-muted-foreground py-2">
                                                 Liên hệ qua EduMap
@@ -258,7 +258,7 @@ export default function IntlPage() {
         {activeTab === 'alumni' && (<div className="space-y-6 animate-in fade-in duration-300">
                 <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
                     <div>
-                        <h2 className="text-xl font-bold mb-1 flex items-center gap-2"><MapPin className="text-primary w-5 h-5"/> Mạng lưới Lưu học sinh ({filteredAlumni.length})</h2>
+                        <h2 className="text-xl font-bold mb-1 flex items-center gap-2"><MapPin className="text-muted-foreground w-5 h-5"/> Mạng lưới Lưu học sinh ({filteredAlumni.length})</h2>
                         <p className="text-xs text-muted-foreground max-w-xl">Kết nối trực tiếp cùng cựu sinh viên tại quốc gia bạn hướng đến để nhận tư vấn và hướng dẫn thực tế.</p>
                     </div>
                     <div className="flex items-center gap-3 w-full md:w-auto">
@@ -275,9 +275,9 @@ export default function IntlPage() {
                     </div>
                 </div>
 
-                {alumniLoading ? (<div className="flex justify-center py-16"><Loader2 className="w-8 h-8 text-primary animate-spin"/></div>) : filteredAlumni.length > 0 ? (<>
+                {alumniLoading ? (<div className="flex justify-center py-16"><Loader2 className="w-8 h-8 text-muted-foreground animate-spin"/></div>) : filteredAlumni.length > 0 ? (<>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                            {paginatedAlumni.map(person => (<div key={person.id} className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all hover:border-primary/50 flex flex-col justify-between relative">
+                            {paginatedAlumni.map(person => (<div key={person.id} className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 flex flex-col justify-between relative">
                                     <div className="absolute top-3 right-3 z-10">
                                       <BookmarkButton targetType="intl_alumni" targetId={person.id} size="sm"/>
                                     </div>
@@ -286,7 +286,7 @@ export default function IntlPage() {
                                             <img src={avatarFallback(person.full_name)} alt="" className="w-11 h-11 rounded-full border border-border object-cover"/>
                                             <div className="min-w-0 flex-1">
                                                 <h3 className="font-bold text-sm text-foreground truncate">{person.full_name}</h3>
-                                                <p className="text-xs text-primary font-medium flex items-center gap-1 truncate">
+                                                <p className="text-xs text-foreground/70 font-medium flex items-center gap-1 truncate">
                                                     <MapPin className="w-3 h-3 shrink-0"/> {person.country}
                                                 </p>
                                             </div>
@@ -296,7 +296,7 @@ export default function IntlPage() {
                                             <p className="truncate"><strong className="text-foreground/80 font-medium">Ngành:</strong> {person.major}</p>
                                         </div>
                                     </div>
-                                    <a href={`mailto:${person.contact_email}`} className="w-full py-2 text-center rounded-xl bg-card border border-border hover:bg-primary hover:text-primary-foreground hover:border-primary text-xs font-bold transition-all">
+                                    <a href={`mailto:${person.contact_email}`} className="w-full py-2 text-center rounded-xl bg-card border border-border hover:bg-secondary hover:text-foreground hover:border-border text-xs font-bold transition-all">
                                         Liên hệ giao lưu
                                     </a>
                                 </div>))}

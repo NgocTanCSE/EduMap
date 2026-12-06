@@ -38,7 +38,7 @@ export default function OpportunitiesPage() {
       <HubTabBar hubId="career" />
       <div className="page-shell">
       <div className="text-center space-y-6 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-widest">
               <Compass className="w-4 h-4"/> Bản đồ Cơ hội
           </div>
           <h1 className="h1-page">Mở Rộng Giới Hạn</h1>
@@ -60,22 +60,22 @@ export default function OpportunitiesPage() {
       </div>
 
       
-      {loading ? (<div className="flex justify-center py-12"><Loader2 className="w-10 h-10 text-primary animate-spin"/></div>) : filteredData.length > 0 ? (<div className="card-grid">
+      {loading ? (<div className="flex justify-center py-12"><Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/></div>) : filteredData.length > 0 ? (<div className="card-grid">
               {filteredData.map(opp => (<div key={opp.id} className="card-surface card-equal group flex flex-col relative">
                       <BookmarkButton targetType="opportunity" targetId={opp.id} size="sm" className="absolute top-3 right-3 z-10"/>
                       <div className="-mx-6 -mt-6 mb-5 overflow-hidden rounded-t-xl border-b border-border">
                           <Thumb src={opportunityIllustration(opp.category, opp.title)} alt={opp.title} aspect="16/7" className="rounded-none"/>
                       </div>
                       <div className="flex justify-between items-start mb-4">
-                          <span className="px-3 py-1 bg-card border border-border rounded-full text-[10px] font-bold uppercase tracking-widest text-primary/90">
+                          <span className="px-3 py-1 bg-card border border-border rounded-full text-[10px] font-bold uppercase tracking-widest text-foreground/70">
                               {opp.category}
                           </span>
-                          {opp.is_team_finding_open && (<span className="flex items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 px-2 py-1 rounded-lg">
+                          {opp.is_team_finding_open && (<span className="flex items-center gap-1 text-[10px] font-bold text-foreground/70 bg-secondary px-2 py-1 rounded-lg border border-border">
                                   <Users className="w-3 h-3"/> TÌM ĐỒNG ĐỘI
                               </span>)}
                       </div>
 
-                      <h3 className="h3-card mb-3 group-hover:text-primary/90 transition-colors line-clamp-2">
+                      <h3 className="h3-card mb-3 group-hover:text-foreground/70 transition-colors line-clamp-2">
                           {opp.title}
                       </h3>
 
@@ -85,11 +85,11 @@ export default function OpportunitiesPage() {
 
                       <div className="space-y-3 pt-4 border-t border-border mb-6">
                           <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
-                              <MapPin className="w-4 h-4 text-primary"/>
+                              <MapPin className="w-4 h-4 text-muted-foreground"/>
                               <span className="truncate">{opp.address || 'Trực tuyến'}</span>
                           </div>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground/60">
-                              <Calendar className="w-4 h-4 text-primary"/>
+                              <Calendar className="w-4 h-4 text-muted-foreground"/>
                               {opp.deadline ? `Hạn chót: ${new Date(opp.deadline).toLocaleDateString('vi-VN')}` : 'Không có hạn chót'}
                           </div>
                       </div>
@@ -98,7 +98,7 @@ export default function OpportunitiesPage() {
                           {opp.tags?.slice(0, 3).map((tag, i) => (<span key={i} className="text-[10px] bg-card/20 text-muted-foreground/60 px-2 py-1 rounded border border-border">#{tag}</span>))}
                       </div>
 
-                      <button onClick={() => setSelectedOpp(opp)} className="card-footer group-hover:bg-primary group-hover:border-transparent group-hover:text-foreground transition-all text-sm font-bold w-full text-left cursor-pointer">
+                      <button onClick={() => setSelectedOpp(opp)} className="card-footer group-hover:bg-secondary group-hover:border-border group-hover:text-foreground transition-all text-sm font-bold w-full text-left cursor-pointer">
                           <span className="flex items-center gap-2">XEM CHI TIẾT <ArrowRight className="w-4 h-4"/></span>
                       </button>
                   </div>))}
@@ -115,7 +115,7 @@ export default function OpportunitiesPage() {
             </p>
             <div className="space-y-2 text-xs">
               <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-primary"/>
+                <MapPin className="w-4 h-4 text-muted-foreground"/>
                 <span className="font-medium">Địa chỉ:</span>
                 <span>{selectedOpp.address || "Trực tuyến"}</span>
               </div>
@@ -129,16 +129,16 @@ export default function OpportunitiesPage() {
                 </span>
               </div>
               {selectedOpp.is_team_finding_open && (<div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-primary"/>
+                  <Users className="w-4 h-4 text-muted-foreground"/>
                   <span className="font-medium">Tìm đồng đội:</span>
-                  <span className="text-primary font-bold">Đang mở</span>
+                  <span className="text-foreground font-bold">Đang mở</span>
                 </div>)}
               {selectedOpp.tags && selectedOpp.tags.length > 0 && (<div className="flex flex-wrap gap-1 mt-2">
                   {selectedOpp.tags.map((tag, i) => (<span key={i} className="text-[10px] bg-card/20 text-muted-foreground/60 px-2 py-1 rounded border border-border">
                     </span>))}
                 </div>)}
               {selectedOpp.url && (<div className="pt-2 border-t border-border">
-                  <a href={selectedOpp.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 text-xs font-medium">
+                  <a href={selectedOpp.url} target="_blank" rel="noopener noreferrer" className="text-foreground/70 hover:text-foreground hover:underline inline-flex items-center gap-1 text-xs font-medium">
                     Nguồn chính thức ↗
                   </a>
                 </div>)}

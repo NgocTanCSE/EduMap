@@ -32,8 +32,8 @@ export default function ForgotPasswordPage() {
     if (isSuccess) {
         return (<div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-card/50 border border-border rounded-xl p-8 text-center ">
-          <div className="w-16 h-16 bg-primary/20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className="w-8 h-8 text-primary"/>
+          <div className="w-16 h-16 bg-success/15 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle2 className="w-8 h-8 text-success"/>
           </div>
           <h1 className="text-2xl font-bold mb-2">Kiểm tra email của bạn</h1>
           <p className="text-muted-foreground/60 mb-8">
@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
           <div className="space-y-2">
             <label className="text-xs font-bold text-muted-foreground/60 uppercase tracking-widest px-1">Email hệ thống</label>
             <div className="relative group">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/20 group-focus-within:text-primary transition-colors"/>
+              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/20 group-focus-within:text-foreground transition-colors"/>
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="w-full h-14 bg-card/20 border border-border rounded-lg pl-12 pr-4 text-foreground focus:outline-none focus:border-primary focus:bg-card/20 transition-all"/>
             </div>
           </div>

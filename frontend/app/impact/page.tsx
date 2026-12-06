@@ -199,7 +199,7 @@ export default function ImpactMeasurementPage() {
       <HubTabBar hubId="contribute"/>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card p-6 rounded-2xl border border-border/80 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider mb-2">
             <BarChart3 className="w-3.5 h-3.5"/> Impact Analytics AI
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
@@ -247,7 +247,7 @@ export default function ImpactMeasurementPage() {
             <input type="date" className="w-full h-9 px-3 bg-background border border-border rounded-xl text-base sm:text-xs focus:border-primary outline-none" value={params.deploymentDate ?? ""} onChange={e => setParams({ ...params, deploymentDate: e.target.value })}/>
           </div>
           <div className="flex items-end">
-            <button onClick={applyBbox} type="button" className="w-full h-9 px-3 rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold text-xs transition-all flex items-center justify-center gap-1.5 border border-primary/20">
+            <button onClick={applyBbox} type="button" className="w-full h-9 px-3 rounded-xl bg-secondary hover:bg-muted text-foreground/70 hover:text-foreground font-bold text-xs transition-all flex items-center justify-center gap-1.5 border border-border">
               <MapPin className="h-3.5 w-3.5"/> Biên Hòa mặc định
             </button>
           </div>
@@ -259,7 +259,7 @@ export default function ImpactMeasurementPage() {
         </div>)}
 
       {loading && !report && (<div className="py-20 text-center text-muted-foreground bg-card rounded-2xl border border-border">
-          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-3 text-primary"/>
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-3 text-muted-foreground"/>
           <p className="text-sm font-semibold text-foreground">Đang tính toán mô hình đo lường tác động AI…</p>
           <p className="text-xs text-muted-foreground mt-1">Đang đối chiếu dữ liệu tọa độ bán kính 5 km</p>
         </div>)}
@@ -278,7 +278,7 @@ export default function ImpactMeasurementPage() {
                 <ScoreGaugeSvg />
               </div>
             </div>
-            <p className={`text-xs font-semibold mt-2 ${report.degraded ? "text-primary" : "text-accent"}`}>
+            <p className={`text-xs font-semibold mt-2 ${report.degraded ? "text-warning" : "text-accent"}`}>
               {hasScore ? "Điểm tác động tính từ dữ liệu trước/sau" : "Chưa đủ dữ liệu nền để chấm điểm tác động"}
             </p>
           </div>
@@ -343,7 +343,7 @@ export default function ImpactMeasurementPage() {
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border/80">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-primary/10 text-primary">
+                <div className="p-2 rounded-xl bg-secondary text-foreground/70">
                   <Users className="w-4 h-4"/>
                 </div>
                 <div>
@@ -351,7 +351,7 @@ export default function ImpactMeasurementPage() {
                   <p className="text-[11px] text-muted-foreground">Ước tính trong bán kính 5 km</p>
                 </div>
               </div>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-secondary text-foreground/70 border border-border">
                 Bán kính 5 km
               </span>
             </div>
@@ -386,7 +386,7 @@ export default function ImpactMeasurementPage() {
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-background border border-border/70">
-                <Users className="h-3.5 w-3.5 text-primary shrink-0"/>
+                <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0"/>
                 <span className="text-muted-foreground">Cơ sở:</span>
                 <strong className="text-foreground ml-auto">{a?.facility_count} (trước {b?.facility_count})</strong>
               </div>
@@ -396,7 +396,7 @@ export default function ImpactMeasurementPage() {
                 <strong className="text-foreground ml-auto">{b?.period} → {a?.period}</strong>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-background border border-border/70">
-                <Award className="h-3.5 w-3.5 text-primary shrink-0"/>
+                <Award className="h-3.5 w-3.5 text-muted-foreground shrink-0"/>
                 <span className="text-muted-foreground">Khoảng tin cậy:</span>
                 <strong className="text-foreground ml-auto">[{fmtPct(ci?.lower, 0)}, {fmtPct(ci?.upper, 0)}]</strong>
               </div>
@@ -410,14 +410,14 @@ export default function ImpactMeasurementPage() {
         </div>)}
 
       
-      {report && (<div className="rounded-2xl border border-primary/20 bg-card p-6 shadow-sm">
+      {report && (<div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-secondary text-foreground/70 border border-border">
               Nhận định AI
             </span>
             <h3 className="font-bold text-sm sm:text-base text-foreground">Diễn giải tác động giáo dục</h3>
           </div>
-          <p className="text-xs sm:text-sm leading-relaxed text-foreground/90 p-4 bg-primary/5 border border-primary/15 rounded-xl">
+          <p className="text-xs sm:text-sm leading-relaxed text-foreground/90 p-4 bg-secondary/40 border border-border rounded-xl">
             {report.narrative}
           </p>
           {report.causal_notes && report.causal_notes.length > 0 && (<ul className="mt-4 space-y-2 text-xs text-muted-foreground">
@@ -427,7 +427,7 @@ export default function ImpactMeasurementPage() {
                 </li>))}
             </ul>)}
           <div className="mt-4 pt-3 border-t border-border/70 flex items-start gap-2 text-[11px] text-muted-foreground">
-            <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0"/>
+            <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 text-muted-foreground shrink-0"/>
             <span>
               Dữ liệu được đối chiếu thực từ bảng <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">map_points</code> (thư viện, wifi công cộng, phòng lab STEM, cơ sở giáo dục).
             </span>

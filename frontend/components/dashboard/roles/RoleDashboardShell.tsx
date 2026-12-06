@@ -90,7 +90,7 @@ export function RoleDashboardShell({
                     isDrawer ? "p-5" : "p-6 sm:p-8"
                 }`}
             >
-                <div aria-hidden="true" className="animate-aura-pulse pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-primary/20 blur-3xl" />
+                <div aria-hidden="true" className="animate-aura-pulse pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-foreground/10 blur-3xl" />
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" />
                     <span>{formatLongDate()}</span>
@@ -153,8 +153,8 @@ export function RoleDashboardShell({
                             style={{ animationDelay: `${statIndex * 90}ms` }}
                             className="animate-stat-rise rounded-[22px] border border-border bg-card p-4 shadow-orvel transition-shadow duration-300 hover:shadow-xl sm:p-5"
                         >
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                                <Icon className="h-4 w-4 text-primary" />
+                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+                                <Icon className="h-4 w-4 text-foreground/70" />
                             </div>
                             <StatValue value={value} />
                             <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -181,7 +181,7 @@ export function RoleDashboardShell({
                         >
                             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground/70">
                                         <PanelIcon className="h-4 w-4" />
                                     </div>
                                     <div className="min-w-0">

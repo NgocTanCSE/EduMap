@@ -111,7 +111,7 @@ function KpiCard({ label, value, hint, icon: Icon, tone = "primary", }: {
         ? "bg-accent/15 text-accent"
         : tone === "muted"
             ? "bg-muted text-muted-foreground"
-            : "bg-primary/10 text-primary";
+            : "bg-secondary text-foreground/70";
     return (<div className="rounded-xl border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -240,7 +240,7 @@ function SectorTrendChart({ sector, forecastYear, }: {
 
       <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-primary"/> Thực tế
+          <span className="h-2 w-2 rounded-full bg-foreground/40"/> Thực tế
         </span>
         {hasForecast && (<span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-accent"/> Dự báo {forecastYear}
@@ -283,12 +283,12 @@ function SectorTable({ sectors, selected, onSelect, forecastYear, }: {
           {sectors.map((sector) => {
             const active = selected === sector.name;
             const isRate = isRateSector(sector);
-            return (<tr key={sector.name} className={cn("border-b border-border/60 transition-colors last:border-0", active ? "bg-primary/5" : "hover:bg-muted/40")}>
+            return (<tr key={sector.name} className={cn("border-b border-border/60 transition-colors last:border-0", active ? "bg-secondary/60" : "hover:bg-muted/40")}>
                 <th scope="row" className="py-3 pr-4 text-left font-normal">
                   <button type="button" onClick={() => onSelect(sector.name)} aria-pressed={active} className="group inline-flex flex-col items-start gap-0.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                     <span className={cn("font-medium", active
-                    ? "text-primary"
-                    : "text-foreground group-hover:text-primary")}>
+                    ? "text-foreground"
+                    : "text-foreground group-hover:text-foreground/70")}>
                       {sectorLabel(sector.name)}
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -339,7 +339,7 @@ function SkillList({ skills }: {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate text-sm font-medium text-foreground group-hover:text-primary">
+                    <span className="truncate text-sm font-medium text-foreground group-hover:text-foreground/70">
                       {skill.name}
                     </span>
                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -349,15 +349,15 @@ function SkillList({ skills }: {
 
                   <div className="mt-2 flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary/80 transition-all group-hover:bg-primary" style={{ width: `${width}%` }}/>
+                      <div className="h-full rounded-full bg-foreground/50 transition-all group-hover:bg-foreground/70" style={{ width: `${width}%` }}/>
                     </div>
-                    <span className="w-10 shrink-0 text-right text-xs font-medium tabular-nums text-primary">
+                    <span className="w-10 shrink-0 text-right text-xs font-medium tabular-nums text-foreground">
                       {share.toFixed(0)}%
                     </span>
                   </div>
                 </div>
 
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-primary"/>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground"/>
               </div>
             </Link>
           </li>);
@@ -620,8 +620,8 @@ export default function AITrendsPage() {
                     {sectors.map((sector) => {
                     const active = selected?.name === sector.name;
                     return (<button key={sector.name} type="button" aria-pressed={active} onClick={() => setSelectedSector(sector.name)} className={cn("inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background", active
-                            ? "border-primary/50 bg-primary/10 text-primary"
-                            : "border-border bg-background text-muted-foreground hover:border-primary/30 hover:text-foreground")}>
+                            ? "border-foreground/30 bg-secondary text-foreground/70"
+                            : "border-border bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground")}>
                           {sectorLabel(sector.name)}
                           <span className={cn("tabular-nums", sector.growth_pct > 0
                             ? "text-accent"
@@ -668,7 +668,7 @@ export default function AITrendsPage() {
                 : "Từ tin tuyển dụng đang hoạt động"}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-foreground/70">
                   {skills.length} kỹ năng
                 </span>
               </div>
@@ -706,9 +706,9 @@ export default function AITrendsPage() {
             </section>)}
 
           
-          <section className="rounded-xl border border-primary/20 bg-primary/5 p-5 sm:p-6">
+          <section className="rounded-xl border border-border bg-secondary/40 p-5 sm:p-6">
             <div className="flex flex-col gap-5 md:flex-row md:items-start">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground/70">
                 <Lightbulb className="h-5 w-5"/>
               </div>
 
