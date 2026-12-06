@@ -1,0 +1,56 @@
+name: DB inspect (dispatch only)
+
+# Chỉ đọc. Actions → "DB inspect (dispatch only)" → Run workflow.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    name: Dump checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install psql
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Dump
+        env:
+          PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
+            -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
+          \echo '### COLS'
+          SELECT table_name, column_name, data_type, udt_name, is_nullable,
+                 COALESCE(column_default,'<none>')
+          FROM information_schema.columns
+          WHERE table_schema='public'
+            AND table_name IN ('products','business_services','business_profiles',
+                               'cart_items','orders','order_items','users')
+          ORDER BY table_name, ordinal_position;
+
+          \echo '### CONS'
+          SELECT conrelid::regclass::text AS tbl, contype, conname,
+                 pg_get_constraintdef(oid)
+          FROM pg_constraint
+          WHERE connamespace='public'::regnamespace
+            AND conrelid::regclass::text IN ('products','business_services',
+                                             'business_profiles','cart_items','users')
+          ORDER BY 1,2,3;
+
+          \echo '### NULL_OR_DUP_ID'
+          SELECT 'products' t, count(*) FILTER (WHERE id IS NULL) nulls,
+                 count(*) - count(DISTINCT id) dups FROM products;
+          SELECT 'business_services' t, count(*) FILTER (WHERE id IS NULL) nulls,
+                 count(*) - count(DISTINCT id) dups FROM business_services;
+          SELECT 'business_profiles' t, count(*) FILTER (WHERE id IS NULL) nulls,
+                 count(*) - count(DISTINCT id) dups FROM business_profiles;
+          SQL
