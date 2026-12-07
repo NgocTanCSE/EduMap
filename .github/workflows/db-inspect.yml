@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   inspect:
-    name: Link checks 4
+    name: Link checks 5
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,29 +24,23 @@ jobs:
         run: |
           psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
             -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
-          \echo '### WIFI_CAT_VS_NULL'
-          SELECT COALESCE(category_id::text,'NULL') cid,
-                 count(*) FILTER (WHERE LOWER(name) LIKE '%wifi%') nm_wifi,
-                 count(*) total
-          FROM locations
-          WHERE LOWER(COALESCE(name,'')) LIKE '%wifi%'
-             OR LOWER(COALESCE(description,'')) LIKE '%wifi%'
-             OR category_id = 6
-          GROUP BY category_id ORDER BY 2 DESC;
-
-          \echo '### JUNK_BY_PATTERN'
+          \echo '### CAT6_CLASS'
           SELECT
-            count(*) FILTER (WHERE LOWER(name) ~ '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách)') hotel,
-            count(*) FILTER (WHERE LOWER(name) ~ '(quán bar|nightclub|pub|bar )') bar,
-            count(*) FILTER (WHERE LOWER(name) ~ '(nhà hàng|quán ăn|hải sản|bbq|quán nhậu)') rest,
-            count(*) FILTER (WHERE LOWER(name) ~ '(sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|viện)') shop,
-            count(*) FILTER (WHERE LOWER(name) ~ '(trung tâm thương mại|siêu thị|chợ|mall|winmart|minimart|lotteria|circle k|ministop|co.op)') shop2,
-            count(*) FILTER (WHERE LOWER(name) ~ '(trường|đại học|thư viện|cà phê|cafe|coffee|community|trung tâm văn hóa)') edu_ok,
-            count(*) total
-          FROM locations
-          WHERE category_id = 6 OR LOWER(name) LIKE '%wifi%';
+            CASE
+              WHEN LOWER(name) ~ '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay)' THEN 'hotel'
+              WHEN LOWER(name) ~ '(quán bar|nightclub|pub|bar )' THEN 'bar'
+              WHEN LOWER(name) ~ '(nhà hàng|quán ăn|hải sản|bbq|quán nhậu|sumo)' THEN 'restaurant'
+              WHEN LOWER(name) ~ '(sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|viện|tiệm|nhà trọ)' THEN 'shop'
+              WHEN LOWER(name) ~ '(winmart|minimart|lotteria|circle k|ministop|co.op|siêu thị|chợ|mart)' THEN 'retail'
+              WHEN LOWER(name) ~ '(trường|đại học|thư viện|cà phê|cafe|coffee|văn hóa|community)' THEN 'edu_ok'
+              ELSE 'other'
+            END AS kind,
+            count(*)
+          FROM locations WHERE category_id = 6
+          GROUP BY 1 ORDER BY 2 DESC;
 
-          \echo '### RESOURCES_DUPES'
-          SELECT id::text, count(*) FROM resources GROUP BY id HAVING count(*) > 1;
-          SELECT count(*) FROM resources;
+          \echo '### CAT6_OTHER_SAMPLES'
+          SELECT name, address FROM locations WHERE category_id = 6
+            AND NOT (LOWER(name) ~ '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay|quán bar|nightclub|pub|bar |nhà hàng|quán ăn|hải sản|bbq|quán nhậu|sumo|sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|viện|tiệm|nhà trọ|winmart|minimart|lotteria|circle k|ministop|co.op|siêu thị|chợ|mart|trường|đại học|thư viện|cà phê|cafe|coffee|văn hóa|community)')
+          LIMIT 20;
           SQL
