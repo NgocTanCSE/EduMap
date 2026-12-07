@@ -3999,3 +3999,30 @@ và cần deploy lại Rust để nhận 2 fix `map.rs`/`library.rs`. Runtime tr
 (drop 4 bảng; `mentor_availabilities`/`user_events` về TEXT; `flood_zones` về camelCase; và **drop
 products/business_services/orders/order_items rồi tạo lại TEXT không PK**) → chạy `seed_production.sql`:
 lần 1 **0 ERROR / 0 WARNING**, lần 2 **0 ERROR**, 0 dòng trùng, cart_items tạo được và insert text chạy.
+
+### 41.6 Verify sau khi user chạy SQL — 5 lỗi code còn lại đã sửa (2026-12-07)
+
+User chạy `seed_production.sql` xong, kiểm host thấy **schema đã vào** (`flood-zones` 200,
+`crawler/history` 200, `cart` hết 500) nhưng lộ **5 lỗi code** (không phải lỗi SQL):
+
+| # | Endpoint | Lỗi | Fix |
+|---|---|---|---|
+| 1 | `GET /mentoring/mentors/{id}/slots` | `operator does not exist: date = text` — `DATE(b.slot_start) = $2` so date với bind TEXT | `= $2::date` (`mentor.rs`) |
+| 2 | `POST /library/resources` | `null value in column "subject"` — production `type` + `subject` là NOT NULL **không DEFAULT**, code bind NULL | mặc định `type='article'`, `subject='Khác'` khi thiếu (`library.rs`) |
+| 3 | `POST /business/cart/add` | client gửi camelCase `itemId/itemType` nhưng `CartAddForm` chỉ có snake_case → 422 | thêm `#[serde(alias=...)]` cho cả hai (`business.rs`) |
+| 4 | `GET /business/cart` | `uuid = text` — production `cart_items` TEXT, DB tạo từ `schema.sql` là uuid | cast `"userId"::text`, join `::text` hai phía; `cart_items` chuẩn hoá về TEXT ở SQL §1G |
+| 5 | `POST /analytics/track` | `metadata is of type jsonb but expression is of type text` — local jsonb, production text | `user_events.metadata` chuẩn hoá về TEXT (§1E2); JSON trả `id` dạng text |
+
+Thêm: `db::text()`/`db::opt_text()` đọc được `chrono::NaiveTime` (`%H:%M`) — trước đó
+`slots.start`/`slots.end` trả chuỗi rỗng; `DB_SELECT_CART` trả `CAST(ci."created_at" AS TEXT)`;
+`DB_UPDATE_CART_QUANTITY` RETURNING `"id"` (trước đó `id` rỗng); `DB_INSERT_RESOURCE` RETURNING
+`tags`, `updated_at` (trước đó `tags: []`, `updated_at: null`).
+
+**Kiểm chứng thật:** `cargo build --offline` → 0 error; chạy binary Rust trên PostGIS 15 với DB
+mirror production (đã áp `schema.sql` + drift + seed):
+`analytics/track 200` · `flood-zones 200` · `crawler/history 200` · `cart/add 200` ·
+`cart 200` · `slots 200 (start 09:00, end 10:00)` · `library 200 (tags ['a','b'])` ·
+`stem/labs 200`. Chạy lại `seed_production.sql` lần 2: 0 error / 0 warning / 0 trùng.
+
+**Lưu ý cho production:** file SQL mới (1390 dòng) có thêm §1E2 + §1G nên **chạy lại được** trên
+DB đã seed lần trước (idempotent, không xoá dữ liệu thật). Vẫn cần deploy Rust để nhận 5 fix trên.

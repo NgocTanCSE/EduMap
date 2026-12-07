@@ -157,7 +157,7 @@ const DB_SLOTS: &str = r#"
                SELECT 1 FROM bookings b
                WHERE b.mentor_id = a.mentor_id
                  AND b.status = 'confirmed'
-                 AND DATE(b.slot_start) = $2
+                 AND DATE(b.slot_start) = $2::date
                  AND TO_CHAR(b.slot_start, 'HH24:MI') = TO_CHAR(a.start_time, 'HH24:MI')
            ) AS is_booked
     FROM mentor_availabilities a

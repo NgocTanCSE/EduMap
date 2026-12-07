@@ -209,8 +209,16 @@ EXCEPTION WHEN others THEN
 END $$;
 
 DO $$
+DECLARE id_type TEXT;
 BEGIN
-    ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+    SELECT data_type INTO id_type FROM information_schema.columns
+     WHERE table_schema='public' AND table_name='mentor_availabilities'
+       AND column_name='id';
+    IF id_type = 'uuid' THEN
+        ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+    ELSE
+        ALTER TABLE mentor_availabilities ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+    END IF;
     ALTER TABLE mentor_availabilities ALTER COLUMN is_active SET DEFAULT TRUE;
     ALTER TABLE mentor_availabilities ALTER COLUMN created_at SET DEFAULT NOW();
     ALTER TABLE mentor_availabilities ALTER COLUMN updated_at SET DEFAULT NOW();
@@ -221,8 +229,15 @@ END $$;
 -- 1C. user_events.id: TEXT + DEFAULT -----------------------------------------
 
 DO $$
+DECLARE id_type TEXT;
 BEGIN
-    ALTER TABLE user_events ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+    SELECT data_type INTO id_type FROM information_schema.columns
+     WHERE table_schema='public' AND table_name='user_events' AND column_name='id';
+    IF id_type = 'uuid' THEN
+        ALTER TABLE user_events ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+    ELSE
+        ALTER TABLE user_events ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+    END IF;
     ALTER TABLE user_events ALTER COLUMN created_at SET DEFAULT NOW();
 EXCEPTION WHEN others THEN
     RAISE WARNING 'user_events defaults: %', SQLERRM;
@@ -277,7 +292,115 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'flood_zones snake_case: %', SQLERRM;
 END $$;
 
--- 1F. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
+-- 1E2. user_events.metadata: JSONB -> TEXT (production thực tế là TEXT) -------
+-- Backend bind chuỗi JSON vào cột này; production là TEXT nên `$3::jsonb` sẽ
+-- lỗi. Chuẩn hoá về TEXT để khớp production và code Rust.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='user_events'
+                 AND column_name='metadata' AND data_type='jsonb') THEN
+        ALTER TABLE user_events ALTER COLUMN metadata DROP DEFAULT;
+        ALTER TABLE user_events ALTER COLUMN metadata TYPE TEXT USING metadata::text;
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'normalize user_events.metadata: %', SQLERRM;
+END $$;
+
+-- 1F. Chuẩn hoá 3 cột mảng về đúng kiểu production ---------------------------
+-- `learning_materials.tags` và `stem_labs.equipment` là TEXT[] trên production,
+-- còn `learning_spots.amenities` là JSONB. `schema.sql` khai ngược lại ở 2 chỗ
+-- đầu, nên file seed chỉ chạy được khi kiểu đã thống nhất. Chuyển nếu cần.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='learning_materials'
+                 AND column_name='tags' AND data_type='jsonb') THEN
+        ALTER TABLE learning_materials ADD COLUMN IF NOT EXISTS tags_tmp TEXT[];
+        UPDATE learning_materials SET tags_tmp = CASE
+            WHEN tags IS NULL THEN ARRAY[]::text[]
+            WHEN jsonb_typeof(tags) = 'array'
+                THEN (SELECT COALESCE(array_agg(e), ARRAY[]::text[]) FROM jsonb_array_elements_text(tags) e)
+            ELSE ARRAY[tags #>> '{}']
+        END;
+        ALTER TABLE learning_materials DROP COLUMN tags;
+        ALTER TABLE learning_materials RENAME COLUMN tags_tmp TO tags;
+        ALTER TABLE learning_materials ALTER COLUMN tags SET DEFAULT '{}'::text[];
+        ALTER TABLE learning_materials ALTER COLUMN tags SET NOT NULL;
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'normalize learning_materials.tags: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='stem_labs'
+                 AND column_name='equipment' AND data_type='jsonb') THEN
+        ALTER TABLE stem_labs ADD COLUMN IF NOT EXISTS equipment_tmp TEXT[];
+        UPDATE stem_labs SET equipment_tmp = CASE
+            WHEN equipment IS NULL THEN ARRAY[]::text[]
+            WHEN jsonb_typeof(equipment) = 'array'
+                THEN (SELECT COALESCE(array_agg(e), ARRAY[]::text[]) FROM jsonb_array_elements_text(equipment) e)
+            ELSE ARRAY[equipment #>> '{}']
+        END;
+        ALTER TABLE stem_labs DROP COLUMN equipment;
+        ALTER TABLE stem_labs RENAME COLUMN equipment_tmp TO equipment;
+        ALTER TABLE stem_labs ALTER COLUMN equipment SET DEFAULT '{}'::text[];
+        ALTER TABLE stem_labs ALTER COLUMN equipment SET NOT NULL;
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'normalize stem_labs.equipment: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='learning_spots'
+                 AND column_name='amenities' AND data_type='ARRAY') THEN
+        ALTER TABLE learning_spots
+            ALTER COLUMN amenities DROP DEFAULT,
+            ALTER COLUMN amenities TYPE JSONB
+                USING COALESCE(to_jsonb(amenities), '[]'::jsonb);
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'normalize learning_spots.amenities: %', SQLERRM;
+END $$;
+
+-- 1G. cart_items: chuẩn hoá về TEXT -----------------------------------------
+-- Production tạo bảng này dạng TEXT (không FK). Nếu DB nào đã có cart_items với
+-- cột uuid (ví dụ được tạo từ schema.sql), backend bind chuỗi vào "userId" sẽ
+-- lỗi `uuid = text`. Chuyển các cột id về TEXT cho khớp.
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='cart_items'
+                 AND column_name='userId' AND data_type='uuid') THEN
+        -- FK thật trên production có tên kiểu `cart_items_userId_fkey`,
+        -- nhưng schema.sql tự sinh tên khác → xoá mọi FK của bảng, không đoán tên.
+        ALTER TABLE cart_items DROP CONSTRAINT IF EXISTS cart_items_pkey;
+        DELETE FROM cart_items;
+        ALTER TABLE cart_items
+            DROP COLUMN IF EXISTS "userId" CASCADE,
+            DROP COLUMN IF EXISTS "productId" CASCADE,
+            DROP COLUMN IF EXISTS "serviceId" CASCADE;
+        ALTER TABLE cart_items ADD COLUMN "userId" TEXT NOT NULL DEFAULT '';
+        ALTER TABLE cart_items ADD COLUMN "productId" TEXT;
+        ALTER TABLE cart_items ADD COLUMN "serviceId" TEXT;
+        ALTER TABLE cart_items ALTER COLUMN id DROP DEFAULT;
+        ALTER TABLE cart_items ALTER COLUMN id TYPE TEXT USING id::text;
+        ALTER TABLE cart_items ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+        ALTER TABLE cart_items ALTER COLUMN "userId" DROP DEFAULT;
+        CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items("userId");
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'normalize cart_items: %', SQLERRM;
+END $$;
+
+-- 1H. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
 
 DO $$
 BEGIN
@@ -304,7 +427,7 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'dedupe role_permissions: %', SQLERRM;
 END $$;
 
--- 1G. UNIQUE index cho các bảng seed bằng ON CONFLICT -----------------------
+-- 1I. UNIQUE index cho các bảng seed bằng ON CONFLICT -----------------------
 
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarships_title ON scholarships(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_scholarships_title: %', SQLERRM; END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_career_paths_title ON career_paths(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_career_paths_title: %', SQLERRM; END $$;
@@ -313,7 +436,7 @@ DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title ON green
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_mentor_avail_slot ON mentor_availabilities(mentor_id, day_of_week, start_time); EXCEPTION WHEN others THEN RAISE WARNING 'uq_mentor_avail_slot: %', SQLERRM; END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permissions_pair ON role_permissions(role_id, permission_id); EXCEPTION WHEN others THEN RAISE WARNING 'uq_role_permissions_pair: %', SQLERRM; END $$;
 
--- 1H. Xoá nội dung bịa (§26 — chỉ giữ dòng có "Nguồn chính thức") ------------
+-- 1J. Xoá nội dung bịa (§26 — chỉ giữ dòng có "Nguồn chính thức") ------------
 
 DO $$
 BEGIN

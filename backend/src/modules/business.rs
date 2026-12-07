@@ -277,24 +277,25 @@ const DB_SELECT_CART: &str = r#"
     SELECT ci."id", ci."userId", ci."productId", ci."serviceId", ci."quantity",
            p.name AS product_name, CAST(p.price AS TEXT) AS product_price,
            p.image_url AS product_image, s.name AS service_name,
-           CAST(s.price AS TEXT) AS service_price
+           CAST(s.price AS TEXT) AS service_price,
+           CAST(ci."created_at" AS TEXT) AS created_at
     FROM cart_items ci
-    LEFT JOIN products p ON p."id" = ci."productId"
-    LEFT JOIN business_services s ON s."id" = ci."serviceId"
-    WHERE ci."userId" = $1 ORDER BY ci."created_at" DESC
+    LEFT JOIN products p ON p."id"::text = ci."productId"::text
+    LEFT JOIN business_services s ON s."id"::text = ci."serviceId"::text
+    WHERE ci."userId"::text = $1 ORDER BY ci."created_at" DESC
 "#;
 
 const DB_SELECT_CART_ITEM: &str = r#"
     SELECT "id", "quantity" FROM cart_items
-    WHERE "userId" = $1
-      AND (($2 IS NOT NULL AND "productId" = $2)
-           OR ($3 IS NOT NULL AND "serviceId" = $3))
+    WHERE "userId"::text = $1
+      AND (($2 IS NOT NULL AND "productId"::text = $2)
+           OR ($3 IS NOT NULL AND "serviceId"::text = $3))
 "#;
 
 const DB_UPDATE_CART_QUANTITY: &str = r#"
     UPDATE cart_items SET "quantity" = "quantity" + $1, "updated_at" = NOW()
-    WHERE "id"::text = $2 AND "userId" = $3
-    RETURNING "quantity"
+    WHERE "id"::text = $2 AND "userId"::text = $3
+    RETURNING "id", "quantity"
 "#;
 
 const DB_INSERT_CART_ITEM: &str = r#"
@@ -304,11 +305,11 @@ const DB_INSERT_CART_ITEM: &str = r#"
 "#;
 
 const DB_DELETE_CART_ITEM: &str = r#"
-    DELETE FROM cart_items WHERE "id"::text = $1 AND "userId" = $2
+    DELETE FROM cart_items WHERE "id"::text = $1 AND "userId"::text = $2
 "#;
 
 const DB_CLEAR_CART: &str = r#"
-    DELETE FROM cart_items WHERE "userId" = $1
+    DELETE FROM cart_items WHERE "userId"::text = $1
 "#;
 
 // --- checkout (single transaction) ------------------------------------------
@@ -319,9 +320,9 @@ const DB_CHECKOUT_LOCK_CART: &str = r#"
            p.stock AS product_stock, s.name AS service_name,
            CAST(s.price AS TEXT) AS service_price
     FROM cart_items ci
-    LEFT JOIN products p ON p."id" = ci."productId"
-    LEFT JOIN business_services s ON s."id" = ci."serviceId"
-    WHERE ci."userId" = $1
+    LEFT JOIN products p ON p."id"::text = ci."productId"::text
+    LEFT JOIN business_services s ON s."id"::text = ci."serviceId"::text
+    WHERE ci."userId"::text = $1
     ORDER BY ci."created_at" DESC
     FOR UPDATE
 "#;
@@ -442,9 +443,14 @@ pub struct ReviewForm {
     pub comment: Option<String>,
 }
 
+/// Body của `POST /api/business/cart/add`. Client gửi camelCase (`itemId`,
+/// `itemType`) nhưng bản cũ chỉ nhận snake_case nên request thật bị 422 —
+/// nhận cả hai kiểu.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CartAddForm {
+    #[serde(alias = "itemId")]
     pub item_id: String,
+    #[serde(alias = "itemType")]
     pub item_type: String,
     pub quantity: Option<i64>,
 }

@@ -120,8 +120,9 @@ const DB_INSERT_RESOURCE: &str = r#"
                                     status, created_at, updated_at)
     VALUES ($1,$2,$3,$4,$5,$6::uuid,$7,$8,$9,'draft',NOW(),NOW())
     RETURNING id::text AS id, title, description, type, subject, grade, file_url,
-              thumbnail_url, download_count, view_count, status,
-              CAST(created_at AS TEXT) AS created_at
+              thumbnail_url, download_count, view_count, status, tags,
+              CAST(created_at AS TEXT) AS created_at,
+              CAST(updated_at AS TEXT) AS updated_at
 "#;
 
 // ---------------------------------------------------------------------------
@@ -348,6 +349,22 @@ pub async fn create_resource(
         ));
     }
 
+    // Production: `learning_materials.type` và `subject` là NOT NULL không có
+    // DEFAULT, nên phải gửi giá trị thay vì NULL (trước đây tạo tài liệu chỉ có
+    // tiêu đề → 500 `null value in column "subject"`).
+    let resource_type = form
+        .resource_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("article");
+    let subject = form
+        .subject
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("Khác");
+
     let tags: Vec<String> = match form.tags.as_deref().map(str::trim) {
         None | Some("") => Vec::new(),
         Some(v) if v.starts_with('[') => serde_json::from_str::<Vec<String>>(v).unwrap_or_default(),
@@ -362,8 +379,8 @@ pub async fn create_resource(
     let row = crate::db::query(DB_INSERT_RESOURCE)
         .bind(&form.title)
         .bind(form.description.as_deref())
-        .bind(form.resource_type.as_deref())
-        .bind(form.subject.as_deref())
+        .bind(resource_type)
+        .bind(subject)
         .bind(form.grade.as_deref())
         .bind(Some(user.id.as_str()))
         .bind(form.file_url.as_deref())

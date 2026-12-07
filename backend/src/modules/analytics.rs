@@ -45,7 +45,7 @@ pub struct EducationStatsQuery {
 const DB_INSERT_EVENT: &str = r#"
 INSERT INTO user_events (user_id, event_type, metadata, created_at)
 VALUES ($1::uuid,$2,$3,NOW())
-RETURNING id, user_id, event_type, created_at
+RETURNING id::text AS id, user_id::text AS user_id, event_type, created_at::text AS created_at
 "#;
 
 const DB_GLOBAL_STATS: &str = r#"
@@ -108,7 +108,7 @@ pub async fn track_event(
         "tracked": true,
         "event_type": body.event_type,
         "user_id": crate::db::opt_text(&row, "user_id"),
-        "id": crate::db::int(&row, "id"),
+        "id": crate::db::text(&row, "id"),
     });
     Ok(Json(ApiResponse::ok(result)))
 }
