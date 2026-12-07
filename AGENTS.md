@@ -4161,3 +4161,12 @@ Overpass/OpenLibrary (nếu đặt trước thì rác crawler vừa sinh vẫn c
 được sửa lại**. Nay điều kiện là `location_point IS NULL OR ST_Y(...) BETWEEN 20.8 AND 21.3`
 — tức chỉ ghi đè khi point đang nằm ở Hà Nội. Kiểm chứng local: Operation Smile +
 Saigon Children → (106.6548, 10.7727) TP.HCM, Quỹ Vì trẻ em → (105.8342, 21.0285) Hà Nội.
+
+**Bổ sung §42.5 (12 wifi legacy từ `seed_crawled_data.sql`):** commit trước dọn rác
+theo `description LIKE 'Quán/cafe có wifi%'` (dấu hiệu Overpass) nhưng **bỏ sót** 12 dòng
+do `seed_crawled_data.sql` + `crawlers/wifi_crawler.py` ghi với `description = "wifi_park"`,
+`"wifi_transport"`, `"wifi_mall"`, `"wifi_library"`… (mã loại trần, không "Nguồn chính thức").
+Vì vậy `map/pois` đếm **22** wifi còn panel/stats/ghim đếm **10**. Nay **§1K1** xoá
+`TRIM(description) ~ '^wifi_[a-z_]+$'` ở cả `locations` và `map_points`, chỉ với
+`created_by IS NULL` (dòng người dùng tạo giữ nguyên).
+Kiểm chứng local: 4 dòng (1 thật + 2 legacy + 1 người dùng tạo) → còn 2 (1 thật + 1 người dùng).

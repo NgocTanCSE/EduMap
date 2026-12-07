@@ -112,6 +112,37 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'clean junk wifi (map_points): %', SQLERRM;
 END $$;
 
+-- 1K1. Xoá wifi legacy từ `seed_crawled_data.sql` (§42) ----------------------
+-- 12 dòng "wifi_park" / "wifi_transport" / "wifi_mall"… được seed cũ ghi vào
+-- `locations` với description = mã loại (không có "Nguồn chính thức", không
+-- toạ độ thật đáng tin). Chúng khiến map/pois đếm 22 wifi trong khi panel đếm 10.
+-- Chỉ xoá dòng crawler/seed (created_by IS NULL); giữ dòng người dùng tạo.
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM locations
+     WHERE created_by IS NULL
+       AND TRIM(COALESCE(description, '')) ~ '^wifi_[a-z_]+$';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: removed % legacy wifi_* rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean legacy wifi rows: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM map_points
+     WHERE created_by IS NULL
+       AND deleted_at IS NULL
+       AND TRIM(COALESCE(description, '')) ~ '^wifi_[a-z_]+$';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: removed % legacy wifi_* rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean legacy wifi rows (map_points): %', SQLERRM;
+END $$;
+
 -- 1K2. Dedupe `locations` trùng tên + toạ độ (§42) --------------------------
 -- Xoá dòng trùng do crawl/seed nhiều lần trước khi có UNIQUE; giữ 1 dòng
 -- (ưu tiên dòng có created_by — dữ liệu người dùng — rồi tới created_at sớm).
