@@ -847,6 +847,26 @@ def build_seeds():
             f"title = {q(title)}",
         ))
 
+    # §43: dòng cũ có thể đã tồn tại với toạ độ ngoài tỉnh (seed trước đây neo
+    # Hà Nội/TP.HCM); `WHERE NOT EXISTS` bỏ qua nên phải UPDATE lại toạ độ.
+    out.append("\n-- §43 neo lại toạ độ chiến dịch xanh vào đúng vùng Đồng Nai")
+    for (key, title, desc, typ, start, end, points, url, address, lat, lng) in D.GREEN_CHALLENGES:
+        out.append(
+            "UPDATE green_challenges\n"
+            f"   SET lat = {lat}, lng = {lng}, address = {q(address)},\n"
+            "       start_date = " + (q(str(start)) + "::timestamp" if start else "NULL") + ",\n"
+            "       end_date = " + (q(str(end)) + "::timestamp" if end else "NULL") + "\n"
+            f" WHERE title = {q(title)};"
+        )
+
+    out.append("\n-- §43 neo lại toạ độ chiến dịch xanh vào đúng vùng Đồng Nai")
+    for (key, title, desc, typ, start, end, points, url, address, lat, lng) in D.GREEN_CHALLENGES:
+        out.append(
+            "UPDATE green_challenges\n"
+            "   SET lat = %s, lng = %s, address = %s\n"
+            " WHERE title = %s;" % (lat, lng, q(address), q(title))
+        )
+
     out.append("\n-- Chiến dịch hè")
     for (key, name, year, location, status, desc, lat, lng) in D.SUMMER_CAMPAIGNS:
         out.append(ins(
@@ -859,6 +879,22 @@ def build_seeds():
             ]),
             f"name = {q(name)}",
         ))
+
+    out.append("\n-- §43 neo lại toạ độ chiến dịch hè vào đúng vùng Đồng Nai")
+    for (key, name, year, location, status, desc, lat, lng) in D.SUMMER_CAMPAIGNS:
+        out.append(
+            "UPDATE summer_campaigns\n"
+            f"   SET lat = {lat}, lng = {lng}, location = {q(location)}\n"
+            f" WHERE name = {q(name)};"
+        )
+
+    out.append("\n-- §43 neo lại toạ độ chiến dịch hè vào đúng vùng Đồng Nai")
+    for (key, name, year, location, status, desc, lat, lng) in D.SUMMER_CAMPAIGNS:
+        out.append(
+            "UPDATE summer_campaigns\n"
+            "   SET lat = %s, lng = %s, location = %s\n"
+            " WHERE name = %s;" % (lat, lng, q(location), q(name))
+        )
 
     out.append("\n-- Chiến dịch quyên góp")
     for (key, title, desc, target, org, address, start, end, url, lat, lng) in D.DONATION_CAMPAIGNS:
@@ -876,6 +912,38 @@ def build_seeds():
             ]),
             f"title = {q(title)}",
         ))
+
+    out.append("\n-- §43 neo lại toạ độ chiến dịch quyên góp vào đúng vùng Đồng Nai")
+    for (key, title, desc, target, org, address, start, end, url, lat, lng) in D.DONATION_CAMPAIGNS:
+        if lat is None or lng is None:
+            continue
+        out.append(
+            "UPDATE donation_campaigns\n"
+            f"   SET location_point = ST_SetSRID(ST_MakePoint({lng}, {lat}), 4326)::geography,\n"
+            f"       address = {q(address)}\n"
+            f" WHERE title = {q(title)}\n"
+            "   AND (location_point IS NULL\n"
+            f"        OR ST_Y(location_point::geometry) < 10.32\n"
+            f"        OR ST_Y(location_point::geometry) > 11.56\n"
+            f"        OR ST_X(location_point::geometry) < 106.36\n"
+            f"        OR ST_X(location_point::geometry) > 107.56);"
+        )
+
+    out.append("\n-- §43 neo lại toạ độ chiến dịch quyên góp vào đúng vùng Đồng Nai")
+    for (key, title, desc, target, org, address, start, end, url, lat, lng) in D.DONATION_CAMPAIGNS:
+        if lat is None or lng is None:
+            continue
+        out.append(
+            "UPDATE donation_campaigns\n"
+            "   SET location_point = ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,\n"
+            "       address = %s\n"
+            " WHERE title = %s\n"
+            "   AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32\n"
+            "        OR ST_Y(location_point::geometry) > 11.56\n"
+            "        OR ST_X(location_point::geometry) < 106.36\n"
+            "        OR ST_X(location_point::geometry) > 107.56);"
+            % (lng, lat, q(address), q(title))
+        )
 
     out.append("\n-- Học liệu (nguồn mở thật; tags là text[] trên production)")
     for (key, title, desc, typ, subject, grade, tags, url) in D.LEARNING_MATERIALS:
