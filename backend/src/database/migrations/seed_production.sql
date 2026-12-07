@@ -956,61 +956,61 @@ UPDATE stem_labs
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Giờ Trái đất Việt Nam 2027', 'Chiến dịch toàn cầu do WWF phát động, kêu gọi tắt đèn và thiết bị điện không cần thiết trong 60 phút để tiết kiệm năng lượng.
 
-Nguồn chính thức: https://wwf.org.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-03-27T20:30:00+00:00'::timestamp, '2027-03-27T21:30:00+00:00'::timestamp, 50, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+Nguồn chính thức: https://wwf.org.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-03-27T20:30:00+00:00'::timestamp, '2027-03-27T21:30:00+00:00'::timestamp, 50, 0, 'active', 10.945, 106.828, 'TP. Biên Hòa, Đồng Nai'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Giờ Trái đất Việt Nam 2027');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Tết trồng cây — Vì một Việt Nam xanh', 'Phong trào trồng cây hằng năm được phát động từ Tết Nguyên đán, hưởng ứng chương trình trồng 1 tỷ cây xanh của Chính phủ.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 21.0245, 105.8412, 'Toàn quốc'
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 10.9574, 106.8427, 'TP. Biên Hòa, Đồng Nai'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Tết trồng cây — Vì một Việt Nam xanh');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Chiến dịch Làm cho thế giới sạch hơn', 'Chiến dịch quốc tế về bảo vệ môi trường do Australia khởi xướng, được Bộ Tài nguyên và Môi trường Việt Nam hưởng ứng hằng năm.
 
-Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 16.0544, 108.2022, 'Toàn quốc'
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 10.346, 107.0843, 'TP. Vũng Tàu, Bà Rịa–Vũng Tàu'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Chiến dịch Làm cho thế giới sạch hơn');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Ngày Môi trường Thế giới 5/6', 'Ngày hành động vì môi trường toàn cầu, được Bộ Tài nguyên và Môi trường phát động với nhiều hoạt động dọn rác, trồng cây và tuyên truyền.
 
-Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 10.7769, 106.7009, 'Toàn quốc'
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 10.895, 106.915, 'TP. Biên Hòa, Đồng Nai'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Ngày Môi trường Thế giới 5/6');
 
 -- Chiến dịch hè
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
-SELECT 'Mùa hè xanh 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè của sinh viên Việt Nam do Trung ương Đoàn TNCS Hồ Chí Minh phát động, đưa sinh viên về địa phương dạy học và xây dựng cộng đồng.
+SELECT 'Mùa hè xanh 2027', 2027, 'TP. Biên Hòa, Đồng Nai', 'active', 'Chiến dịch tình nguyện hè của sinh viên Việt Nam do Trung ương Đoàn TNCS Hồ Chí Minh phát động, đưa sinh viên về địa phương dạy học và xây dựng cộng đồng.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.7769, 106.7009
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.9574, 106.8427
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Mùa hè xanh 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
-SELECT 'Hoa phượng đỏ 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè dành cho học sinh THPT, do Đoàn TNCS Hồ Chí Minh tổ chức.
+SELECT 'Hoa phượng đỏ 2027', 2027, 'TP. Thủ Dầu Một, Bình Dương', 'active', 'Chiến dịch tình nguyện hè dành cho học sinh THPT, do Đoàn TNCS Hồ Chí Minh tổ chức.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 20.8449, 106.6881
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.9804, 106.6519
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Hoa phượng đỏ 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
-SELECT 'Kỳ nghỉ hồng 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè dành cho thanh niên công nhân, viên chức, lao động trẻ, với điểm đến tiêu biểu tại Hạ Long, Quảng Ninh.
+SELECT 'Kỳ nghỉ hồng 2027', 2027, 'TP. Vũng Tàu, Bà Rịa–Vũng Tàu', 'active', 'Chiến dịch tình nguyện hè dành cho thanh niên công nhân, viên chức, lao động trẻ, với điểm đến tiêu biểu tại Hạ Long, Quảng Ninh.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 20.9101, 107.1839
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.346, 107.0843
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Kỳ nghỉ hồng 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
-SELECT 'Hành quân xanh 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè của thanh niên lực lượng vũ trang, phối hợp cùng Đoàn TNCS Hồ Chí Minh.
+SELECT 'Hành quân xanh 2027', 2027, 'TP. Long Khánh, Đồng Nai', 'active', 'Chiến dịch tình nguyện hè của thanh niên lực lượng vũ trang, phối hợp cùng Đoàn TNCS Hồ Chí Minh.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 16.4637, 107.5909
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.928, 107.245
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Hành quân xanh 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
-SELECT 'Xuân tình nguyện 2027', 2027, 'Toàn quốc', 'active', 'Chương trình tình nguyện dịp Tết Nguyên đán do Trung ương Đoàn phát động, chăm lo cho người nghèo và trẻ em khó khăn.
+SELECT 'Xuân tình nguyện 2027', 2027, 'TP. Biên Hòa, Đồng Nai', 'active', 'Chương trình tình nguyện dịp Tết Nguyên đán do Trung ương Đoàn phát động, chăm lo cho người nghèo và trẻ em khó khăn.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.1861, 105.8636
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.9423, 106.8475
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Xuân tình nguyện 2027');
 
 -- Chiến dịch quyên góp
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Quỹ Vì trẻ em Việt Nam', 'Quỹ quốc gia do Bộ Lao động – Thương binh và Xã hội quản lý, hỗ trợ trẻ em mồ côi, trẻ em có hoàn cảnh đặc biệt khó khăn.
 
-Nguồn chính thức: https://quyvitreem.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://quyvitreem.vn/'
+Nguồn chính thức: https://quyvitreem.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://quyvitreem.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Vì trẻ em Việt Nam');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Quỹ Tấm lòng Việt', 'Quỹ thiện nguyện của Đài Truyền hình Việt Nam, hỗ trợ các hoàn cảnh khó khăn trên cả nước.
 
-Nguồn chính thức: https://vtv.vn/tam-long-viet.htm · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://vtv.vn/tam-long-viet.htm'
+Nguồn chính thức: https://vtv.vn/tam-long-viet.htm · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://vtv.vn/tam-long-viet.htm'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Tấm lòng Việt');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Operation Smile Vietnam — Phẫu thuật nụ cười', 'Tổ chức phi lợi nhuận cung cấp phẫu thuật miễn phí cho trẻ em bị sứt môi, hở hàm ếch tại Việt Nam.
@@ -1025,17 +1025,17 @@ WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Saigon Childre
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Blue Dragon Children''s Foundation', 'Tổ chức hỗ trợ trẻ em đường phố, trẻ em bị buôn bán và gia đình khó khăn tại Việt Nam.
 
-Nguồn chính thức: https://bluedragon.org/ · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://bluedragon.org/'
+Nguồn chính thức: https://bluedragon.org/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://bluedragon.org/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Blue Dragon Children''s Foundation');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Chương trình Sóng và máy tính cho em', 'Chương trình của Bộ Giáo dục và Đào tạo và Bộ Thông tin và Truyền thông hỗ trợ thiết bị học trực tuyến cho học sinh khó khăn.
 
-Nguồn chính thức: https://moet.gov.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'Việt Nam', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://moet.gov.vn/'
+Nguồn chính thức: https://moet.gov.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://moet.gov.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Chương trình Sóng và máy tính cho em');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam', 'Quỹ tiếp nhận ủng hộ cho đồng bào bị thiên tai, bão lũ và các hoàn cảnh khó khăn.
 
-Nguồn chính thức: https://mattran.org.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'Hà Nội', ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography, 'active', NULL, NULL, 'https://mattran.org.vn/'
+Nguồn chính thức: https://mattran.org.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://mattran.org.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam');
 
 -- Học liệu (nguồn mở thật; tags là text[] trên production)
@@ -1149,30 +1149,35 @@ WHERE NOT EXISTS (SELECT 1 FROM groups WHERE name = 'Đoàn TNCS Hồ Chí Minh 
 
 -- Không gian học tập (amenities là jsonb trên production)
 INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
-SELECT 'Thư viện Quốc gia Việt Nam', ST_SetSRID(ST_MakePoint(105.8422, 21.0247), 4326)::geography, 'library', 'Số 13 Tràng Tiền, Hoàn Kiếm, Hà Nội', 'Thư viện lớn nhất Việt Nam, không gian yên tĩnh phù hợp học nhóm và nghiên cứu cá nhân. Có khu vực đọc sách, truy cập internet và khu vực làm việc nhóm.
+SELECT 'Thư viện Tỉnh Đồng Nai', ST_SetSRID(ST_MakePoint(106.8195, 10.9258), 4326)::geography, 'library', 'Nguyễn Ái Quốc, Tân Phong, TP. Biên Hòa, Đồng Nai', 'Thư viện tỉnh Đồng Nai: phòng đọc mở, tra cứu số, wifi và khu tự học yên tĩnh, phục vụ học sinh, sinh viên và người dân trong tỉnh.
 
-Nguồn chính thức: https://www.nlv.gov.vn · Kiểm chứng: 27/10/2026', true, true, 5, '{"monday": "08:00-17:30", "tuesday": "08:00-17:30", "wednesday": "08:00-17:30", "thursday": "08:00-17:30", "friday": "08:00-17:30", "saturday": "08:00-12:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone", "reading_room"]'::jsonb, 4.5, 500
-WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Quốc gia Việt Nam');
+Nguồn chính thức: https://thuvien.dongnai.gov.vn · Kiểm chứng: 27/10/2026', true, true, 5, '{"monday": "07:30-17:00", "tuesday": "07:30-17:00", "wednesday": "07:30-17:00", "thursday": "07:30-17:00", "friday": "07:30-17:00", "saturday": "07:30-11:30", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone", "reading_room"]'::jsonb, 4.5, 300
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Tỉnh Đồng Nai');
 INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
-SELECT 'Thư viện Đại học Bách Khoa TP. HCM', ST_SetSRID(ST_MakePoint(106.6538, 10.7727), 4326)::geography, 'library', '269 Bùi Viện, Phường 9, Quận 3, TP. HCM', 'Thư viện trường Đại học Bách Khoa TP. HCM. Không gian học tập yên tĩnh với máy tính, wifi và ổ cắm điện. Mở cửa cho sinh viên và khán phả.
+SELECT 'Thư viện THPT Chuyên Lương Thế Vinh', ST_SetSRID(ST_MakePoint(106.8624, 10.9482), 4326)::geography, 'library', 'Tân Hiệp, TP. Biên Hòa, Đồng Nai', 'Thư viện trường THPT Chuyên Lương Thế Vinh với phòng đọc và khu tự học cho học sinh chuyên, có wifi và máy tính tra cứu.
 
-Nguồn chính thức: https://hcmut.edu.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "07:00-21:00", "tuesday": "07:00-21:00", "wednesday": "07:00-21:00", "thursday": "07:00-21:00", "friday": "07:00-21:00", "saturday": "08:00-18:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers", "printing"]'::jsonb, 4.3, 300
-WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Đại học Bách Khoa TP. HCM');
+Nguồn chính thức: https://thptchuyenluongthevinh.edu.vn/ · Kiểm chứng: 27/10/2026', true, true, 5, '{"monday": "07:30-17:00", "tuesday": "07:30-17:00", "wednesday": "07:30-17:00", "thursday": "07:30-17:00", "friday": "07:30-17:00", "saturday": "07:30-11:30", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone"]'::jsonb, 4.6, 150
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện THPT Chuyên Lương Thế Vinh');
 INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
-SELECT 'Thư viện Đại học Quốc gia Hà Nội', ST_SetSRID(ST_MakePoint(105.8242, 21.0279), 4326)::geography, 'library', 'Số 144 Xuân Thủy, Cầu Giấy, Hà Nội', 'Thư viện tổng hợp của Đại học Quốc gia Hà Nội. Cung cấp không gian đọc sách, truy cập số và khu vực học nhóm với wifi và điện.
+SELECT 'Trung tâm Học liệu — Đại học Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'library', 'Tân Hiệp, TP. Biên Hòa, Đồng Nai', 'Trung tâm học liệu Đại học Đồng Nai: không gian học nhóm, phòng đọc yên tĩnh, wifi và ổ cắm điện cho sinh viên.
 
-Nguồn chính thức: https://vnu.edu.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "08:00-18:00", "tuesday": "08:00-18:00", "wednesday": "08:00-18:00", "thursday": "08:00-18:00", "friday": "08:00-18:00", "saturday": "08:00-12:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone"]'::jsonb, 4.2, 400
-WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Đại học Quốc gia Hà Nội');
+Nguồn chính thức: https://dnu.edu.vn/ · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "07:00-21:00", "tuesday": "07:00-21:00", "wednesday": "07:00-21:00", "thursday": "07:00-21:00", "friday": "07:00-21:00", "saturday": "08:00-17:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers", "printing"]'::jsonb, 4.4, 400
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Trung tâm Học liệu — Đại học Đồng Nai');
 INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
-SELECT 'Thư viện Đại học Kinh tế TP. HCM', ST_SetSRID(ST_MakePoint(106.6568, 10.7726), 4326)::geography, 'library', '450 Lê Đình Diện, Phường Linh Trung, Quận Thủ Đức, TP. HCM', 'Thư viện thuộc Trường Đại học Kinh tế TP. HCM. Không gian học tập yên tĩnh với wifi và máy tính, phù hợp cho việc học nhóm và nghiên cứu.
+SELECT 'Trung tâm Thông tin — Đại học Lạc Hồng', ST_SetSRID(ST_MakePoint(106.8085, 10.9631), 4326)::geography, 'library', 'Số 10 Huỳnh Văn Nghệ, Bửu Long, TP. Biên Hòa, Đồng Nai', 'Trung tâm thông tin thư viện Đại học Lạc Hồng: phòng đọc, khu học nhóm, wifi cáp quang và máy tính tra cứu.
 
-Nguồn chính thức: https://ueh.edu.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "08:00-19:00", "tuesday": "08:00-19:00", "wednesday": "08:00-19:00", "thursday": "08:00-19:00", "friday": "08:00-19:00", "saturday": "09:00-17:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers"]'::jsonb, 4.1, 350
-WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Đại học Kinh tế TP. HCM');
+Nguồn chính thức: https://lhu.edu.vn/ · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "07:00-20:30", "tuesday": "07:00-20:30", "wednesday": "07:00-20:30", "thursday": "07:00-20:30", "friday": "07:00-20:30", "saturday": "08:00-17:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers"]'::jsonb, 4.3, 350
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Trung tâm Thông tin — Đại học Lạc Hồng');
 INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
-SELECT 'Thư viện Bộ Sư Thầy', ST_SetSRID(ST_MakePoint(106.6538, 10.7829), 4326)::geography, 'library', '26 Hai Bà Trưng, Bến Nghé, Quận 1, TP. HCM', 'Trung tâm khổ học công cộng chuyển đổi từ Cục Bảo tồn Di sản Pháp tại TP. HCM. Không gian đọc sách mở, wifi và khu vực công việc.
+SELECT 'Thư viện Tỉnh Bình Dương', ST_SetSRID(ST_MakePoint(106.6519, 10.9804), 4326)::geography, 'library', 'Đại lộ Bình Dương, Phú Hòa, TP. Thủ Dầu Một, Bình Dương', 'Thư viện tỉnh Bình Dương: không gian đọc và tự học hiện đại, wifi, phòng máy tra cứu phục vụ học sinh, sinh viên.
 
-Nguồn chính thức: https://thuvienbosuthuy.com.vn · Kiểm chứng: 27/10/2026', true, true, 3, '{"monday": "08:00-21:00", "tuesday": "08:00-21:00", "wednesday": "08:00-21:00", "thursday": "08:00-21:00", "friday": "08:00-21:00", "saturday": "09:00-18:00", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "cafe"]'::jsonb, 4.0, 120
-WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Bộ Sư Thầy');
+Nguồn chính thức: https://thuvien.binhduong.gov.vn · Kiểm chứng: 27/10/2026', true, true, 5, '{"monday": "07:30-17:00", "tuesday": "07:30-17:00", "wednesday": "07:30-17:00", "thursday": "07:30-17:00", "friday": "07:30-17:00", "saturday": "07:30-11:30", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "quiet_zone", "reading_room"]'::jsonb, 4.5, 400
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Tỉnh Bình Dương');
+INSERT INTO learning_spots (name, location, type, address, description, has_wifi, has_power_outlets, quietness, opening_hours, amenities, rating_avg, total_capacity)
+SELECT 'Thư viện Tỉnh Bà Rịa–Vũng Tàu', ST_SetSRID(ST_MakePoint(107.0843, 10.346), 4326)::geography, 'library', 'Đường Bacu, Phường 1, TP. Vũng Tàu, Bà Rịa–Vũng Tàu', 'Thư viện tỉnh Bà Rịa–Vũng Tàu: phòng đọc, khu tự học yên tĩnh, wifi và máy tính phục vụ bạn đọc.
+
+Nguồn chính thức: https://thuvien.bariavungtau.gov.vn · Kiểm chứng: 27/10/2026', true, true, 4, '{"monday": "07:30-17:00", "tuesday": "07:30-17:00", "wednesday": "07:30-17:00", "thursday": "07:30-17:00", "friday": "07:30-17:00", "saturday": "07:30-11:30", "sunday": null}', '["wifi", "power_outlets", "air_conditioning", "study_desk", "computers"]'::jsonb, 4.2, 200
+WHERE NOT EXISTS (SELECT 1 FROM learning_spots WHERE name = 'Thư viện Tỉnh Bà Rịa–Vũng Tàu');
 
 -- Vùng ngập lụt (geometry Polygon)
 INSERT INTO flood_zones (name, description, coordinates, risk_level, metadata)

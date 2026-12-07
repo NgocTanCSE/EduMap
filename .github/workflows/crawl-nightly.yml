@@ -145,7 +145,8 @@ jobs:
           DB_USERNAME: ${{ secrets.DB_USERNAME }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_DATABASE: ${{ secrets.DB_DATABASE }}
-          OVERPASS_BBOX: "10.75,106.60,11.20,107.20"
+          # §43: Thành phố Đồng Nai 2025 = Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu
+          OVERPASS_BBOX: "10.32,106.36,11.55,107.56"
           OVERPASS_MAX_ELEMENTS: "1200"
           OVERPASS_MAX_PER_CATEGORY: "600"
         run: |
@@ -190,6 +191,35 @@ jobs:
           fi
           grep -oE "NOTICE:  (locations|map_points|green_challenges|resources): removed [0-9]+ [a-z +]+" /tmp/purge.log || true
           echo "::warning::dọn dữ liệu xong với $PERRS lỗi drift"
+
+      - name: Prune rows outside Dong Nai
+        env:
+          PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+        run: |
+          if [ -z "${DB_HOST}" ] || [ -z "${DB_PASSWORD}" ]; then
+            echo "::warning::DB secrets chưa khai — bỏ qua bước lọc Đồng Nai."
+            exit 0
+          fi
+          # §43: bản đồ chỉ phục vụ "Thành phố Đồng Nai" (Đồng Nai + Bình Dương
+          # + Bà Rịa–Vũng Tàu). Xoá mọi bản ghi ngoài đa giác (trừ dòng người
+          # dùng tạo). Sinh bởi scripts/build_prune_sql.py từ ranh giới geoBoundaries.
+          set +e
+          psql -h "${DB_HOST}" -p "${DB_PORT:-6543}" -U "${DB_USERNAME}" -d "${DB_DATABASE}" \
+               -f backend/src/database/migrations/prune_outside_dongnai.sql 2>&1 | tee /tmp/prune.log
+          grep -c "^psql:.*ERROR" /tmp/prune.log > /tmp/nerrs.txt || true
+          NERRS=$(cat /tmp/nerrs.txt)
+          echo "prune errors: $NERRS"
+          grep -oE "NOTICE:  [a-z_]+: removed [0-9]+ rows outside Dong Nai" /tmp/prune.log || true
+          if [ "${NERRS:-0}" -gt 30 ]; then
+            echo "::error::quá nhiều lỗi ở bước lọc Đồng Nai ($NERRS) — dừng."
+            exit 1
+          fi
+          echo "::warning::lọc Đồng Nai xong với $NERRS lỗi drift"
 
       - name: Fail loudly when DB secrets are missing
         if: ${{ (github.event.inputs.run_pois == 'true') || (github.event.inputs.run_overpass == 'true') || (github.event_name == 'schedule') }}

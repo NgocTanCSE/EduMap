@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { VoiceSearchPopup } from "@/components/ui/VoiceSearchPopup";
 import { FeaturedPinCard } from "@/components/map/FeaturedPinCard";
 import { PIN_LEGEND, getPinTheme } from "@/components/map/pin-themes";
+import { DONG_NAI_CENTER, isInsideDongNai } from "@/src/lib/dongnai-geo";
 const InteractiveMap = dynamic(() => import("@/components/ui/MapComponent"), {
     ssr: false,
     loading: () => (<div className="h-full w-full flex items-center justify-center bg-background">
@@ -64,10 +65,6 @@ interface Location {
     lng: number;
 }
 import type { FeaturedPin } from "@/components/map/FeaturedPinsLayer";
-const DEFAULT_CENTER: [
-    number,
-    number
-] = [10.957, 106.843];
 const FEATURED_LAYER_IDS = ["wifi", "green", "stem", "summer", "donate", "market"];
 const PIN_LAYER_IDS = ["climate", "learning-space"];
 const LAYER_ICONS: Record<string, {
@@ -838,7 +835,14 @@ export default function MapPage() {
         <InteractiveMap points={hideBase || !isLayerOn("poi") ? [] : filteredLocations} selectedPoint={selectedLocation} onSelectPoint={setSelectedLocation} onMapClick={handleMapClick} showHeatmap={showHeatmap} onBoundsChange={handleBoundsChange} apiBaseUrl="/api" nearbyPoints={nearbyPois} geoJsonData={geoJsonData} featuredPins={featuredPins} onFeaturedPinClick={handleFeaturedPinClick} overlay={overlayNode} activeToolId={activeTool === "home" ? null : activeTool} visiblePinCategories={visiblePinCategories} hiddenPinCategories={hiddenPinCategories} menuSlot={directionsSlot} menuTab={menuTab} onDirectionsOpen={openDirections} directionsTarget={directionsTarget} focusTarget={focusTarget}/>
       </main>
 
-      
+      {/* §43: phạm vi bản đồ = Thành phố Đồng Nai. Nhắc khi người dùng pan ra ngoài. */}
+      {viewport && !isInsideDongNai((viewport.minLat + viewport.maxLat) / 2, (viewport.minLng + viewport.maxLng) / 2) && (<div className="absolute left-1/2 top-3 z-popover -translate-x-1/2">
+          <button type="button" onClick={() => setFocusTarget({ lat: DONG_NAI_CENTER[0], lng: DONG_NAI_CENTER[1] })} className="flex items-center gap-2 rounded-full border border-warning/40 bg-warning/15 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-md backdrop-blur-sm transition-colors hover:bg-warning/25">
+            <MapPin className="h-3.5 w-3.5"/>
+            Đang xem ngoài Đồng Nai — bấm để quay về
+          </button>
+        </div>)}
+
       <MapMenu open={menuOpen} onOpenChange={setMenuOpen} title={menuTab === "directions" ? "Chỉ đường" : activeToolDef?.label || "Bản đồ"} groups={menuGroups}>
         <div className="flex h-full flex-col">
           <div className={menuTab === "map" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>

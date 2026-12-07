@@ -65,12 +65,11 @@ def _query(sql: str, pg_sql: Optional[str] = None,
     return _query_sqlite(sql, params)
 
 
+# §43: dự án chỉ phục vụ "Thành phố Đồng Nai" (Đồng Nai + Bình Dương +
+# Bà Rịa–Vũng Tàu). Các khu vực ngoài tỉnh đã bị gỡ — scheduler chỉ tính vùng này.
 AUTO_REGIONS: List[Dict[str, Any]] = [
-    {"id": "dong_nai",  "name": "Đồng Nai",      "bbox": [10.80, 11.70, 106.90, 107.70]},
-    {"id": "hcmc",      "name": "TP. Hồ Chí Minh", "bbox": [10.70, 10.90, 106.55, 107.00]},
-    {"id": "hanoi",     "name": "Hà Nội",        "bbox": [20.90, 21.15, 105.60, 106.00]},
-    {"id": "danang",    "name": "Đà Nẵng",       "bbox": [15.80, 16.15, 107.90, 108.50]},
-    {"id": "cantho",    "name": "Cần Thơ",       "bbox": [9.90, 10.15, 105.40, 105.90]},
+    {"id": "dong_nai", "name": "Thành phố Đồng Nai",
+     "bbox": [10.32, 11.55, 106.36, 107.56]},
 ]
 
 

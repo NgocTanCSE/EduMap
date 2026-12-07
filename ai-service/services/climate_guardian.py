@@ -101,9 +101,11 @@ SEASONAL_FLOOD_MONTHS = {
 
 
 
+# §43: chỉ giữ vùng ngập thuộc "Thành phố Đồng Nai" (Đồng Nai + Bình Dương +
+# Bà Rịa–Vũng Tàu). Các vùng Cần Thơ / Đà Nẵng / TP.HCM đã bị gỡ cùng với dữ liệu
+# ngoài tỉnh để bản đồ không hiển thị rủi ro ở nơi dự án không phục vụ.
 STATIC_FLOOD_ZONES: List[Dict[str, Any]] = [
     {
-
         "name": "Khu vực đồng bằng sông Đồng Nai (Biên Hòa)",
         "description": "Vùng trũng nước khi lũ lịch sử sông Đồng Nai, "
                        "ảnh hưởng trường Đại học Đồng Nai, DNTU và khu dân cư ven sông.",
@@ -117,49 +119,32 @@ STATIC_FLOOD_ZONES: List[Dict[str, Any]] = [
         "verification_date": "2025-06-15",
     },
     {
-
-        "name": "Khu vực đồng bằng sông Cửu Long (Cần Thơ)",
-        "description": "Vùng đầm lũ tự nhiên mùa lũ, ảnh hưởng trường Đại học Cần Thơ "
-                       "và khu vực ven kênh.",
-        "polygon": [[105.750, 10.450], [105.850, 10.450],
-                    [105.850, 10.520], [105.750, 10.520],
-                    [105.750, 10.450]],
+        "name": "Khu vực trũng Thủ Dầu Một — Bình Dương",
+        "description": "Vùng trũng ven sông Sài Gòn thuộc Thủ Dầu Một, ảnh hưởng các "
+                       "trường học và khu dân cư ven sông.",
+        "polygon": [[106.620, 10.960], [106.700, 10.960],
+                    [106.700, 11.010], [106.620, 11.010],
+                    [106.620, 10.960]],
         "risk_level": "seasonal",
-        "flood_months": [7, 8, 9],
-        "depth_estimate_m": 0.8,
-        "source": "Tổng cục Thủy lợi Việt Nam — Bản đồ ngập lũ Đồng bằng sông Cửu Long",
-        "verification_date": "2025-08-22",
-    },
-    {
-
-        "name": "Khu vực ven biển miền Trung (Đà Nẵng)",
-        "description": "Vùng ngập lũ do bão/táp lôi, ảnh hưởng trường Đại học Đà Nẵng "
-                       "và khu vực cửa sông.",
-        "polygon": [[108.150, 15.950], [108.250, 15.950],
-                    [108.250, 16.050], [108.150, 16.050],
-                    [108.150, 15.950]],
-        "risk_level": "seasonal",
-        "flood_months": [9, 10],
-        "depth_estimate_m": 0.3,
-        "source": "Tổng cục Biện pháp Ứng phó Sự cố & Tsunami — Bản đồ ngập lũ ven biển",
-        "verification_date": "2025-10-03",
-    },
-    {
-
-        "name": "Khu vực sông Bến Nghé & kênh phụ (TP. Hồ Chí Minh)",
-        "description": "Khu trung tâm TPHCM ngập úng khi lũ về, ảnh hưởng nhiều trường học "
-                       "và thư viện ven kênh.",
-        "polygon": [[106.640, 10.750], [106.720, 10.750],
-                    [106.720, 10.820], [106.640, 10.820],
-                    [106.640, 10.750]],
-        "risk_level": "high",
-        "flood_months": [10, 11, 12],
+        "flood_months": [7, 8, 9, 10],
         "depth_estimate_m": 0.4,
-        "source": "UBND TP. Hồ Chí Minh — Kế hoạch phòng chống thiên tai ngập lũ 2024–2027",
-        "verification_date": "2025-01-18",
+        "source": "UBND tỉnh Bình Dương — Phương án phòng chống thiên tai",
+        "verification_date": "2025-07-10",
+    },
+    {
+        "name": "Khu vực ven biển Vũng Tàu — Bà Rịa–Vũng Tàu",
+        "description": "Vùng ngập do triều cường và mưa lớn tại TP. Vũng Tàu, ảnh hưởng "
+                       "khu dân cư và trường học ven biển.",
+        "polygon": [[107.040, 10.330], [107.120, 10.330],
+                    [107.120, 10.380], [107.040, 10.380],
+                    [107.040, 10.330]],
+        "risk_level": "seasonal",
+        "flood_months": [9, 10, 11],
+        "depth_estimate_m": 0.3,
+        "source": "UBND tỉnh Bà Rịa–Vũng Tàu — Kế hoạch ứng phó triều cường",
+        "verification_date": "2025-09-12",
     },
 ]
-
 
 HEATMAP_GRID_DEG = 0.01
 

@@ -14,6 +14,14 @@ import RoutingPanel from '@/components/map/RoutingPanel';
 import { MapPopupContent, type NearbyFacility } from '@/components/ui/MapPopupContent';
 import { FeaturedPinsLayer, type FeaturedPin } from '@/components/map/FeaturedPinsLayer';
 import { getTileAttribution, getTileUrl, MAP_TILE_SUBDOMAINS } from '@/src/lib/map-tiles';
+import {
+    DONG_NAI_CENTER,
+    DONG_NAI_DEFAULT_ZOOM,
+    DONG_NAI_FIT_PADDING,
+    DONG_NAI_FOCUS_URL,
+    DONG_NAI_MAX_BOUNDS,
+    DONG_NAI_NEIGHBORS_URL,
+} from '@/src/lib/dongnai-geo';
 const CATEGORY_COLOR: Record<string, string> = {
     university: 'text-accent', school: 'text-accent',
     lab: 'text-destructive', stem: 'text-destructive',
@@ -287,6 +295,72 @@ function HubGeoJsonLayer({ data }: {
             layer.bindPopup(html);
         }}/>);
 }
+
+/**
+ * Vẽ ranh giới "Thành phố Đồng Nai" đậm, các tỉnh lân cận mờ + nhãn tên tỉnh.
+ *
+ * Mục đích: người dùng thấy ngay đâu là Đồng Nai và khu vực xung quanh, thay vì
+ * một mặt phẳng các ghim lẫn lộn giữa nhiều tỉnh. Hai lớp nằm dưới ghim (pane
+ * `overlayPane` mặc định của GeoJSON luôn thấp hơn marker).
+ */
+function DongNaiBoundaryLayer() {
+    const [focus, setFocus] = useState<any>(null);
+    const [neighbors, setNeighbors] = useState<any>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        void Promise.all([
+            fetch(DONG_NAI_FOCUS_URL).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch(DONG_NAI_NEIGHBORS_URL).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]).then(([f, n]) => {
+            if (cancelled)
+                return;
+            setFocus(f);
+            setNeighbors(n);
+        });
+        return () => { cancelled = true; };
+    }, []);
+
+    if (!focus && !neighbors)
+        return null;
+
+    return (<>
+      {neighbors && (<GeoJSON key="dn-neighbors" data={neighbors} interactive={false} style={(feature: any) => {
+                const name = feature?.properties?.name || '';
+                return {
+                    color: '#94a3b8',
+                    weight: 1,
+                    opacity: 0.55,
+                    fillColor: '#94a3b8',
+                    fillOpacity: 0.04,
+                    dashArray: '4 3',
+                    className: `dn-neighbor-${name.replace(/\s+/g, '-')}`,
+                };
+            }} onEachFeature={(feature: any, layer: L.Layer) => {
+                const name = feature?.properties?.name || '';
+                (layer as any).bindTooltip(name, {
+                    permanent: true,
+                    direction: 'center',
+                    className: 'dn-neighbor-label',
+                });
+            }}/>)}
+
+      {focus && (<GeoJSON key="dn-focus" data={focus} interactive={false} style={{
+                color: '#0f766e',
+                weight: 2.5,
+                opacity: 0.95,
+                fillColor: '#14b8a6',
+                fillOpacity: 0.06,
+            }} onEachFeature={(feature: any, layer: L.Layer) => {
+                const name = feature?.properties?.name || 'Thành phố Đồng Nai';
+                (layer as any).bindTooltip(name, {
+                    permanent: true,
+                    direction: 'center',
+                    className: 'dn-focus-label',
+                });
+            }}/>)}
+    </>);
+}
 interface InteractiveMapProps {
     points?: any[];
     selectedPoint?: any | null;
@@ -319,12 +393,16 @@ interface InteractiveMapProps {
         lat: number;
         lng: number;
     } | null;
+    /** Vẽ ranh giới Đồng Nai + tỉnh lân cận (mặc định bật). */
+    showDongNaiBoundary?: boolean;
+    /** Khoá bản đồ trong vùng Đồng Nai (mặc định bật). */
+    lockToDongNai?: boolean;
 }
-export default function InteractiveMap({ points = [], selectedPoint = null, onSelectPoint = () => { }, onMapClick = () => { }, showHeatmap = false, onBoundsChange, apiBaseUrl = '/api', nearbyPoints = [], geoJsonData = null, featuredPins = [], onFeaturedPinClick, overlay = null, activeToolId = null, visiblePinCategories, hiddenPinCategories: hiddenPinCategoriesProp = null, menuSlot = null, menuTab = null, onDirectionsOpen, directionsTarget = null, focusTarget = null, }: InteractiveMapProps) {
+export default function InteractiveMap({ points = [], selectedPoint = null, onSelectPoint = () => { }, onMapClick = () => { }, showHeatmap = false, onBoundsChange, apiBaseUrl = '/api', nearbyPoints = [], geoJsonData = null, featuredPins = [], onFeaturedPinClick, overlay = null, activeToolId = null, visiblePinCategories, hiddenPinCategories: hiddenPinCategoriesProp = null, menuSlot = null, menuTab = null, onDirectionsOpen, directionsTarget = null, focusTarget = null, showDongNaiBoundary = true, lockToDongNai = true, }: InteractiveMapProps) {
     const defaultCenter: [
         number,
         number
-    ] = [10.957, 106.843];
+    ] = DONG_NAI_CENTER;
     const [origin, setOrigin] = useState<{
         lat: number;
         lng: number;
@@ -809,8 +887,10 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
         </button>) : null}
 
       
-      <MapContainer center={defaultCenter} zoom={13} zoomControl={false} style={{ height: '100%', width: '100%' }} className="z-base">
+      <MapContainer center={defaultCenter} zoom={DONG_NAI_DEFAULT_ZOOM} maxBounds={lockToDongNai ? DONG_NAI_MAX_BOUNDS : undefined} maxBoundsViscosity={lockToDongNai ? 0.85 : 0} minZoom={lockToDongNai ? 9 : 3} zoomControl={false} style={{ height: '100%', width: '100%' }} className="z-base">
         <TileLayer url={getTileUrl()} attribution={getTileAttribution()} subdomains={MAP_TILE_SUBDOMAINS} />
+
+        {showDongNaiBoundary && <DongNaiBoundaryLayer/>}
 
         {routeGeometry && safeRoutes && safeRoutes.length > 1
             ? safeRoutes.map((route, idx) => {

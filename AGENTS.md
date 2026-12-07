@@ -4170,3 +4170,88 @@ Vì vậy `map/pois` đếm **22** wifi còn panel/stats/ghim đếm **10**. Nay
 `TRIM(description) ~ '^wifi_[a-z_]+$'` ở cả `locations` và `map_points`, chỉ với
 `created_by IS NULL` (dòng người dùng tạo giữ nguyên).
 Kiểm chứng local: 4 dòng (1 thật + 2 legacy + 1 người dùng tạo) → còn 2 (1 thật + 1 người dùng).
+
+## 43. Tập trung toàn bộ dự án vào "Thành phố Đồng Nai" (2026-12-07)
+
+Chủ repo: *"giờ mình muốn dự án này tập trung vào phần cho đồng nai thôi... nổi phần địa
+giới hành chính... map chỉ tập trung vào đồng nai... làm nổi bật mấy cái tỉnh luôn,
+mấy cái mà giờ đang bị lấn với các khu vực ngoài đồng nai"*. Chốt: **chỉ giữ Thành phố
+Đồng Nai mới (ĐN + Bình Dương + BR-VT), xoá hẳn dữ liệu ngoài tỉnh.**
+
+### 43.1 Đo trước khi sửa
+
+`/api/map/pois` trả **3.095** POI, phân bố thực tế (point-in-polygon theo geoBoundaries
+VNM-ADM1): TP.HCM **2.047**, Đồng Nai 403, Bình Dương 323, BR-VT 180, Long An 114,
+tỉnh khác 28. Nghĩa là 2/3 dữ liệu đang nằm ngoài tỉnh — đúng hiện tượng "bị lấn".
+
+### 43.2 Ranh giới thật (mới)
+
+- Nguồn: **geoBoundaries `geoBoundaries-VNM-ADM1_simplified.geojson`** (CC BY 4.0,
+  https://www.geoboundaries.org/) — 64 đơn vị cấp 1, có `shapeName` "Đồng Nai".
+- `scripts/build_dongnai_geo.py` sinh ra:
+  - `frontend/public/geo/dong-nai-focus.json` (6,6 KB) — 3 tỉnh gộp thành 1 MultiPolygon;
+  - `frontend/public/geo/dong-nai-neighbors.json` (21,4 KB) — 7 tỉnh lân cận để vẽ mờ + nhãn.
+- Bbox chuẩn: `S=10.3268 W=106.3629 N=11.5476 E=107.5524`, tâm `[10.9372, 106.9577]`.
+- **Bbox không đủ**: vùng này bao quanh TP.HCM ở phía tây, nên phải dùng point-in-polygon
+  thật (đã kiểm: HCM `(10.7769,106.7009)` → ngoài; Thủ Dầu Một / Vũng Tàu / Long Khánh → trong).
+
+### 43.3 Đã sửa
+
+**Frontend:**
+- `src/lib/dongnai-geo.ts` (mới) — một nguồn duy nhất cho bbox/tâm/zoom/maxBounds/URL geojson.
+- `components/ui/MapComponent.tsx`:
+  - `MapContainer` khoá vào tỉnh: `center = DONG_NAI_CENTER`, `zoom = 10`,
+    `maxBounds = DONG_NAI_MAX_BOUNDS` (bbox nới 0,12°), `maxBoundsViscosity = 0.85`, `minZoom = 9`;
+  - `DongNaiBoundaryLayer` (mới) vẽ **ranh giới Đồng Nai đậm màu teal** + **7 tỉnh lân cận
+    mờ nét đứt** + nhãn tên tỉnh (tooltip permanent, `pointer-events: none`);
+  - prop mới `showDongNaiBoundary` / `lockToDongNai` (mặc định bật).
+- `app/globals.css` — `.dn-focus-label` (teal đậm, in hoa) và `.dn-neighbor-label`
+  (xám mờ, in hoa), có biến thể `.dark`.
+- `app/map/page.tsx` — nút "Đang xem ngoài Đồng Nai — bấm để quay về" hiện khi tâm viewport
+  ra khỏi bbox; bấm thì `focusTarget = DONG_NAI_CENTER`. Xoá `DEFAULT_CENTER` chết.
+
+**Backend (`modules/map.rs`):**
+- `DongNaiBounds` nhúng 3 vòng ranh giới (344 điểm) + ray-casting `includes()`;
+- `BaylonBounds::includes` (dùng cho mọi đường lấy POI) giờ trả `false` ngoài đa giác;
+- `list_pois` lọc lại lần cuối theo `DONG_NAI_BOUNDS` — bbox SQL là hình chữ nhật nên
+  không tự loại được điểm TP.HCM khi client không gửi bbox.
+
+**Crawler:**
+- `crawlers/overpass_seed.py`: `DEFAULT_BBOX` = bbox vùng mới; thêm `DONG_NAI_POLYGON` +
+  `_point_in_polygon()`; `_to_poi()` **bỏ mọi POI ngoài đa giác** (Overpass trả theo bbox
+  chữ nhật nên vẫn kèm điểm tỉnh bên cạnh).
+- `crawlers/crawl_scope.py`: `DONG_NAI_BBOX` mới, `DONG_NAI_KEYWORDS` mở rộng đủ 3 tỉnh
+  (Biên Hòa, Long Khánh, Thủ Dầu Một, Dĩ An, Vũng Tàu, Phú Mỹ…).
+- `crawlers/dongnai_schools_crawler.py`: `SCOPE_ORDER = ["dong_nai"]` — **bỏ fallback**
+  sang miền Nam / cả nước.
+
+**AI service:**
+- `services/auto_scheduler.py`: `AUTO_REGIONS` chỉ còn `dong_nai` (bbox mới) — scheduler
+  không tính climate/impact cho HCM/Hà Nội/Đà Nẵng/Cần Thơ nữa.
+- `services/climate_guardian.py`: `STATIC_FLOOD_ZONES` chỉ còn 3 vùng trong tỉnh
+  (Biên Hòa, Thủ Dầu Một, Vũng Tàu); bỏ Cần Thơ / Đà Nẵng / TP.HCM.
+
+**Dữ liệu seed (`scripts/real_vn_data.py`):** dời toạ độ + địa chỉ của mọi green
+challenge (4), summer campaign (5), donation campaign (7) và learning spot (5 thư viện
+Hà Nội/TP.HCM → 6 thư viện thật trong tỉnh) về đúng vùng.
+
+**SQL (`scripts/build_prune_sql.py` → `prune_outside_dongnai.sql`, 168 dòng):**
+xoá mọi bản ghi ngoài đa giác ở 12 bảng có toạ độ (`locations`, `map_points`,
+`shared_items`, `resources`, `resource_requests`, `internships`, `learning_spots`,
+`educational_points`, `donation_campaigns`, `events`, `green_challenges`,
+`summer_campaigns`), dùng `to_jsonb(t.*)->>'created_by' IS NULL` nên **không xoá ghim
+người dùng tạo**. Gắn vào `crawl-nightly.yml` sau bước purge.
+
+### 43.4 Kiểm chứng (local PostGIS 15)
+
+Dựng DB + seed + prune: **0 ERROR**, green 4 / summer 5 / donate 5 / learning_spots 6 /
+stem 6 đều trong vùng. Binary Rust (`cargo build` 0 error) trên DB đó:
+- `GET /api/map/pois` (không bbox) → 7 POI, **0 điểm ngoài bbox**;
+- `featued-pins` → wifi 1 · green 4 · summer 5 · donate 5 · market 2 · stem 6;
+- `map/stats` → `total 8`, `wifi 2 · school 4 · university 1 · library 1`;
+- `/api/learning-spots/nearby?latitude=10.95&longitude=106.85&radius=100000` → 6 thư viện trong tỉnh;
+- ghim "Ghim cua toi HCM" (do user tạo, toạ độ TP.HCM) **bị lọc khỏi `/map/pois`** vì nằm
+  ngoài đa giác — đúng `DongNaiBounds::includes` (chỉ SQL prune giữ dòng user tạo).
+
+**Việc chủ repo phải làm:** deploy lại (FE + Rust), rồi chạy `prune_outside_dongnai.sql`
+trên Supabase để xoá dữ liệu ngoài tỉnh đang có sẵn.

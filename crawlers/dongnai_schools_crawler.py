@@ -20,7 +20,10 @@ VIETNAM_BBOXES = {
     "southern_vn": SOUTHERN_VN_BBOX,
     "vietnam": VIETNAM_BBOX,
 }
-SCOPE_ORDER = ["dong_nai", "southern_vn", "vietnam"]
+# §43: dự án chỉ phục vụ vùng "Thành phố Đồng Nai" (Đồng Nai + Bình Dương +
+# Bà Rịa–Vũng Tàu). Không crawl lan sang miền Nam / cả nước nữa — dữ liệu ngoài
+# vùng sẽ bị `prune_outside_dongnai.sql` xoá và bản đồ khoá vào tỉnh.
+SCOPE_ORDER = ["dong_nai"]
 
 
 class DongNaiSchoolCrawler:

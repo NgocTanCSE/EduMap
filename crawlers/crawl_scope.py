@@ -69,9 +69,20 @@ def in_year_scope(date_str: Optional[str], fmt: str = "%Y-%m-%d") -> bool:
 
 
 DONG_NAI_PROVINCE = "Đồng Nai"
-DONG_NAI_BBOX = "10.68,106.75,11.15,107.25"        
-DONG_NAI_CENTER = (10.9835, 106.8686)              
-DONG_NAI_KEYWORDS = ["Đồng Nai", "Biên Hòa", "Bình Dương", "Vũng Tàu"]
+
+# Từ 2025, "Thành phố Đồng Nai" = Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu.
+# Đây là vùng duy nhất dự án phục vụ (§43): bbox bao trọn 3 tỉnh cũ, còn việc
+# cắt chính xác theo đường ranh giới do `_point_in_polygon` trong
+# `crawlers/overpass_seed.py` và `frontend/src/lib/dongnai-geo.ts` đảm nhiệm.
+DONG_NAI_BBOX = "10.32,106.36,11.55,107.56"
+DONG_NAI_CENTER = (10.9372, 106.9577)
+DONG_NAI_KEYWORDS = [
+    "Đồng Nai", "Biên Hòa", "Long Khánh", "Long Thành", "Nhơn Trạch",
+    "Trảng Bom", "Xuân Lộc", "Vĩnh Cửu", "Định Quán", "Tân Phú",
+    "Bình Dương", "Thủ Dầu Một", "Dĩ An", "Thuận An", "Bến Cát",
+    "Tân Uyên", "Bàu Bàng", "Dầu Tiếng", "Phú Giáo",
+    "Bà Rịa", "Vũng Tàu", "Phú Mỹ", "Long Điền", "Đất Đỏ", "Xuyên Mộc",
+]
 
 SOUTHERN_PROVINCES_VN = [
     "Bình Dương",

@@ -283,6 +283,49 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   line-height: 1.4;
 }
 
+/* Nhãn tỉnh trên ranh giới: chữ in hoa mờ, không hộp, không bắt chuột. */
+.leaflet-tooltip.dn-neighbor-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: hsl(215 16% 47% / 0.75) !important;
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px hsl(var(--background)), 0 0 6px hsl(var(--background));
+  pointer-events: none;
+}
+.leaflet-tooltip.dn-neighbor-label::before {
+  display: none !important;
+}
+
+/* Nhãn Đồng Nai: đậm, màu teal, nổi bật hơn hẳn. */
+.leaflet-tooltip.dn-focus-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: hsl(174 80% 26%) !important;
+  font-size: 0.875rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px hsl(var(--background)), 0 0 10px hsl(var(--background)),
+    0 0 16px hsl(var(--background));
+  pointer-events: none;
+}
+.leaflet-tooltip.dn-focus-label::before {
+  display: none !important;
+}
+.dark .leaflet-tooltip.dn-focus-label {
+  color: hsl(174 70% 62%) !important;
+}
+.dark .leaflet-tooltip.dn-neighbor-label {
+  color: hsl(215 20% 62% / 0.7) !important;
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 8px;
   height: 8px;
