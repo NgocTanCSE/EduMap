@@ -901,13 +901,15 @@ def build_seeds():
         out.append(
             "UPDATE donation_campaigns\n"
             "   SET location_point = ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,\n"
-            "       address = %s\n"
+            "       address = %s,\n"
+            "       target_amount = %s\n"
             " WHERE title = %s\n"
             "   AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32\n"
             "        OR ST_Y(location_point::geometry) > 11.56\n"
             "        OR ST_X(location_point::geometry) < 106.36\n"
-            "        OR ST_X(location_point::geometry) > 107.56);"
-            % (lng, lat, q(address), q(title))
+            "        OR ST_X(location_point::geometry) > 107.56\n"
+            "        OR target_amount IS NULL OR target_amount = 0);"
+            % (lng, lat, q(address), target or 0, q(title))
         )
 
     out.append("\n-- Học liệu (nguồn mở thật; tags là text[] trên production)")

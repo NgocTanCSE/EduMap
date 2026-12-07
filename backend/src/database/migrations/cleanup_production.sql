@@ -1,6 +1,6 @@
 -- ============================================================================
 -- EduMap — DỌN DỮ LIỆU RÁC trên production (chạy hằng đêm)
--- Sinh tự động 2026-12-07 bởi scripts/export_production_sql.py
+-- Sinh tự động 2026-12-08 bởi scripts/export_production_sql.py
 -- Chạy: psql "$SUPABASE_URL" -f backend/src/database/migrations/cleanup_production.sql
 -- Idempotent, không xoá dữ liệu người dùng tạo (created_by IS NOT NULL).
 -- ============================================================================

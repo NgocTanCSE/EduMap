@@ -4266,3 +4266,63 @@ dòng đang nằm ngoài bbox tỉnh.
 Kiểm chứng local: prune (xoá 2 green + 2 summer + 2 donate ngoài tỉnh) → seed (0 lỗi) →
 prune lần 2 (không xoá gì) → green 4/4, summer 5/5, donate 5/5, spots 6/6, stem 6/6 đều
 **trong** ranh giới tỉnh.
+
+## 44. Sửa scrollbar + đồng bộ ghim & nghiệp vụ (2026-12-08)
+
+Chủ repo gửi ảnh `/map`: có **scrollbar ngang ở đáy + dọc ở mép phải** dù không zoom,
+chỉ di chuột cũng bị; ghim lộn xộn (data và icon chưa thống nhất); vài mục chưa rõ luồng.
+
+### 44.1 Scrollbar — nguyên nhân
+
+| # | Nguyên nhân | Sửa |
+|---|---|---|
+| 1 | `DashboardDrawer` là `fixed inset-y-0 right-0 w-[min(480px,100vw)]` + `translate-x-full` khi đóng. Chrome đưa phần tử fixed có **transform** vào vùng scrollable, nên tràn ngang ~480px. | `visible` / `invisible pointer-events-none` + `overflow-x: hidden` trên `body`. |
+| 2 | `body` = `flex flex-col min-h-screen` (layout.tsx), còn `/map` = `h-dvh`; `min-h-screen` + nội dung trong suốt gây tràn dọc vài px. | `overflow-x: hidden` ở `@layer base body` (globals.css). |
+
+### 44.2 Ghim lộn xộn — 3 bộ icon/colour trùng nhau
+
+Cùng một khái niệm bị khai báo ở 3 nơi, giá trị khác nhau:
+
+| Nơi | restaurant | lab | green | cafe | market |
+|---|---|---|---|---|---|
+| `map/pin-themes.ts` (marker) | HomeIcon, primary | Atom, primary | Leaf, green-600 | HomeIcon, orange | ShoppingCart, primary |
+| `ui/MapComponent.tsx` | **Globe**, primary | Atom, destructive | Leaf, success | **Coffee**, orange | ShoppingCart, primary |
+| `app/map/page.tsx` | Globe, primary | Atom, primary | Leaf, **accent** | Coffee, primary | ShoppingCart, primary |
+
+Kết quả: marker trên bản đồ và icon trong popup/legend khác nhau; cafe và nhà hàng
+dùng chung 1 icon; thư viện/lab/chợ dùng chung màu primary.
+
+**Sửa:** `pin-themes.ts` là **nguồn duy nhất** — mỗi loại một icon + màu riêng
+(cafe `Coffee` orange, restaurant `UtensilsCrossed` rose, market `ShoppingCart` teal,
+convenience `Store` indigo, lab `Atom` purple). `MapComponent` bỏ `CATEGORY_COLOR`/
+`CATEGORY_ICON` (dùng `getPinTheme`), `facilityIcons` dựng từ `PIN_THEMES`; map page bỏ
+`FACILITY_ICONS`, giữ `CATEGORY_LABEL` (nhãn tiếng Việt) + `getPinTheme` cho icon/màu.
+
+### 44.3 Category lạ lọt ra API
+
+`/api/map/pois` trả `wifi_hotspot` (9) và `study_space` (1) — tên trong bảng
+`location_categories` của production không nằm trong taxonomy frontend, nên ghim rơi về
+icon mặc định (MapPin xám). Thêm `normalize_poi_category()` trong `map.rs` ánh xạ mọi
+biến thể (`wifi_*`, `study_space`, `market_poi`, `truong`, `thu_vien`…) về 11 category chuẩn.
+
+### 44.4 Nghiệp vụ chưa rõ — quyên góp 0đ
+
+7 chiến dịch quyên góp có `target_amount = 0` (seed cũ) nên panel hiện
+"0% hoàn thành · 500.000đ / 0đ" — vô nghĩa, và thanh tiến độ luôn rỗng.
+- `real_vn_data.py`: đặt mục tiêu thật cho 7 quỹ (200tr – 1,5 tỷ).
+- `seed_production.sql`: `UPDATE ... SET target_amount` cho dòng đã tồn tại (điều kiện
+  `target_amount IS NULL OR = 0` nên chỉ sửa dòng chưa có mục tiêu).
+- `DonateTool.tsx`: khi `target_amount = 0` hiện "Chưa đặt mục tiêu · Đã nhận X" và ẩn
+  thanh tiến độ (3 chỗ: dòng danh sách, form ủng hộ, popup ghim).
+
+### 44.5 Chú giải ghim thiếu POI
+
+Chú giải chỉ liệt kê 6 lớp chức năng (`PIN_LEGEND`), không có loại POI, nên người dùng
+không biết icon nào là trường/thư viện/cà phê. Thêm mục "Loại địa điểm (POI)" dùng
+`POI_LEGEND` (10 loại, cùng icon/màu với marker).
+
+### 44.6 Kiểm chứng
+
+- `cargo build` 0 error; 4 file TSX parse OK.
+- Local DB: `/api/map/pois` không còn category lạ (`wifi_hotspot`→`wifi`,
+  `study_space`→`cafe`); `/api/donations/campaigns` trả target 200tr–1,5 tỷ thay vì 0.

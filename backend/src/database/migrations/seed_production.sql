@@ -1,6 +1,6 @@
 -- ============================================================================
 -- EduMap — SỬA SCHEMA + SEED DỮ LIỆU THẬT cho production (Supabase)
--- Sinh tự động 2026-12-07 bởi scripts/export_production_sql.py
+-- Sinh tự động 2026-12-08 bởi scripts/export_production_sql.py
 --
 -- Nguồn dữ liệu: scripts/real_vn_data.py — tổ chức Việt Nam thật, mỗi dòng
 -- kết thúc bằng "Nguồn chính thức: <url> · Kiểm chứng: <ngày>".
@@ -1045,37 +1045,37 @@ UPDATE summer_campaigns
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Quỹ Vì trẻ em Việt Nam', 'Quỹ quốc gia do Bộ Lao động – Thương binh và Xã hội quản lý, hỗ trợ trẻ em mồ côi, trẻ em có hoàn cảnh đặc biệt khó khăn.
 
-Nguồn chính thức: https://quyvitreem.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://quyvitreem.vn/'
+Nguồn chính thức: https://quyvitreem.vn/ · Kiểm chứng: 27/10/2026', 500000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://quyvitreem.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Vì trẻ em Việt Nam');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Quỹ Tấm lòng Việt', 'Quỹ thiện nguyện của Đài Truyền hình Việt Nam, hỗ trợ các hoàn cảnh khó khăn trên cả nước.
 
-Nguồn chính thức: https://vtv.vn/tam-long-viet.htm · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://vtv.vn/tam-long-viet.htm'
+Nguồn chính thức: https://vtv.vn/tam-long-viet.htm · Kiểm chứng: 27/10/2026', 300000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://vtv.vn/tam-long-viet.htm'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Tấm lòng Việt');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Operation Smile Vietnam — Phẫu thuật nụ cười', 'Tổ chức phi lợi nhuận cung cấp phẫu thuật miễn phí cho trẻ em bị sứt môi, hở hàm ếch tại Việt Nam.
 
-Nguồn chính thức: https://operationsmile.org.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://operationsmile.org.vn/'
+Nguồn chính thức: https://operationsmile.org.vn/ · Kiểm chứng: 27/10/2026', 250000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://operationsmile.org.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Operation Smile Vietnam — Phẫu thuật nụ cười');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Saigon Children''s Charity — Vì trẻ em Việt Nam', 'Tổ chức phi lợi nhuận hỗ trợ giáo dục, y tế và sinh kế cho trẻ em có hoàn cảnh khó khăn tại Việt Nam.
 
-Nguồn chính thức: https://saigonchildren.com/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://saigonchildren.com/'
+Nguồn chính thức: https://saigonchildren.com/ · Kiểm chứng: 27/10/2026', 400000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://saigonchildren.com/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Saigon Children''s Charity — Vì trẻ em Việt Nam');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Blue Dragon Children''s Foundation', 'Tổ chức hỗ trợ trẻ em đường phố, trẻ em bị buôn bán và gia đình khó khăn tại Việt Nam.
 
-Nguồn chính thức: https://bluedragon.org/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://bluedragon.org/'
+Nguồn chính thức: https://bluedragon.org/ · Kiểm chứng: 27/10/2026', 200000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://bluedragon.org/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Blue Dragon Children''s Foundation');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Chương trình Sóng và máy tính cho em', 'Chương trình của Bộ Giáo dục và Đào tạo và Bộ Thông tin và Truyền thông hỗ trợ thiết bị học trực tuyến cho học sinh khó khăn.
 
-Nguồn chính thức: https://moet.gov.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://moet.gov.vn/'
+Nguồn chính thức: https://moet.gov.vn/ · Kiểm chứng: 27/10/2026', 1500000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography, 'active', NULL, NULL, 'https://moet.gov.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Chương trình Sóng và máy tính cho em');
 INSERT INTO donation_campaigns (title, description, target_amount, current_amount, address, location_point, status, start_date, end_date, source_url)
 SELECT 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam', 'Quỹ tiếp nhận ủng hộ cho đồng bào bị thiên tai, bão lũ và các hoàn cảnh khó khăn.
 
-Nguồn chính thức: https://mattran.org.vn/ · Kiểm chứng: 27/10/2026', 0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://mattran.org.vn/'
+Nguồn chính thức: https://mattran.org.vn/ · Kiểm chứng: 27/10/2026', 1000000000.0, 0, 'TP. Biên Hòa, Đồng Nai', ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography, 'active', NULL, NULL, 'https://mattran.org.vn/'
 WHERE NOT EXISTS (SELECT 1 FROM donation_campaigns WHERE title = 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam');
 
 -- §43 neo lại toạ độ chiến dịch quyên góp vào đúng vùng Đồng Nai
@@ -1146,60 +1146,74 @@ UPDATE donation_campaigns
 -- §43 neo lại toạ độ chiến dịch quyên góp vào đúng vùng Đồng Nai
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 500000000.0
  WHERE title = 'Quỹ Vì trẻ em Việt Nam'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 300000000.0
  WHERE title = 'Quỹ Tấm lòng Việt'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 250000000.0
  WHERE title = 'Operation Smile Vietnam — Phẫu thuật nụ cười'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 400000000.0
  WHERE title = 'Saigon Children''s Charity — Vì trẻ em Việt Nam'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 200000000.0
  WHERE title = 'Blue Dragon Children''s Foundation'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8475, 10.9423), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 1500000000.0
  WHERE title = 'Chương trình Sóng và máy tính cho em'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 UPDATE donation_campaigns
    SET location_point = ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography,
-       address = 'TP. Biên Hòa, Đồng Nai'
+       address = 'TP. Biên Hòa, Đồng Nai',
+       target_amount = 1000000000.0
  WHERE title = 'Quỹ Cứu trợ Trung ương — Ủy ban Trung ương Mặt trận Tổ quốc Việt Nam'
    AND (location_point IS NULL OR ST_Y(location_point::geometry) < 10.32
         OR ST_Y(location_point::geometry) > 11.56
         OR ST_X(location_point::geometry) < 106.36
-        OR ST_X(location_point::geometry) > 107.56);
+        OR ST_X(location_point::geometry) > 107.56
+        OR target_amount IS NULL OR target_amount = 0);
 
 -- Học liệu (nguồn mở thật; tags là text[] trên production)
 INSERT INTO learning_materials (title, description, type, subject, grade, tags, file_url, status)

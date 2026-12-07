@@ -129,7 +129,9 @@ function DonatePanel({ result, onResult, loading, setLoading, error, setError, a
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-foreground">{donatingTo.title}</p>
               <p className="text-[10px] text-muted-foreground">
-                {formatVnd(donatingTo.current_amount)} / {formatVnd(donatingTo.target_amount)}
+                {donatingTo.target_amount > 0
+                    ? `${formatVnd(donatingTo.current_amount)} / ${formatVnd(donatingTo.target_amount)}`
+                    : `Đã nhận ${formatVnd(donatingTo.current_amount)}`}
               </p>
             </div>
             <button onClick={() => setDonatingTo(null)} className="rounded p-1 text-muted-foreground hover:bg-muted/50" title="Hủy">
@@ -179,14 +181,21 @@ function DonatePanel({ result, onResult, loading, setLoading, error, setError, a
                     </div>
                     <div className="mt-1.5">
                       <div className="flex items-center justify-between text-[10px]">
-                        <span className="text-primary">{progress}% hoàn thành</span>
-                        <span className="text-muted-foreground/70">
-                          {formatVnd(camp.current_amount)} / {formatVnd(camp.target_amount)}
-                        </span>
+                        {camp.target_amount > 0 ? (<>
+                            <span className="text-primary">{progress}% hoàn thành</span>
+                            <span className="text-muted-foreground/70">
+                              {formatVnd(camp.current_amount)} / {formatVnd(camp.target_amount)}
+                            </span>
+                          </>) : (<>
+                            <span className="text-muted-foreground/70">Chưa đặt mục tiêu</span>
+                            <span className="text-muted-foreground/70">
+                              Đã nhận {formatVnd(camp.current_amount)}
+                            </span>
+                          </>)}
                       </div>
-                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-foreground/10">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }}/>
-                      </div>
+                      {camp.target_amount > 0 && (<div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-foreground/10">
+                          <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }}/>
+                        </div>)}
                     </div>
                     <button type="button" onClick={() => {
                         setDonatingTo(camp);
@@ -238,15 +247,20 @@ function DonateOverlay({ result }: ToolOverlayProps) {
                   {camp.address && (<p className="flex items-center gap-1 text-xs text-muted-foreground/70">
                       <MapPin className="h-3 w-3"/> {camp.address}
                     </p>)}
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-primary">{progress}%</span>
-                    <span className="text-muted-foreground/70">
-                      {formatVnd(camp.current_amount)} / {formatVnd(camp.target_amount)}
-                    </span>
-                  </div>
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/10">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }}/>
-                  </div>
+                  {camp.target_amount > 0 ? (<>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-primary">{progress}%</span>
+                        <span className="text-muted-foreground/70">
+                          {formatVnd(camp.current_amount)} / {formatVnd(camp.target_amount)}
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/10">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }}/>
+                      </div>
+                    </>) : (<div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground/70">Chưa đặt mục tiêu</span>
+                      <span className="text-muted-foreground/70">Đã nhận {formatVnd(camp.current_amount)}</span>
+                    </div>)}
                   <div className="border-t border-border pt-1">
                     <BookmarkButton targetType="donate_campaign" targetId={camp.id} size="sm" showLabel/>
                   </div>

@@ -1709,11 +1709,44 @@ fn map_point_to_poi_row(row: &sqlx::postgres::PgRow) -> serde_json::Value {
 /// Point of interest from `locations` (geometry in `coordinates`.) Returns
 /// `None` when the row falls outside the map taxonomy (the crawled OSM feed
 /// also carries hotels, bars, hairdressers, ... which are not study places).
+/// §44: `location_categories` production dùng nhiều tên không khớp taxonomy
+/// frontend. Ánh xạ mọi biến thể về một trong các category mà bản đồ hiểu:
+/// university | school | library | bookstore | lab | wifi | green | cafe |
+/// restaurant | market | convenience.
+fn normalize_poi_category(raw: &str) -> String {
+    let key = raw.trim().to_lowercase();
+    match key.as_str() {
+        "university" | "college" | "cao_dang" | "dai_hoc" => "university",
+        "school" | "high_school" | "secondary_school" | "primary_school"
+        | "kindergarten" | "language_school" | "driving_school" | "truong" => "school",
+        "library" | "thu_vien" => "library",
+        "bookstore" | "books" | "nha_sach" => "bookstore",
+        "lab" | "laboratory" | "stem" | "phong_lab" => "lab",
+        "wifi" | "wifi_hotspot" | "wifi_park" | "wifi_library" | "wifi_cafe"
+        | "wifi_mall" | "wifi_transport" | "wifi_health" | "wifi_industrial"
+        | "wifi_residential" | "wifi_community" | "wifi_education"
+        | "wifi_provincial_library" => "wifi",
+        "green" | "park" | "garden" | "playground" | "khong_gian_xanh" => "green",
+        "cafe" | "coffee" | "ca_phe" => "cafe",
+        "restaurant" | "fast_food" | "food_court" | "nha_hang" => "restaurant",
+        "market" | "market_poi" | "marketplace" | "supermarket" | "cho" => "market",
+        "convenience" | "mall" | "shop" | "tien_dich_vu" => "convenience",
+        // `study_space` là nơi học (thư viện/cafe yên tĩnh) → hiển thị như cafe/study
+        "study_space" | "learning_space" | "noi_hoc" => "cafe",
+        other => other,
+    }
+    .to_string()
+}
+
 fn location_to_poi_row(row: &sqlx::postgres::PgRow) -> Option<serde_json::Value> {
     let location = crate::db::opt_text(&row, "coordinates");
     let description = crate::db::opt_text(&row, "description");
-    let category = crate::db::opt_text(&row, "category_name")
+    let raw_category = crate::db::opt_text(&row, "category_name")
         .or_else(|| os_location_category(description.as_deref()))?;
+    // §44: `location_categories` trên production có tên riêng (`wifi_hotspot`,
+    // `study_space`…) không nằm trong taxonomy frontend; chuẩn hoá về bộ giá trị
+    // mà legend + icon hiểu được, nếu không ghim rơi về icon mặc định.
+    let category = normalize_poi_category(&raw_category);
     Some(serde_json::json!({
         "id": crate::db::text(&row, "id"),
         "name": crate::db::text(&row, "name"),

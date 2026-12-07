@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Home as HomeIcon, MapPin, Shield, Target, Construction, type LucideIcon, } from "lucide-react";
+import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Coffee, UtensilsCrossed, Store, MapPin, Shield, Target, Construction, type LucideIcon, } from "lucide-react";
 export type PinShape = "poi" | "featured" | "analysis";
 export type PinSize = "sm" | "md" | "lg";
 export type BadgeType = "verified" | "new" | "progress" | "amount" | "none";
@@ -20,18 +20,21 @@ export const PIN_THEMES: Record<string, PinThemeDef> = {
     wifi: { color: "text-amber-400", icon: Wifi, shape: "featured", size: "md", badgeSlot: true },
     market: { color: "text-primary", icon: ShoppingCart, shape: "featured", size: "md", badgeSlot: true },
     donate: { color: "text-red-500", icon: Heart, shape: "featured", size: "md", badgeSlot: true },
+    // Mỗi loại một icon + màu riêng — trước đây cafe/restaurant cùng HomeIcon và
+    // library/lab/market cùng text-primary nên ghim trông lộn xộn (§44).
     university: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
     school: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
     library: { color: "text-primary", icon: BookOpen, shape: "poi", size: "md" },
     bookstore: { color: "text-destructive", icon: BookOpen, shape: "poi", size: "md" },
-    lab: { color: "text-primary", icon: Atom, shape: "poi", size: "md" },
-    stem_poi: { color: "text-destructive", icon: Atom, shape: "poi", size: "md" },
+    lab: { color: "text-purple-500", icon: Atom, shape: "poi", size: "md" },
+    stem_poi: { color: "text-purple-500", icon: Atom, shape: "poi", size: "md" },
     green_poi: { color: "text-green-600", icon: Leaf, shape: "poi", size: "md" },
     park: { color: "text-green-600", icon: Leaf, shape: "poi", size: "md" },
-    cafe: { color: "text-orange-500", icon: HomeIcon, shape: "poi", size: "md" },
-    restaurant: { color: "text-primary", icon: HomeIcon, shape: "poi", size: "md" },
-    market_poi: { color: "text-primary", icon: ShoppingCart, shape: "poi", size: "md" },
-    convenience: { color: "text-amber-400", icon: ShoppingCart, shape: "poi", size: "md" },
+    cafe: { color: "text-orange-500", icon: Coffee, shape: "poi", size: "md" },
+    restaurant: { color: "text-rose-500", icon: UtensilsCrossed, shape: "poi", size: "md" },
+    market_poi: { color: "text-teal-600", icon: ShoppingCart, shape: "poi", size: "md" },
+    market: { color: "text-teal-600", icon: ShoppingCart, shape: "poi", size: "md" },
+    convenience: { color: "text-indigo-500", icon: Store, shape: "poi", size: "md" },
     survey: { color: "text-purple-500", icon: Target, shape: "analysis", size: "md", badgeSlot: true },
     route_origin: { color: "text-blue-500", icon: MapPin, shape: "analysis", size: "md" },
     route_dest: { color: "text-red-500", icon: MapPin, shape: "analysis", size: "md" },
@@ -59,16 +62,16 @@ export const PIN_LEGEND: PinLegendItem[] = [
     { category: "market", label: "Chợ & trao đổi", icon: ShoppingCart, color: "text-primary", shape: "featured" },
 ];
 export const POI_LEGEND: PinLegendItem[] = [
-    { category: "university", label: "Đại học", icon: GraduationCap, color: "text-accent", shape: "poi" },
+    { category: "university", label: "Đại học / Cao đẳng", icon: GraduationCap, color: "text-accent", shape: "poi" },
     { category: "school", label: "Trường học", icon: GraduationCap, color: "text-accent", shape: "poi" },
     { category: "library", label: "Thư viện", icon: BookOpen, color: "text-primary", shape: "poi" },
-    { category: "lab", label: "Lab", icon: Atom, color: "text-primary", shape: "poi" },
-    { category: "green_poi", label: "Không gian xanh", icon: Leaf, color: "text-green-600", shape: "poi" },
-    { category: "cafe", label: "Cà phê", icon: HomeIcon, color: "text-orange-500", shape: "poi" },
-    { category: "restaurant", label: "Nhà hàng", icon: HomeIcon, color: "text-primary", shape: "poi" },
-    { category: "market_poi", label: "Chợ", icon: ShoppingCart, color: "text-primary", shape: "poi" },
-    { category: "convenience", label: "Tiện dịch vụ", icon: ShoppingCart, color: "text-amber-400", shape: "poi" },
-    { category: "park", label: "Công viên", icon: Leaf, color: "text-green-600", shape: "poi" },
+    { category: "bookstore", label: "Nhà sách", icon: BookOpen, color: "text-destructive", shape: "poi" },
+    { category: "lab", label: "Phòng Lab", icon: Atom, color: "text-purple-500", shape: "poi" },
+    { category: "green", label: "Không gian xanh", icon: Leaf, color: "text-green-600", shape: "poi" },
+    { category: "cafe", label: "Quán cà phê / Nơi học", icon: Coffee, color: "text-orange-500", shape: "poi" },
+    { category: "restaurant", label: "Nhà hàng", icon: UtensilsCrossed, color: "text-rose-500", shape: "poi" },
+    { category: "market", label: "Chợ / Siêu thị", icon: ShoppingCart, color: "text-teal-600", shape: "poi" },
+    { category: "convenience", label: "Cửa hàng tiện lợi", icon: Store, color: "text-indigo-500", shape: "poi" },
 ];
 export const ANALYSIS_LEGEND: PinLegendItem[] = [
     { category: "survey", label: "Điểm khảo sát", icon: Target, color: "text-purple-500", shape: "analysis" },

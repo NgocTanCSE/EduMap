@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import MapMenu, { type MapMenuItem } from "@/components/map/MapMenu";
-import { Search, MapPin, Map as MapIcon, X, BrainCircuit, ThermometerSun, AlertCircle, Layers, Save, Info, Maximize, Minimize, GraduationCap, BookOpen, Wifi, Atom, Globe, Leaf, Coffee, Mic, MicOff, Navigation, Home as HomeIcon, Sun, Heart, ShoppingCart, CloudRain, } from "lucide-react";
+import { Search, MapPin, Map as MapIcon, X, BrainCircuit, ThermometerSun, AlertCircle, Layers, Save, Info, Maximize, Minimize, GraduationCap, BookOpen, Wifi, Atom, Leaf, Mic, MicOff, Navigation, Home as HomeIcon, Sun, Heart, ShoppingCart, CloudRain, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { authService } from "../../src/services/auth.service";
@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VoiceSearchPopup } from "@/components/ui/VoiceSearchPopup";
 import { FeaturedPinCard } from "@/components/map/FeaturedPinCard";
-import { PIN_LEGEND, getPinTheme } from "@/components/map/pin-themes";
+import { PIN_LEGEND, POI_LEGEND, getPinTheme } from "@/components/map/pin-themes";
 import { DONG_NAI_CENTER, isInsideDongNai } from "@/src/lib/dongnai-geo";
 const InteractiveMap = dynamic(() => import("@/components/ui/MapComponent"), {
     ssr: false,
@@ -26,33 +26,30 @@ const InteractiveMap = dynamic(() => import("@/components/ui/MapComponent"), {
       <span className="text-muted-foreground">Đang tải bản đồ…</span>
     </div>),
 });
-const FACILITY_ICONS: Record<string, {
-    label: string;
-    color: string;
-    Icon: React.ComponentType<{
-        className?: string;
-    }>;
-}> = {
-    wifi: { label: "WiFi", color: "text-primary", Icon: Wifi },
-    library: { label: "Thư viện", color: "text-primary", Icon: BookOpen },
-    bookstore: { label: "Nhà sách", color: "text-destructive", Icon: BookOpen },
-    lab: { label: "Lab", color: "text-primary", Icon: Atom },
-    stem: { label: "STEM", color: "text-primary", Icon: Atom },
-    green: { label: "Không gian xanh", color: "text-accent", Icon: Leaf },
-    park: { label: "Công viên", color: "text-accent", Icon: Leaf },
-    cafe: { label: "Cà phê", color: "text-primary", Icon: Coffee },
-    restaurant: { label: "Nhà hàng", color: "text-primary", Icon: Globe },
-    university: { label: "Trường", color: "text-accent", Icon: GraduationCap },
-    school: { label: "Trường", color: "text-accent", Icon: GraduationCap },
+// Nhãn tiếng Việt cho từng loại; icon/màu lấy từ pin-themes (§44) để khớp
+// tuyệt đối với ghim trên bản đồ (trước đây bảng này khai báo màu/icon riêng).
+const CATEGORY_LABEL: Record<string, string> = {
+    university: "Đại học / Cao đẳng",
+    school: "Trường học",
+    library: "Thư viện",
+    bookstore: "Nhà sách",
+    lab: "Phòng Lab",
+    stem: "Phòng Lab",
+    green: "Không gian xanh",
+    park: "Không gian xanh",
+    cafe: "Quán cà phê / Nơi học",
+    restaurant: "Nhà hàng",
+    market: "Chợ / Siêu thị",
+    convenience: "Cửa hàng tiện lợi",
+    wifi: "Trạm Wifi",
 };
 const facilityIconFor = (cat?: string) => {
     const key = String(cat || "").toLowerCase();
-    return FACILITY_ICONS[key] || {
-        label: cat || "Địa điểm",
-        color: "text-muted-foreground",
-        Icon: MapPin as React.ComponentType<{
-            className?: string;
-        }>,
+    const theme = getPinTheme(key);
+    return {
+        label: CATEGORY_LABEL[key] || cat || "Địa điểm",
+        color: theme.color,
+        Icon: theme.icon as React.ComponentType<{ className?: string }>,
     };
 };
 interface Location {
@@ -1011,7 +1008,10 @@ export default function MapPage() {
               <X className="w-3 h-3"/>
             </button>
           </div>
-          <div className="p-2.5 space-y-1.5">
+          <div className="p-2.5 space-y-1">
+            <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Lớp ghim chức năng
+            </p>
             {PIN_LEGEND.map(({ category: cat, label, color, icon: Icon }) => {
                 const visible = enabledLayers.has(cat);
                 return (<label key={cat} className="w-full flex cursor-pointer items-center gap-2 text-left text-xs p-1.5 rounded hover:bg-muted/40 transition-colors">
@@ -1022,6 +1022,15 @@ export default function MapPage() {
                   <span className="flex-1 text-foreground">{label}</span>
                 </label>);
             })}
+            <p className="px-1.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Loại địa điểm (POI)
+            </p>
+            {POI_LEGEND.map(({ category: cat, label, color, icon: Icon }) => (<div key={`poi-${cat}`} className="flex items-center gap-2 p-1.5 text-xs">
+                <div className={`w-5 h-5 flex items-center justify-center ${color}`}>
+                  <Icon className="w-3 h-3"/>
+                </div>
+                <span className="flex-1 text-foreground/80">{label}</span>
+              </div>))}
           </div>
         </div>)}
 

@@ -14,6 +14,7 @@ import RoutingPanel from '@/components/map/RoutingPanel';
 import { MapPopupContent, type NearbyFacility } from '@/components/ui/MapPopupContent';
 import { FeaturedPinsLayer, type FeaturedPin } from '@/components/map/FeaturedPinsLayer';
 import { getTileAttribution, getTileUrl, MAP_TILE_SUBDOMAINS } from '@/src/lib/map-tiles';
+import { PIN_THEMES, getPinTheme } from '@/components/map/pin-themes';
 import {
     DONG_NAI_CENTER,
     DONG_NAI_DEFAULT_ZOOM,
@@ -22,21 +23,6 @@ import {
     DONG_NAI_MAX_BOUNDS,
     DONG_NAI_NEIGHBORS_URL,
 } from '@/src/lib/dongnai-geo';
-const CATEGORY_COLOR: Record<string, string> = {
-    university: 'text-accent', school: 'text-accent',
-    lab: 'text-destructive', stem: 'text-destructive',
-    bookstore: 'text-destructive',
-    green: 'text-success', park: 'text-success',
-    cafe: 'text-orange-500',
-    wifi: 'text-warning', convenience: 'text-warning',
-    library: 'text-primary', restaurant: 'text-primary', market: 'text-primary',
-};
-const CATEGORY_ICON: Record<string, LucideIcon> = {
-    university: GraduationCap, school: GraduationCap,
-    library: BookOpen, bookstore: BookOpen,
-    lab: Atom, stem: Atom, green: Leaf, park: Leaf, wifi: Wifi, cafe: Coffee,
-    restaurant: Globe, market: ShoppingCart, convenience: Store,
-};
 const PIN_GLYPH = `<svg viewBox="0 0 24 24" class="absolute inset-0 w-6 h-6"><path fill="currentColor" d="M12 2.5C8.17 2.5 5 5.67 5 9.5 5 14.85 11.25 20.15 11.53 20.46a1 1 0 001.46-.01C12.75 20.15 19 14.85 19 9.5 19 5.67 15.83 2.5 12 2.5zm0 13.5a5.5 5.5 0 110-11 5.5 5.5 0 010 11z"/></svg>`;
 const renderIconToHtml = (Component: any, className: string = 'w-3 h-3'): string => {
     if (!Component)
@@ -56,8 +42,10 @@ const getIconForCategory = (categoryName: string) => {
     const cached = _divIconCache.get(key);
     if (cached)
         return cached;
-    const RawIcon = CATEGORY_ICON[cat] || MapPinIcon;
-    const color = CATEGORY_COLOR[cat] || 'text-muted-foreground';
+    // Một nguồn duy nhất: components/map/pin-themes.ts (§44).
+    const theme = getPinTheme(cat);
+    const RawIcon = theme.icon || MapPinIcon;
+    const color = theme.color || 'text-muted-foreground';
     const iconSvg = renderIconToHtml(RawIcon, 'w-3 h-3');
     const html = `<div class="${color} relative flex items-center justify-center" style="width:28px;height:28px">${PIN_GLYPH}<span class="relative text-white flex items-center justify-center w-3 h-3">${iconSvg}</span></div>`;
     const icon = L.divIcon({
@@ -70,22 +58,11 @@ const getIconForCategory = (categoryName: string) => {
     _divIconCache.set(key, icon);
     return icon;
 };
-const facilityIcons: Record<string, React.ComponentType<{
-    className?: string;
-}>> = {
-    university: GraduationCap,
-    school: GraduationCap,
-    library: BookOpen,
-    bookstore: BookOpen,
-    lab: Atom,
-    wifi: Wifi,
-    green: Leaf,
-    park: Leaf,
-    cafe: Coffee,
-    restaurant: Coffee,
-    market: ShoppingCart,
-    convenience: Store,
-};
+// Lấy đúng icon/màu từ pin-themes (§44) để popup khớp với marker.
+const facilityIcons: Record<string, React.ComponentType<{ className?: string }>> =
+    Object.fromEntries(
+        Object.entries(PIN_THEMES).map(([key, theme]) => [key, theme.icon]),
+    );
 const facilityIconFor = (category?: string) => facilityIcons[category?.toLowerCase() ?? ''] ?? MapPinIcon;
 const amenityIcons: Record<string, LucideIcon> = {
     wifi: Wifi,
