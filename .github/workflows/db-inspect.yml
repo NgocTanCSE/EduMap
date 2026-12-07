@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   inspect:
-    name: Link checks 3
+    name: Link checks 4
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,28 +24,29 @@ jobs:
         run: |
           psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
             -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
-          \echo '### RESOURCES_CONS'
-          SELECT conname, contype, pg_get_constraintdef(oid) FROM pg_constraint
-          WHERE conrelid='resources'::regclass ORDER BY contype, conname;
+          \echo '### WIFI_CAT_VS_NULL'
+          SELECT COALESCE(category_id::text,'NULL') cid,
+                 count(*) FILTER (WHERE LOWER(name) LIKE '%wifi%') nm_wifi,
+                 count(*) total
+          FROM locations
+          WHERE LOWER(COALESCE(name,'')) LIKE '%wifi%'
+             OR LOWER(COALESCE(description,'')) LIKE '%wifi%'
+             OR category_id = 6
+          GROUP BY category_id ORDER BY 2 DESC;
 
-          \echo '### SHARED_ITEMS_CONS_AND_ROWS'
-          SELECT conname, contype, pg_get_constraintdef(oid) FROM pg_constraint
-          WHERE conrelid='shared_items'::regclass ORDER BY contype, conname;
-          SELECT count(*) total, count(*) FILTER (WHERE status='available') avail FROM shared_items;
+          \echo '### JUNK_BY_PATTERN'
+          SELECT
+            count(*) FILTER (WHERE LOWER(name) ~ '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách)') hotel,
+            count(*) FILTER (WHERE LOWER(name) ~ '(quán bar|nightclub|pub|bar )') bar,
+            count(*) FILTER (WHERE LOWER(name) ~ '(nhà hàng|quán ăn|hải sản|bbq|quán nhậu)') rest,
+            count(*) FILTER (WHERE LOWER(name) ~ '(sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|viện)') shop,
+            count(*) FILTER (WHERE LOWER(name) ~ '(trung tâm thương mại|siêu thị|chợ|mall|winmart|minimart|lotteria|circle k|ministop|co.op)') shop2,
+            count(*) FILTER (WHERE LOWER(name) ~ '(trường|đại học|thư viện|cà phê|cafe|coffee|community|trung tâm văn hóa)') edu_ok,
+            count(*) total
+          FROM locations
+          WHERE category_id = 6 OR LOWER(name) LIKE '%wifi%';
 
-          \echo '### DONATE_POINT_NULL'
-          SELECT count(*) total, count(*) FILTER (WHERE location_point IS NULL) nulls
-          FROM donation_campaigns;
-
-          \echo '### LOCATIONS_WIFI_SAMPLES'
-          SELECT l.name, l.address, l.source_url FROM locations l
-          WHERE l.category_id=6 ORDER BY random() LIMIT 8;
-
-          \echo '### WIFI_WITHIN_150M_OF_SCHOOL'
-          SELECT count(*) FROM locations w WHERE w.category_id=6 AND EXISTS (
-            SELECT 1 FROM locations s WHERE s.category_id IN (1,2,3,4,5)
-              AND ST_DWithin(w.coordinates, s.coordinates, 150));
-
-          \echo '### WIFI_TOTAL'
-          SELECT count(*) FROM locations WHERE category_id=6;
+          \echo '### RESOURCES_DUPES'
+          SELECT id::text, count(*) FROM resources GROUP BY id HAVING count(*) > 1;
+          SELECT count(*) FROM resources;
           SQL

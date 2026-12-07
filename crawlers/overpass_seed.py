@@ -38,6 +38,24 @@ STUDY_AMENITIES = "cafe|library|community_centre"
 WIFI_CATEGORY_ID = 6
 AMENITY_LOCATION_CATEGORY_ID = {"university": 1, "school": 2, "library": 3, "cafe": 8}
 
+# Chỉ những nơi mà wifi là "wifi phục vụ học tập" mới đáng lên bản đồ giáo dục.
+# Khách sạn/quán bar/nhà hàng/tiệm sửa xe có internet_access=wlan trên OSM rất
+# nhiều, nhưng ghim wifi ở đó là vô nghĩa với người tìm chỗ học (§26/§30).
+WIFI_VENUE_AMENITIES = {
+    "cafe", "library", "community_centre", "college", "school",
+    "university", "kindergarten", "language_school", "coworking_space",
+}
+
+# Loại khỏi danh sách wifi (dù có internet_access=wlan).
+WIFI_VENUE_DENY = {
+    "hotel", "hostel", "guest_house", "motel", "bar", "pub", "nightclub",
+    "restaurant", "fast_food", "food_court", "biergarten", "casino",
+    "karaoke_box", "stripclub", "brothel", "car_repair", "car_wash",
+    "fuel", "bank", "atm", "pharmacy", "hospital", "clinic", "dentist",
+    "veterinary", "spa", "beauty", "hairdresser", "laundry", "dry_cleaning",
+    "marketplace", "supermarket", "convenience", "mall", "department_store",
+}
+
 _INTERNET_ACCESS_LABELS = {
     "yes": "có internet",
     "wlan": "wifi không dây",
@@ -128,14 +146,20 @@ def _post_query(ql: str) -> dict:
     raise RuntimeError(f"Cả 3 Overpass endpoint đều lỗi sau {attempts} vòng: {last_err}")
 
 
-def _category_for(amenity: str) -> str:
-    if amenity in ("school", "university", "kindergarten", "college", "language_school"):
+def _category_for(amenity: str):
+    """Phân loại POI. Trả `None` cho amenity nằm ngoài taxonomy — trước đây mọi
+    thứ lạ đều thành "wifi", khiến khách sạn/bar/nhà hàng hiện lên như ghim wifi
+    học tập (§30.1)."""
+    amenity = (amenity or "").strip()
+    if amenity in ("school", "language_school", "driving_school", "college", "kindergarten"):
         return "school"
+    if amenity == "university":
+        return "university"
     if amenity == "library":
         return "library"
-    if amenity == "cafe":
+    if amenity in ("cafe", "coffee"):
         return "cafe"
-    return "wifi"
+    return None
 
 
 def _address_from_tags(tags: dict) -> str:
@@ -191,8 +215,21 @@ def _to_poi(el: dict, date_str: str, scope: str):
         return None
     amenity = (tags.get("amenity") or "").strip()
     category = _category_for(amenity)
+
+    # Điểm wifi chỉ lấy từ những địa điểm học tập, không lấy khách sạn/bar/...
+    if amenity in WIFI_VENUE_DENY:
+        return None
+    if category is None:
+        # amenity lạ nhưng có internet_access → chỉ nhận nếu thuộc nhóm venue học
+        if tags.get("internet_access") in ("yes", "wlan", "terminal") \
+                and amenity in WIFI_VENUE_AMENITIES:
+            category = "wifi"
+        else:
+            return None
+
     display = name
-    if category in ("wifi", "cafe") and "wifi" not in name.lower():
+    # Giữ tên gốc cho trường/thư viện; chỉ gắn nhãn cho quán/cafe có wifi.
+    if category == "cafe" and "wifi" not in name.lower():
         display = f"{name} — Wifi"
     description = _build_description(category, tags)
     description += f" Nguồn chính thức: {OSM_COPYRIGHT_URL} · Kiểm chứng: {date_str}"
