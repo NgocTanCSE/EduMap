@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   inspect:
-    name: Link checks 2
+    name: Link checks 3
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,27 +24,28 @@ jobs:
         run: |
           psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
             -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
-          \echo '### RESOURCES'
-          SELECT id::text, title, type, location, lat, lng, created_by::text, created_at::text
-          FROM resources ORDER BY created_at;
+          \echo '### RESOURCES_CONS'
+          SELECT conname, contype, pg_get_constraintdef(oid) FROM pg_constraint
+          WHERE conrelid='resources'::regclass ORDER BY contype, conname;
 
-          \echo '### DONATE_POINTS'
-          SELECT title, ST_AsText(location_point) FROM donation_campaigns ORDER BY title;
+          \echo '### SHARED_ITEMS_CONS_AND_ROWS'
+          SELECT conname, contype, pg_get_constraintdef(oid) FROM pg_constraint
+          WHERE conrelid='shared_items'::regclass ORDER BY contype, conname;
+          SELECT count(*) total, count(*) FILTER (WHERE status='available') avail FROM shared_items;
 
-          \echo '### WIFI_NAME_KINDS'
-          SELECT
-            count(*) FILTER (WHERE LOWER(name) LIKE '%khách sạn%' OR LOWER(name) LIKE '%hotel%') hotels,
-            count(*) FILTER (WHERE LOWER(name) LIKE '%bar%') bars,
-            count(*) FILTER (WHERE LOWER(name) LIKE '%nhà hàng%' OR LOWER(name) LIKE '%quán ăn%') rest,
-            count(*) FILTER (WHERE LOWER(name) LIKE '%cà phê%' OR LOWER(name) LIKE '%cafe%' OR LOWER(name) LIKE '%coffee%') cafes,
-            count(*) FILTER (WHERE LOWER(name) LIKE '%trường%' OR LOWER(name) LIKE '%đại học%') schools,
-            count(*) total
-          FROM locations WHERE category_id=6;
+          \echo '### DONATE_POINT_NULL'
+          SELECT count(*) total, count(*) FILTER (WHERE location_point IS NULL) nulls
+          FROM donation_campaigns;
 
-          \echo '### WIFI_NEAR_SCHOOL'
-          SELECT count(*) FROM locations w
-          WHERE w.category_id=6 AND EXISTS (
-            SELECT 1 FROM locations s
-            WHERE s.category_id IN (1,2,3,5)
-              AND ST_DWithin(w.coordinates, s.coordinates, 200));
+          \echo '### LOCATIONS_WIFI_SAMPLES'
+          SELECT l.name, l.address, l.source_url FROM locations l
+          WHERE l.category_id=6 ORDER BY random() LIMIT 8;
+
+          \echo '### WIFI_WITHIN_150M_OF_SCHOOL'
+          SELECT count(*) FROM locations w WHERE w.category_id=6 AND EXISTS (
+            SELECT 1 FROM locations s WHERE s.category_id IN (1,2,3,4,5)
+              AND ST_DWithin(w.coordinates, s.coordinates, 150));
+
+          \echo '### WIFI_TOTAL'
+          SELECT count(*) FROM locations WHERE category_id=6;
           SQL

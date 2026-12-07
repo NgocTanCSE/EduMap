@@ -90,31 +90,32 @@ RETURNING id
 "#;
 
 const DB_MY_REQUESTS: &str = r#"
-SELECT br.id, br.item_id, br.message, br.status, br.requester_id,
-       si.name AS item_name, si.category, si.owner_id,
+SELECT br.id::text AS id, br.item_id::text AS item_id, br.message, br.status,
+       br.requester_id::text AS requester_id,
+       si.name AS item_name, si.category, si.owner_id::text AS owner_id,
        CAST(br.created_at AS TEXT) AS created_at
 FROM borrow_requests br
 JOIN shared_items si ON si.id::text = br.item_id::text
-WHERE br.requester_id = $1
+WHERE br.requester_id::text = $1
 ORDER BY br.created_at DESC
 "#;
 
 const DB_INSERT_REQUEST: &str = r#"
 INSERT INTO borrow_requests (item_id, requester_id, message, status)
-VALUES ($1, $2, $3, 'pending')
-RETURNING id
+VALUES ($1::uuid, $2::uuid, $3, 'pending')
+RETURNING id::text AS id
 "#;
 
 const DB_PENDING_REQUEST: &str = r#"
 SELECT id FROM borrow_requests
-WHERE item_id = $1 AND requester_id = $2
+WHERE item_id::text = $1 AND requester_id::text = $2
   AND status IN ('pending', 'approved')
 LIMIT 1
 "#;
 
 const DB_RETURN_REQUEST: &str = r#"
 UPDATE borrow_requests SET status = 'returned', updated_at = NOW()
-WHERE item_id = $1 AND requester_id = $2
+WHERE item_id::text = $1 AND requester_id::text = $2
   AND status IN ('pending', 'approved')
 ORDER BY created_at ASC
 LIMIT 1
