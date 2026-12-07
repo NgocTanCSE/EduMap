@@ -125,8 +125,6 @@ const DB_SELECT_WIFI_LOCATIONS: &str = r#"
            l.description
     FROM locations l
     WHERE l.category_id = 6
-       OR LOWER(COALESCE(l.description, '')) LIKE '%wifi%'
-       OR LOWER(COALESCE(l.name, '')) LIKE '%wifi%'
     ORDER BY l.created_at DESC
     LIMIT 5000
 "#;
@@ -139,10 +137,22 @@ const DB_SELECT_DONATION_CAMPAIGNS: &str = r#"
     FROM donation_campaigns WHERE location_point IS NOT NULL AND status = 'active' LIMIT 5000
 "#;
 
+/// "Chợ chia sẻ" pins come from two tables: `shared_items` (community listings)
+/// and `resources` (Resource Exchange AI — sách/thiết bị/giờ tình nguyện). The
+/// map used to read only `shared_items`, which is intentionally empty (§6), so
+/// the layer always showed 0 pins while the exchange page listed real items.
 const DB_SELECT_SHARED_ITEMS: &str = r#"
-    SELECT id, name, description, category, CAST(lat AS DOUBLE PRECISION) AS lat,
-           CAST(lng AS DOUBLE PRECISION) AS lng, address, status
-    FROM shared_items WHERE lat IS NOT NULL AND lng IS NOT NULL AND status = 'available' LIMIT 5000
+    SELECT id::text AS id, name, description, category,
+           CAST(lat AS DOUBLE PRECISION) AS lat, CAST(lng AS DOUBLE PRECISION) AS lng,
+           address, status
+    FROM shared_items
+    WHERE lat IS NOT NULL AND lng IS NOT NULL AND status = 'available'
+    UNION ALL
+    SELECT id::text AS id, title AS name, description, type AS category,
+           CAST(lat AS DOUBLE PRECISION) AS lat, CAST(lng AS DOUBLE PRECISION) AS lng,
+           location AS address, status
+    FROM resources
+    WHERE lat IS NOT NULL AND lng IS NOT NULL AND status = 'available'
 "#;
 
 const DB_SELECT_CATEGORIES_COUNTS: &str = r#"

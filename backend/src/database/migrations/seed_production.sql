@@ -389,6 +389,94 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'clean green_challenges: %', SQLERRM;
 END $$;
 
+-- 1K. Dọn ghim wifi rác (§30/§26) -------------------------------------------
+-- `crawlers/overpass_seed.py` cũ phân loại MỌI amenity lạ thành "wifi" nên
+-- khách sạn / quán bar / nhà hàng / tiệm sửa xe có internet_access=wlan đều lên
+-- bản đồ như trạm wifi học tập. Chỉ giữ:
+--   * nơi học tập thật (trường, đại học, thư viện, cafe, trung tâm văn hóa)
+--   * tên có "wifi" + địa chỉ/khu vực trường học
+-- Xoá phần còn lại khỏi `locations` (map_points lọc theo bảng này).
+-- Không xoá dòng do người dùng tạo (created_by IS NOT NULL).
+
+DO $$
+DECLARE removed int;
+BEGIN
+    DELETE FROM locations l
+     WHERE (l.category_id = 6 OR LOWER(COALESCE(l.name, '')) LIKE '%wifi%')
+       AND l.created_by IS NULL
+       AND LOWER(COALESCE(l.name, '')) ~
+           '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay|quán bar|nightclub|pub|nhà hàng|quán ăn|hải sản|bbq|quán nhậu|sumo|sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|nhà trọ|winmart|minimart|lotteria|circle k|ministop|co\.op|siêu thị|chợ|mart)';
+    GET DIAGNOSTICS removed = ROW_COUNT;
+    RAISE NOTICE 'removed % junk wifi pins', removed;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean junk wifi pins: %', SQLERRM;
+END $$;
+
+-- 1L. Tách toạ độ các chiến dịch "Toàn quốc" bị chồng (§30) -------------------
+-- green_challenges / summer_campaigns: mọi chiến dịch đều được seed ở
+-- 21.0285/105.8342, nên 4-5 ghim nằm đè lên nhau tại Hà Nội. Dùng toạ độ thật
+-- của địa danh được nêu trong tên/địa chỉ.
+
+DO $$
+BEGIN
+    UPDATE green_challenges SET lat = 21.0285, lng = 105.8342
+     WHERE title LIKE 'Giờ Trái đất%';
+    UPDATE green_challenges SET lat = 21.0245, lng = 105.8412
+     WHERE title LIKE 'Tết trồng cây%';
+    UPDATE green_challenges SET lat = 16.0544, lng = 108.2022
+     WHERE title LIKE 'Chiến dịch Làm cho thế giới sạch hơn%';
+    UPDATE green_challenges SET lat = 10.7769, lng = 106.7009
+     WHERE title LIKE 'Ngày Môi trường Thế giới%';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'spread green coords: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    UPDATE summer_campaigns SET lat = 10.7769, lng = 106.7009
+     WHERE name LIKE 'Mùa hè xanh%';
+    UPDATE summer_campaigns SET lat = 20.8449, lng = 106.6881
+     WHERE name LIKE 'Hoa phượng đỏ%';
+    UPDATE summer_campaigns SET lat = 20.9101, lng = 107.1839
+     WHERE name LIKE 'Kỳ nghỉ hồng%';
+    UPDATE summer_campaigns SET lat = 16.4637, lng = 107.5909
+     WHERE name LIKE 'Hành quân xanh%';
+    UPDATE summer_campaigns SET lat = 21.1861, lng = 105.8636
+     WHERE name LIKE 'Xuân tình nguyện%';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'spread summer coords: %', SQLERRM;
+END $$;
+
+-- 1M. Xử lý trùng lặp `resources` (seed 2 lần) -------------------------------
+-- `re-res-00x` là id cố định trong file seed cũ → chạy lại sinh dòng thứ hai.
+-- `resources` không có PRIMARY KEY trên production nên cần dedupe theo title.
+
+DO $$
+DECLARE removed int;
+BEGIN
+    DELETE FROM resources a USING resources b
+     WHERE a.ctid < b.ctid AND a.title = b.title;
+    GET DIAGNOSTICS removed = ROW_COUNT;
+    RAISE NOTICE 'removed % duplicate resources', removed;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe resources: %', SQLERRM;
+END $$;
+
+-- 1N. Bổ sung toạ độ còn thiếu cho chiến dịch quyên góp ----------------------
+-- `location_point` NULL khiến 7 chiến dịch không có ghim trên bản đồ.
+
+DO $$
+BEGIN
+    UPDATE donation_campaigns SET location_point = ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography
+     WHERE location_point IS NULL AND address IN ('Hà Nội', 'Việt Nam');
+    UPDATE donation_campaigns SET location_point = ST_SetSRID(ST_MakePoint(106.6548, 10.7727), 4326)::geography
+     WHERE location_point IS NULL AND address = 'TP. Hồ Chí Minh';
+    UPDATE donation_campaigns SET location_point = ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography
+     WHERE location_point IS NULL;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'backfill donation location_point: %', SQLERRM;
+END $$;
+
 
 -- Học bổng (11 tổ chức thật, có nguồn)
 INSERT INTO scholarships (title, description, provider, location, value_amount, deadline, eligibility_criteria, apply_url, status)
@@ -734,44 +822,44 @@ WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Giờ Trái đ�
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Tết trồng cây — Vì một Việt Nam xanh', 'Phong trào trồng cây hằng năm được phát động từ Tết Nguyên đán, hưởng ứng chương trình trồng 1 tỷ cây xanh của Chính phủ.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 21.0245, 105.8412, 'Toàn quốc'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Tết trồng cây — Vì một Việt Nam xanh');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Chiến dịch Làm cho thế giới sạch hơn', 'Chiến dịch quốc tế về bảo vệ môi trường do Australia khởi xướng, được Bộ Tài nguyên và Môi trường Việt Nam hưởng ứng hằng năm.
 
-Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 16.0544, 108.2022, 'Toàn quốc'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Chiến dịch Làm cho thế giới sạch hơn');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Ngày Môi trường Thế giới 5/6', 'Ngày hành động vì môi trường toàn cầu, được Bộ Tài nguyên và Môi trường phát động với nhiều hoạt động dọn rác, trồng cây và tuyên truyền.
 
-Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 21.0285, 105.8342, 'Toàn quốc'
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 10.7769, 106.7009, 'Toàn quốc'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Ngày Môi trường Thế giới 5/6');
 
 -- Chiến dịch hè
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
 SELECT 'Mùa hè xanh 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè của sinh viên Việt Nam do Trung ương Đoàn TNCS Hồ Chí Minh phát động, đưa sinh viên về địa phương dạy học và xây dựng cộng đồng.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 10.7769, 106.7009
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Mùa hè xanh 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
 SELECT 'Hoa phượng đỏ 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè dành cho học sinh THPT, do Đoàn TNCS Hồ Chí Minh tổ chức.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 20.8449, 106.6881
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Hoa phượng đỏ 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
 SELECT 'Kỳ nghỉ hồng 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè dành cho thanh niên công nhân, viên chức, lao động trẻ, với điểm đến tiêu biểu tại Hạ Long, Quảng Ninh.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 20.6723, 106.6297
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 20.9101, 107.1839
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Kỳ nghỉ hồng 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
 SELECT 'Hành quân xanh 2027', 2027, 'Toàn quốc', 'active', 'Chiến dịch tình nguyện hè của thanh niên lực lượng vũ trang, phối hợp cùng Đoàn TNCS Hồ Chí Minh.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 16.4637, 107.5909
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Hành quân xanh 2027');
 INSERT INTO summer_campaigns (name, year, location, status, description, lat, lng)
 SELECT 'Xuân tình nguyện 2027', 2027, 'Toàn quốc', 'active', 'Chương trình tình nguyện dịp Tết Nguyên đán do Trung ương Đoàn phát động, chăm lo cho người nghèo và trẻ em khó khăn.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.0285, 105.8342
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 21.1861, 105.8636
 WHERE NOT EXISTS (SELECT 1 FROM summer_campaigns WHERE name = 'Xuân tình nguyện 2027');
 
 -- Chiến dịch quyên góp

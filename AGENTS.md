@@ -4026,3 +4026,80 @@ mirror production (đã áp `schema.sql` + drift + seed):
 
 **Lưu ý cho production:** file SQL mới (1390 dòng) có thêm §1E2 + §1G nên **chạy lại được** trên
 DB đã seed lần trước (idempotent, không xoá dữ liệu thật). Vẫn cần deploy Rust để nhận 5 fix trên.
+
+## 42. Sửa liên kết dữ liệu giữa các mục (2026-12-07)
+
+Chủ repo báo 4 chỗ dữ liệu không khớp nhau:
+1. "Chợ chia sẻ có thấy post nhưng trong ghim để 0";
+2. "wifi phải đi cùng địa điểm (DNTU có wifi của DNTU), giữa rừng lại có ghim
+   wifi của trung tâm thương mại";
+3. ghim wifi đếm khác nhau giữa panel và trang;
+4. nhiều ghim chiến dịch chồng lên nhau.
+
+Đo thẳng production (workflow `db-inspect.yml` dispatch-only, đọc
+`information_schema` + `pg_constraint`) để tìm nguyên nhân gốc thay vì đoán.
+
+### 42.1 Nguyên nhân thật
+
+| # | Vấn đề | Gốc rễ |
+|---|---|---|
+| 1 | 148/278 ghim wifi là khách sạn/bar/nhà hàng/tiệm sửa xe | `overpass_seed._category_for()` trả `"wifi"` cho **mọi** amenity lạ, và `_to_poi()` gắn đuôi "— Wifi". OSM có `internet_access=wlan` ở gần như mọi quán ăn/khách sạn |
+| 2 | Panel đếm wifi 614, stats đếm 278 | Hai nguồn lệch: `featured-pins` và `/api/wifi/locations` đọc `locations` với `OR name LIKE '%wifi%'` (bắt cả 312 café + 24 dòng rác), trong khi `map/stats` đếm `map_points.type_id=6` |
+| 3 | "Chợ chia sẻ" 0 ghim dù trang Resource Exchange có 8 | `featured-pins` chỉ đọc `shared_items` (cố ý rỗng theo §6); nội dung thật nằm ở bảng `resources`. `MarketTool` cũng chỉ gọi `shareService.getItems` |
+| 4 | 4 thử thách xanh + 5 chiến dịch hè chồng ghim | `real_vn_data.py` gán cùng toạ độ Hà Nội (21.0285/105.8342) cho mọi chiến dịch "Toàn quốc" |
+| 5 | 7 chiến dịch quyên góp không có ghim | `location_point` NULL trên production (seed cũ tạo dòng không có point), `WHERE NOT EXISTS` bỏ qua nên không backfill |
+| 6 | 8 resource-exchange = 4 mục × 2 | `re-res-00x` id cố định, seed chạy 2 lần; production `resources` **không có PRIMARY KEY** |
+
+### 42.2 Đã sửa
+
+**Crawler (`crawlers/overpass_seed.py`)** — chỉ lấy wifi từ nơi học tập thật:
+- `_category_for()` trả `None` cho amenity ngoài taxonomy (trước: `"wifi"`).
+- Thêm `WIFI_VENUE_AMENITIES` (cafe/library/community_centre/college/school/
+  university/kindergarten/language_school/coworking_space) và
+  `WIFI_VENUE_DENY` (hotel/bar/restaurant/fast_food/spa/car_repair/supermarket…).
+  Amenity trong DENY → bỏ dòng; amenity lạ → chỉ nhận khi thuộc nhóm venue học.
+- Không còn gắn nhãn "— Wifi" cho trường/thư viện (giữ tên thật).
+
+**Backend:**
+- `wifi.rs` (3 câu SELECT) và `map.rs::DB_SELECT_WIFI_LOCATIONS`: bỏ
+  `OR name LIKE '%wifi%'` → lớp wifi chỉ đọc `locations.category_id = 6`.
+- `map.rs::DB_SELECT_SHARED_ITEMS`: `UNION ALL` thêm bảng `resources` để ghim
+  "Chợ chia sẻ" khớp với nội dung trang Resource Exchange (trước chỉ có
+  `shared_items` rỗng).
+- `share.rs`: `borrow_requests.item_id/requester_id` so sánh `::text` (trước
+  500 `uuid = text`); `INSERT` cast `$1::uuid, $2::uuid`; `RETURNING id::text`.
+
+**Dữ liệu (`scripts/real_vn_data.py`)**: toạ độ green/summer đổi theo địa danh
+thật (Giờ Trái đất Hà Nội, Làm cho thế giới sạch hơn Đà Nẵng, Ngày Môi trường
+TP.HCM; Mùa hè xanh TP.HCM, Hoa phượng đỏ Hải Phòng, Kỳ nghỉ hồng Hạ Long,
+Hành quân xanh Huế, Xuân tình nguyện Đông Anh) → 4 và 5 ghim không còn chồng.
+
+**Frontend (`MarketTool.tsx`)**: panel gọi song song `shareService.getItems` +
+`resourceExchangeService.getResources`, gộp và dedupe theo `name|lat|lng`;
+nhãn danh mục thêm `device`, `volunteer_hours`, `equipment`.
+
+**SQL (`scripts/export_production_sql.py` → `seed_production.sql`)** thêm 4 bước
+mới (§1K–§1N, tất cả trong `DO … EXCEPTION` nên không chặn các bước khác):
+- §1K xoá ghim wifi rác (`created_by IS NULL` + regex khách sạn/bar/nhà hàng/…);
+- §1L tách toạ độ green/summer đang chồng nhau;
+- §1M dedupe `resources` theo `title` (production không có PK);
+- §1N backfill `donation_campaigns.location_point` theo `address`.
+
+### 42.3 Kiểm chứng
+
+PostGIS 15 dựng lại đúng drift production + chèn dữ liệu rác (3 ghim wifi
+khách sạn/bar/nhà hàng + 2 dòng `resources` trùng) rồi chạy `seed_production.sql`:
+**0 ERROR / 0 WARNING**, xoá đúng 3 ghim rác, **giữ 2 ghim wifi thật**
+(DNTU + Thư viện Đồng Nai), `resources` 2→1, `donate` 7/7 có toạ độ,
+green 4 / summer 5 toạ độ riêng. Chạy lại lần 2 vẫn 0 lỗi, 0 trùng.
+
+Binary Rust (`cargo build` 0 error) trên DB đó:
+`/api/wifi/locations` → 2 (không còn khách sạn/bar), `featured-pins` →
+wifi 2 · green 4 · summer 5 · donate 7 · market 1 (khớp panel), các endpoint
+còn lại (`map/stats`, `community/posts`, `library`, `mentoring`, `stem`,
+`share/items`, `business/cart`, `crawler/history`, `flood-zones`,
+`analytics/stats`) đều 200.
+
+**Lưu ý:** panel "Lớp ghim" vẫn hiển thị số `locations` cho mục wifi (toàn bộ
+dòng `category_id=6`), còn `map/stats` đếm `map_points.type_id=6`; hai con số chỉ
+bằng nhau sau khi crawler chạy lại với phân loại mới (§42.2) và SQL §1K dọn rác.

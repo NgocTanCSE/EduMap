@@ -7,6 +7,7 @@ import type { ToolPanelProps, ToolOverlayProps } from "./types";
 import { createPinIcon } from "../PinTheme";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
 import { shareService, SharedItem } from "@/src/services/share.service";
+import { resourceExchangeService } from "@/src/services/resource-exchange.service";
 import { authService } from "@/src/services/auth.service";
 interface MarketItem extends SharedItem {
     lat?: number;
@@ -16,8 +17,13 @@ interface MarketItem extends SharedItem {
 const CATEGORY_LABELS: Record<string, string> = {
     "": "Tất cả",
     book: "Sách",
+    device: "Thiết bị",
+    equipment: "Dụng cụ",
     tool: "Dụng cụ",
     electronic: "Điện tử",
+    volunteer_hours: "Giờ tình nguyện",
+    notes: "Tài liệu",
+    other: "Khác",
 };
 function itemCoords(item: MarketItem): [number, number] | null {
     const lat = Number(item?.lat);
@@ -42,14 +48,53 @@ function MarketPanel({ viewport, result, onResult, loading, setLoading, error, s
         try {
             setLoading(true);
             setError(null);
-            const data: any = await shareService.getItems(cat || undefined);
-            const list: MarketItem[] = Array.isArray(data)
-                ? data
-                : Array.isArray(data?.items)
-                    ? data.items
-                    : Array.isArray(data?.data)
-                        ? data.data
-                        : [];
+            // Hai nguồn thật: `shared_items` (cộng đồng tự đăng) và `resources`
+            // (Resource Exchange AI). Panel trước chỉ đọc share nên Chợ luôn
+            // trống trong khi trang Resource Exchange vẫn có dữ liệu.
+            const [shareData, resData] = await Promise.all([
+                shareService.getItems(cat || undefined).catch(() => null),
+                resourceExchangeService
+                    .getResources({ limit: 100, ...(cat ? { type: cat } : {}) })
+                    .catch(() => null),
+            ]);
+            const pick = (payload: any): any[] => Array.isArray(payload)
+                ? payload
+                : Array.isArray(payload?.items)
+                    ? payload.items
+                    : Array.isArray(payload?.data)
+                        ? payload.data
+                        : Array.isArray(payload?.data?.items)
+                            ? payload.data.items
+                            : [];
+            const shared = pick(shareData).map((it: any) => ({
+                id: String(it.id),
+                name: it.name,
+                category: it.category,
+                description: it.description,
+                status: it.status,
+                lat: typeof it.lat === "number" ? it.lat : undefined,
+                lng: typeof it.lng === "number" ? it.lng : undefined,
+                address: it.address,
+                ownerId: it.ownerId ?? it.owner_id,
+            }));
+            const resources = pick(resData).map((it: any) => ({
+                id: `res-${it.id}`,
+                name: it.title,
+                category: it.type,
+                description: it.description,
+                status: it.status,
+                lat: typeof it.lat === "number" ? it.lat : undefined,
+                lng: typeof it.lng === "number" ? it.lng : undefined,
+                address: it.location,
+                ownerId: it.created_by ?? it.createdBy,
+            }));
+            const seen = new Set<string>();
+            const list: MarketItem[] = [...shared, ...resources].filter((it) => {
+                const key = `${it.name ?? ""}|${it.lat ?? ""}|${it.lng ?? ""}`;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
             setItems(list);
             onResult(list);
         }

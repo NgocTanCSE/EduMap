@@ -841,8 +841,8 @@ GREEN_CHALLENGES: list[tuple] = [
         "50",
         "https://doanthanhnien.vn/",
         "Toàn quốc",
-        21.0285,
-        105.8342,
+        21.0245,
+        105.8412,
     ),
     (
         "green-clean-up",
@@ -854,8 +854,8 @@ GREEN_CHALLENGES: list[tuple] = [
         "40",
         "https://monre.gov.vn/",
         "Toàn quốc",
-        21.0285,
-        105.8342,
+        16.0544,
+        108.2022,
     ),
     (
         "green-world-environment-day",
@@ -867,8 +867,8 @@ GREEN_CHALLENGES: list[tuple] = [
         "30",
         "https://monre.gov.vn/",
         "Toàn quốc",
-        21.0285,
-        105.8342,
+        10.7769,
+        106.7009,
     ),
 ]
 
@@ -881,8 +881,8 @@ SUMMER_CAMPAIGNS: list[tuple] = [
         "Toàn quốc",
         "upcoming",
         "Chiến dịch tình nguyện hè của sinh viên Việt Nam do Trung ương Đoàn TNCS Hồ Chí Minh phát động, đưa sinh viên về địa phương dạy học và xây dựng cộng đồng.",
-        21.0285,
-        105.8342,
+        10.7769,
+        106.7009,
     ),
     (
         "summer-hoa-phuong-do",
@@ -891,8 +891,8 @@ SUMMER_CAMPAIGNS: list[tuple] = [
         "Toàn quốc",
         "upcoming",
         "Chiến dịch tình nguyện hè dành cho học sinh THPT, do Đoàn TNCS Hồ Chí Minh tổ chức.",
-        21.0285,
-        105.8342,
+        20.8449,
+        106.6881,
     ),
     (
         "summer-ky-nghi-hong",
@@ -901,8 +901,8 @@ SUMMER_CAMPAIGNS: list[tuple] = [
         "Toàn quốc",
         "upcoming",
         "Chiến dịch tình nguyện hè dành cho thanh niên công nhân, viên chức, lao động trẻ, với điểm đến tiêu biểu tại Hạ Long, Quảng Ninh.",
-        20.6723,
-        106.6297,
+        20.9101,
+        107.1839,
     ),
     (
         "summer-hanh-quan-xanh",
@@ -911,8 +911,8 @@ SUMMER_CAMPAIGNS: list[tuple] = [
         "Toàn quốc",
         "upcoming",
         "Chiến dịch tình nguyện hè của thanh niên lực lượng vũ trang, phối hợp cùng Đoàn TNCS Hồ Chí Minh.",
-        21.0285,
-        105.8342,
+        16.4637,
+        107.5909,
     ),
     (
         "summer-xuan-tinh-nguyen",
@@ -921,8 +921,8 @@ SUMMER_CAMPAIGNS: list[tuple] = [
         "Toàn quốc",
         "upcoming",
         "Chương trình tình nguyện dịp Tết Nguyên đán do Trung ương Đoàn phát động, chăm lo cho người nghèo và trẻ em khó khăn.",
-        21.0285,
-        105.8342,
+        21.1861,
+        105.8636,
     ),
 ]
 
