@@ -187,7 +187,7 @@ ALTER TABLE donations ADD CONSTRAINT chk_donations_payment_method
     CHECK (payment_method IN ('bank_transfer', 'credit_card', 'e_wallet', 'cash', 'other'));
 
 ALTER TABLE donations ADD CONSTRAINT chk_donations_payment_status 
-    CHECK (payment_status IN ('pending', 'completed', 'failed', 'refunded'));
+    CHECK (payment_status IN ('pending', 'confirmed', 'completed', 'failed', 'refunded'));
 
 -- Volunteer Activities constraints
 ALTER TABLE volunteer_activities ADD CONSTRAINT chk_volunteer_activities_hours 

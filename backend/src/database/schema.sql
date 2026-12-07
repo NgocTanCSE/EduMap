@@ -446,7 +446,7 @@ CREATE TABLE donations (
     amount DECIMAL(15,2) NOT NULL,
     currency VARCHAR(10) DEFAULT 'VND',
     payment_method VARCHAR(50),
-    payment_status VARCHAR(50) DEFAULT 'pending',
+    payment_status VARCHAR(50) DEFAULT 'pending', -- pending/confirmed/completed/failed/refunded
     transaction_id VARCHAR(255),
     is_anonymous BOOLEAN DEFAULT false,
     receipt_url TEXT,
@@ -622,6 +622,26 @@ CREATE TABLE stem_labs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 34b. stem_lab_bookings — lịch đặt thiết bị STEM (ghi thật vào DB)
+CREATE TABLE IF NOT EXISTS stem_lab_bookings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    lab_id UUID NOT NULL REFERENCES stem_labs(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    equipment_name TEXT NOT NULL,
+    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    end_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'pending', -- pending/confirmed/cancelled/completed
+    note TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_lab_start
+    ON stem_lab_bookings(lab_id, start_time);
+CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_user
+    ON stem_lab_bookings(user_id);
+CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_status
+    ON stem_lab_bookings(status);
 
 -- 35. chat_messages
 CREATE TABLE chat_messages (

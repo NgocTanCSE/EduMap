@@ -50,6 +50,30 @@ export const adminService = {
             throw new Error('Failed to update user status');
         return response.json();
     },
+    updateUser: async (userId: string, payload: { role?: string; status?: string }) => {
+        const response = await fetch(`${API_URL}/admin/users/${userId}`, {
+            method: 'PATCH',
+            headers: getHeaders(),
+            body: JSON.stringify(payload),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok)
+            throw new Error((data as any)?.message || 'Không cập nhật được người dùng');
+        return data?.data ?? data;
+    },
+    getUserRoles: async (): Promise<string[]> => {
+        try {
+            const response = await fetch(`${API_URL}/admin/user-roles`, { headers: getHeaders() });
+            if (!response.ok)
+                return [];
+            const data = await response.json() as any;
+            const payload = data?.data ?? data;
+            return Array.isArray(payload?.roles) ? payload.roles : [];
+        }
+        catch {
+            return [];
+        }
+    },
     getStats: async () => {
         const response = await fetch(`${API_URL}/admin/dashboard`, { headers: getHeaders() });
         if (!response.ok)

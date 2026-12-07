@@ -34,7 +34,14 @@ export default function MentorDetailPage() {
                 mentorService.getMentorSlots(mentorId)
             ]);
             setMentor(mentorData);
-            setSlots(slotsData || []);
+            const slotList = Array.isArray(slotsData)
+                ? slotsData
+                : Array.isArray((slotsData as any)?.slots)
+                    ? (slotsData as any).slots
+                    : Array.isArray((slotsData as any)?.items)
+                        ? (slotsData as any).items
+                        : [];
+            setSlots(slotList);
         }
         catch (error) {
             console.error("Lỗi fetch mentor details:", error);

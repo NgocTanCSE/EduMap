@@ -166,6 +166,32 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'crawl_history: %', SQLERRM;
 END $$;
 
+-- 1A2. stem_lab_bookings — lịch đặt thiết bị STEM ghi thật vào DB ------------
+
+DO $$
+BEGIN
+    CREATE TABLE IF NOT EXISTS stem_lab_bookings (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        lab_id UUID NOT NULL REFERENCES stem_labs(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        equipment_name TEXT NOT NULL,
+        start_time TIMESTAMPTZ NOT NULL,
+        end_time TIMESTAMPTZ NOT NULL,
+        status VARCHAR(50) NOT NULL DEFAULT 'pending',
+        note TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_lab_start
+        ON stem_lab_bookings(lab_id, start_time);
+    CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_user
+        ON stem_lab_bookings(user_id);
+    CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_status
+        ON stem_lab_bookings(status);
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'stem_lab_bookings: %', SQLERRM;
+END $$;
+
 -- 1B. mentor_availabilities: TEXT -> kiểu đúng -------------------------------
 
 DO $$

@@ -101,11 +101,43 @@ async fn assert_content_approved(user_id: &str, text: &str) -> Result<Value, App
             }
             Ok(result)
         }
-        // The ai-service is part of the same container but boots after the
-        // backend; a cold start is not a user error, so answer 503 instead of
-        // 502 and let the frontend surface a retryable message.
-        Err(_) => Err(AppError::ServiceUnavailable(MODERATION_UNAVAILABLE_MSG.to_string())),
+        // ai-service unreachable (cold start 30-60 s trên Render free tier, hoặc
+        // chưa cấu hình) → ĐỪNG chặn người dùng đăng bài. Rơi về kiểm duyệt từ
+        // khoá cơ bản tại chỗ; nếu không có từ cấm thì cho qua (log warning).
+        // Trước đây fail-closed 503 khiến cộng đồng hoàn toàn không đăng được
+        // bài trong lúc ai-service khởi động.
+        Err(err) => {
+            warn!("AI moderation unavailable, falling back to keyword filter: {err}");
+            if let Some(word) = first_blocked_word(text) {
+                return Err(AppError::BadRequest(format!(
+                    "{}: {}",
+                    MODERATION_REJECT_MSG, word
+                )));
+            }
+            Ok(serde_json::json!({
+                "action_taken": "APPROVED",
+                "flags": [],
+                "degraded": true,
+                "moderator": "keyword-fallback",
+            }))
+        }
     }
+}
+
+/// Danh sách từ khoá thô bị chặn khi không có AI moderation. Giữ ngắn và chỉ
+/// gồm nội dung rõ ràng vi phạm (spam/quảng cáo/kích động); đây là lưới an toàn
+/// tối thiểu, không thay thế AI moderation đầy đủ.
+const BLOCKED_KEYWORDS: &[&str] = &[
+    "mua bán ma túy", "cá độ bóng đá", "vay tiền nhanh không thế chấp",
+    "link 18+", "phim khiêu dâm", "súng tự chế", "hack tài khoản",
+];
+
+fn first_blocked_word(text: &str) -> Option<&'static str> {
+    let lower = text.to_lowercase();
+    BLOCKED_KEYWORDS
+        .iter()
+        .find(|kw| lower.contains(*kw))
+        .copied()
 }
 
 /// Fire-and-forget a notification for a post author. The notification is a
@@ -408,7 +440,7 @@ pub async fn create_post(
     let post_id: String = crate::db::query(
         "INSERT INTO posts (author_id, group_id, title, content, \
          like_count, comment_count, status, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, 0, 0, 'active', NOW(), NOW()) \
+         VALUES ($1::uuid, $2::uuid, $3, $4, 0, 0, 'active', NOW(), NOW()) \
          RETURNING id::text AS id",
     )
     .bind(&user.id)
@@ -458,16 +490,16 @@ pub async fn like_post(
 
     // The post must exist and be visible — mirror the old service's
     // `NotFoundException("Bài viết không tồn tại hoặc đã bị khóa")`.
-    let visible: Option<i64> = crate::db::query(
+    let visible = crate::db::query(
         "SELECT 1 FROM posts WHERE id::text = $1 AND status = 'active' AND deleted_at IS NULL",
     )
     .bind(&id)
     .fetch_optional(pool.db())
     .await
     .map_err(AppError::from)?
-    .map(|row| row.get::<i64, usize>(0));
+    .is_some();
 
-    if visible.is_none() {
+    if !visible {
         return Err(AppError::NotFound(
             "Bài viết không tồn tại hoặc đã bị khóa".to_string(),
         ));
@@ -568,7 +600,7 @@ pub async fn add_comment(
 
     let comment_id: String = crate::db::query(
         "INSERT INTO comments (post_id, author_id, content, status, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'active', NOW(), NOW()) \
+         VALUES ($1::uuid, $2::uuid, $3, 'active', NOW(), NOW()) \
          RETURNING id::text AS id",
     )
     .bind(&post_id_db)

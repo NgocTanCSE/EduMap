@@ -320,7 +320,7 @@ pub async fn register_volunteer(
         return Err(AppError::BadRequest("Chiến dịch đã kết thúc, không thể đăng ký thêm.".to_string()));
     }
 
-    let existing: Option<i64> = crate::db::query(
+    let existing = crate::db::query(
         "SELECT 1 FROM summer_registrations WHERE user_id::text = $1 AND campaign_id::text = $2",
     )
     .bind(&user.id)
@@ -328,9 +328,9 @@ pub async fn register_volunteer(
     .fetch_optional(pool.db())
     .await
     .map_err(AppError::from)?
-    .map(|row| row.get::<i64, usize>(0));
+    .is_some();
 
-    if existing.is_some() {
+    if existing {
         return Err(AppError::Conflict("Bạn đã đăng ký tham gia chiến dịch này rồi.".to_string()));
     }
 

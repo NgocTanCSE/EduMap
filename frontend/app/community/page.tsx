@@ -107,12 +107,18 @@ export default function CommunityPage() {
         try {
             setIsSubmitting(true);
             const res = await communityService.createPost(newTitle, newContent);
-            if (res.moderation_message) {
+            const created = res?.post ?? res;
+            if (res?.moderation_message) {
                 toast.info(res.moderation_message, { duration: 5000 });
             }
-            else {
+            else if (created?.id) {
                 toast.success('Đăng bài thành công!');
-                setPosts([res.post, ...posts]);
+                setPosts([created, ...posts]);
+            }
+            else {
+                // Không có object bài trả về (edge) → refetch để chắc chắn thấy bài mới.
+                toast.success('Đăng bài thành công!');
+                await fetchPosts(selectedGroupId || undefined, searchTerm || undefined);
             }
             setIsCreating(false);
             setNewTitle('');
@@ -365,6 +371,18 @@ export default function CommunityPage() {
             {selectedPost.group && (<p className="text-xs text-muted-foreground">
                 Đăng trong nhóm: <strong className="text-foreground">{selectedPost.group.name}</strong>
               </p>)}
+
+            <div className="pt-3 border-t border-border flex items-center gap-4">
+              <button type="button" onClick={() => handleLike(selectedPost.id)} className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-destructive transition-colors">
+                <Heart size={15}/> {selectedPost.like_count || 0} thích
+              </button>
+              <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+                <MessageSquare size={15}/> {selectedPost.comment_count || 0} bình luận
+              </span>
+              <Link href={`/community/post/${selectedPost.id}`} className="ml-auto text-xs font-bold text-primary hover:underline">
+                Mở bài &amp; bình luận →
+              </Link>
+            </div>
           </div>
         </DetailPopup>)}
     </div>);

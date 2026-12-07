@@ -1,10 +1,12 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Filter, Loader2, Package, Search, ShoppingBag, ShoppingCart, Tag, } from 'lucide-react';
+import Link from 'next/link';
+import { BadgeCheck, Check, Filter, Inbox, Loader2, Package, Search, ShoppingBag, ShoppingCart, Tag, X } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
 import { marketplaceIllustration, onImageError } from '@/src/lib/illustrations';
 import { AuthRequiredError, businessService, type BusinessProduct, } from '../../../src/services/business.service';
 import { authService } from '../../../src/services/auth.service';
+import { shareService, type IncomingBorrowRequest } from '../../../src/services/share.service';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
 type ProductRow = BusinessProduct & {
@@ -28,6 +30,11 @@ export default function ProductMarketplacePage() {
     const [sort, setSort] = useState<SortOption>('newest');
     const [cartCount, setCartCount] = useState(0);
     const [addingId, setAddingId] = useState<string | null>(null);
+    const [incoming, setIncoming] = useState<IncomingBorrowRequest[]>([]);
+    const [incomingLoading, setIncomingLoading] = useState(false);
+    const [incomingError, setIncomingError] = useState<string | null>(null);
+    const [decidingId, setDecidingId] = useState<string | null>(null);
+    const [isAuthed, setIsAuthed] = useState(false);
     const loadProducts = useCallback(async () => {
         setLoading(true);
         setError(null);
@@ -59,6 +66,55 @@ export default function ProductMarketplacePage() {
             .catch(() => {
         });
     }, []);
+    const loadIncoming = useCallback(async () => {
+        if (!authService.isLoggedIn())
+            return;
+        setIncomingLoading(true);
+        setIncomingError(null);
+        try {
+            setIncoming(await shareService.getIncomingRequests());
+        }
+        catch (err) {
+            setIncomingError(err instanceof Error ? err.message : 'Không thể tải yêu cầu mượn.');
+        }
+        finally {
+            setIncomingLoading(false);
+        }
+    }, []);
+    useEffect(() => {
+        setIsAuthed(authService.isLoggedIn());
+        loadIncoming();
+    }, [loadIncoming]);
+    const decideRequest = async (request: IncomingBorrowRequest, status: 'approved' | 'rejected') => {
+        setDecidingId(request.id);
+        try {
+            await shareService.updateRequestStatus(request.id, status);
+            setIncoming((rows) => rows.map((row) => (row.id === request.id ? { ...row, status } : row)));
+            toast.success(status === 'approved' ? 'Đã duyệt yêu cầu mượn.' : 'Đã từ chối yêu cầu mượn.');
+        }
+        catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Không cập nhật được yêu cầu mượn.');
+        }
+        finally {
+            setDecidingId(null);
+        }
+    };
+    const confirmReturn = async (request: IncomingBorrowRequest) => {
+        if (!request.itemId)
+            return;
+        setDecidingId(request.id);
+        try {
+            await shareService.returnItem(request.itemId);
+            setIncoming((rows) => rows.map((row) => (row.id === request.id ? { ...row, status: 'returned' } : row)));
+            toast.success('Đã xác nhận nhận lại đồ.');
+        }
+        catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Không xác nhận được việc nhận lại đồ.');
+        }
+        finally {
+            setDecidingId(null);
+        }
+    };
     const categories = useMemo(() => Array.from(new Set(products
         .map((product) => product.category?.trim())
         .filter((value): value is string => Boolean(value)))).sort((a, b) => a.localeCompare(b, 'vi')), [products]);
@@ -117,6 +173,18 @@ export default function ProductMarketplacePage() {
             đối tác cung cấp.
           </p>
         </div>
+
+        {isAuthed && (
+          <IncomingBorrowRequests
+            requests={incoming}
+            loading={incomingLoading}
+            error={incomingError}
+            decidingId={decidingId}
+            onDecide={decideRequest}
+            onReturn={confirmReturn}
+            onReload={loadIncoming}
+          />
+        )}
 
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="relative">
@@ -234,4 +302,111 @@ export default function ProductMarketplacePage() {
           </>)}
       </div>
     </div>);
+}
+
+const REQUEST_STATUS_LABEL: Record<string, string> = {
+    pending: 'Chờ duyệt',
+    approved: 'Đã duyệt',
+    rejected: 'Đã từ chối',
+    returned: 'Đã trả',
+};
+
+function IncomingBorrowRequests({
+    requests,
+    loading,
+    error,
+    decidingId,
+    onDecide,
+    onReturn,
+    onReload,
+}: {
+    requests: IncomingBorrowRequest[];
+    loading: boolean;
+    error: string | null;
+    decidingId: string | null;
+    onDecide: (request: IncomingBorrowRequest, status: 'approved' | 'rejected') => void;
+    onReturn: (request: IncomingBorrowRequest) => void;
+    onReload: () => void;
+}) {
+    const pendingCount = requests.filter((row) => row.status === 'pending').length;
+    return (
+        <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-sm font-bold">
+                    <Inbox className="h-4 w-4 text-muted-foreground" />
+                    Yêu cầu mượn tới tôi
+                    {pendingCount > 0 && (
+                        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-foreground">
+                            {pendingCount}
+                        </span>
+                    )}
+                </h2>
+                <div className="flex items-center gap-3">
+                    <Link href="/map?tool=market" className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground">
+                        Mở Chợ chia sẻ
+                    </Link>
+                    <button type="button" onClick={onReload} disabled={loading} className="text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+                        Làm mới
+                    </button>
+                </div>
+            </div>
+
+            {loading ? (
+                <p className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Đang tải yêu cầu mượn...
+                </p>
+            ) : error ? (
+                <p className="py-2 text-xs text-destructive">{error}</p>
+            ) : requests.length === 0 ? (
+                <p className="py-2 text-xs text-muted-foreground">
+                    Chưa có ai gửi yêu cầu mượn đồ của bạn ở khu Chia sẻ &amp; trao đổi. Khi có người xin mượn, yêu cầu sẽ hiện ở đây để bạn duyệt.
+                </p>
+            ) : (
+                <ul className="space-y-2">
+                    {requests.map((request) => (
+                        <li key={request.id} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold">
+                                    {request.requesterName}
+                                    <span className="font-normal text-muted-foreground"> xin mượn </span>
+                                    <span className="text-foreground/80">{request.itemName || 'tài nguyên'}</span>
+                                </p>
+                                {request.message?.trim() && (
+                                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">“{request.message}”</p>
+                                )}
+                                <p className="mt-1 text-[10px] text-muted-foreground/70">
+                                    {REQUEST_STATUS_LABEL[request.status] || request.status}
+                                    {request.createdAt ? ` · ${new Date(request.createdAt).toLocaleString('vi-VN')}` : ''}
+                                </p>
+                            </div>
+                            {request.status === 'pending' ? (
+                                <div className="flex shrink-0 gap-2">
+                                    <button type="button" onClick={() => onDecide(request, 'approved')} disabled={decidingId === request.id} className="inline-flex items-center gap-1.5 rounded-lg bg-success px-3 py-2 text-[11px] font-bold text-success-foreground transition-colors hover:bg-success/80 disabled:opacity-50">
+                                        {decidingId === request.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                                        Duyệt
+                                    </button>
+                                    <button type="button" onClick={() => onDecide(request, 'rejected')} disabled={decidingId === request.id} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-[11px] font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50">
+                                        <X className="h-3.5 w-3.5" />
+                                        Từ chối
+                                    </button>
+                                </div>
+                            ) : request.status === 'approved' ? (
+                                <div className="flex shrink-0 items-center gap-2">
+                                    <span className="text-[11px] font-semibold text-success">Đã duyệt</span>
+                                    <button type="button" onClick={() => onReturn(request)} disabled={decidingId === request.id} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-[11px] font-bold transition-colors hover:bg-foreground/5 disabled:opacity-50">
+                                        {decidingId === request.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Package className="h-3.5 w-3.5" />}
+                                        Đã nhận lại
+                                    </button>
+                                </div>
+                            ) : (
+                                <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
+                                    {REQUEST_STATUS_LABEL[request.status] || request.status}
+                                </span>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
 }

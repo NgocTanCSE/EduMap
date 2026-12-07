@@ -8,10 +8,24 @@ import ContentShell from '@/components/ui/ContentShell';
 import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { toast } from "@/src/lib/toast";
-import { impactMatchService, SponsorNeed, SponsorProfile, MatchResult, RankMatchesResponse } from '../../src/services/impact-match.service';
+import { impactMatchService, SponsorNeed, SponsorProfile, MatchResult, RankMatchesResponse, NeedLifecycleStatus } from '../../src/services/impact-match.service';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import Pagination from '@/components/ui/Pagination';
 const NEED_CATEGORIES = ['Tất cả', 'education_equipment', 'scholarship', 'infrastructure', 'environment', 'social_welfare'];
+
+/** Vòng đời nhu cầu — mirrors Rust `update_need_status` (open|matched|funded|closed). */
+const NEED_STATUS_LABELS: Record<string, string> = {
+    open: 'Đang tìm nhà tài trợ',
+    matched: 'Đã ghép — đang đàm phán',
+    funded: 'Đã được tài trợ',
+    closed: 'Đã đóng',
+};
+const NEED_STATUS_COLORS: Record<string, string> = {
+    open: 'bg-info/15 text-info border-info/30',
+    matched: 'bg-warning/15 text-warning border-warning/30',
+    funded: 'bg-success/15 text-success border-success/30',
+    closed: 'bg-muted/60 text-muted-foreground border-border',
+};
 const URGENCY_LABELS: Record<string, string> = {
     critical: 'Khẩn cấp',
     high: 'Cao',
@@ -39,6 +53,7 @@ export default function ImpactMatchPage() {
     const [rankResponse, setRankResponse] = useState<RankMatchesResponse | null>(null);
     const [showResults, setShowResults] = useState(false);
     const [matchesCached, setMatchesCached] = useState(false);
+    const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
     const [showNeedModal, setShowNeedModal] = useState(false);
     const [showSponsorModal, setShowSponsorModal] = useState(false);
     const [needForm, setNeedForm] = useState({ title: '', description: '', category: 'education_equipment', urgency: 'medium', cost_estimate: '', location: '', tags: '', apply_url: '' });
@@ -51,7 +66,7 @@ export default function ImpactMatchPage() {
         try {
             setLoading(true);
             const [needsRes, sponsorsRes] = await Promise.all([
-                impactMatchService.getNeeds({ status: 'open', limit: 50 }),
+                impactMatchService.getNeeds({ limit: 50 }),
                 impactMatchService.getSponsors({ limit: 50 }),
             ]);
             setNeeds(needsRes.items || []);
@@ -175,6 +190,35 @@ export default function ImpactMatchPage() {
     }) => (<span className={`px-2 py-1 rounded-full text-xs font-bold border ${URGENCY_COLORS[urgency] || URGENCY_COLORS.medium}`}>
       {URGENCY_LABELS[urgency] || urgency}
     </span>);
+    const StatusBadge = ({ status }: {
+        status?: string;
+    }) => {
+        const key = (status || 'open').toLowerCase();
+        return (<span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${NEED_STATUS_COLORS[key] || NEED_STATUS_COLORS.open}`}>
+        {NEED_STATUS_LABELS[key] || key}
+      </span>);
+    };
+    const handleNeedStatusChange = async (need: SponsorNeed, status: string) => {
+        if (status === String(need.status || 'open').toLowerCase())
+            return;
+        if (status === 'closed' && !window.confirm(`Đóng hồ sơ nhu cầu "${need.title}"? Nhu cầu sẽ ẩn khỏi danh sách đang mở.`))
+            return;
+        setUpdatingStatusId(need.id);
+        try {
+            await impactMatchService.updateNeedStatus(need.id, status as NeedLifecycleStatus);
+            toast.success(`Đã chuyển trạng thái: ${NEED_STATUS_LABELS[status] || status}`);
+            setNeeds(prev => prev.map(n => n.id === need.id ? { ...n, status } : n));
+            // closed bị ẩn khỏi bộ lọc open → tải lại để khớp danh sách.
+            if (status === 'closed')
+                await fetchData();
+        }
+        catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Không đổi được trạng thái nhu cầu');
+        }
+        finally {
+            setUpdatingStatusId(null);
+        }
+    };
     const NeedCard = ({ need }: {
         need: SponsorNeed;
     }) => (<div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 relative flex flex-col justify-between">
@@ -182,8 +226,9 @@ export default function ImpactMatchPage() {
         <BookmarkButton targetType="impact_need" targetId={need.id} size="sm"/>
       </div>
       <div>
-        <div className="flex items-center gap-2 mb-2 pr-12">
+        <div className="flex items-center gap-2 mb-2 pr-12 flex-wrap">
           <UrgencyBadge urgency={need.urgency}/>
+          <StatusBadge status={need.status}/>
           <span className="px-2 py-0.5 bg-muted rounded-full text-[10px] font-medium text-foreground/80 truncate max-w-[120px]">
             {need.category}
           </span>
@@ -199,7 +244,7 @@ export default function ImpactMatchPage() {
         </div>
       </div>
 
-      <div className="pt-2.5 border-t border-border/80 flex h-6 items-center justify-between gap-2 text-xs">
+      <div className="pt-2.5 border-t border-border/80 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex shrink-0 items-center gap-1 font-semibold text-accent">
           <DollarSign className="w-3.5 h-3.5"/>
           <span>{formatCurrency(Number(need.cost_estimate))}</span>
@@ -208,6 +253,23 @@ export default function ImpactMatchPage() {
           <MapPin className="w-3 h-3 shrink-0 text-muted-foreground"/>
           <span className="truncate">{need.location || 'Toàn quốc'}</span>
         </div>
+      </div>
+
+      <div className="mt-2.5 pt-2.5 border-t border-border/60">
+        <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          Trạng thái nhu cầu
+        </label>
+        <select
+          value={(need.status || 'open').toLowerCase()}
+          disabled={updatingStatusId === need.id}
+          onChange={(e) => handleNeedStatusChange(need, e.target.value)}
+          aria-label={`Đổi trạng thái nhu cầu ${need.title}`}
+          className="form-select h-9 w-full rounded-lg text-xs disabled:opacity-50"
+        >
+          {Object.entries(NEED_STATUS_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
       </div>
     </div>);
     const SponsorCard = ({ sponsor }: {
@@ -363,7 +425,7 @@ export default function ImpactMatchPage() {
           </div>
         </div>)}
 
-      {!matchesCached && !showResults && (<EmptyState title="Đang chờ kết quả tự động" description="AI Auto-Scheduler đang tính toán ghép nối nhu cầu ↔ nhà tài trợ (chạy 12h/lần). Kết quả sẽ hiển thị tự động. Bạn cũng có thể ấn 'Xếp hạng bằng AI' để chạy ngay." icon={<BrainCircuit className="w-8 h-8 text-foreground/30"/>}/>)}
+      {!matchesCached && !showResults && (<EmptyState title="Chưa có kết quả ghép" description="Chưa có kết quả ghép — bấm “Xếp hạng bằng AI” để chạy ngay. Kết quả tự động của AI Auto-Scheduler (12h/lần) sẽ hiển thị ở đây khi có." icon={<BrainCircuit className="w-8 h-8 text-foreground/30"/>}/>)}
 
       {showResults && !loadingRanking && rankedMatches.length === 0 && !rankResponse?.degraded && (<EmptyState title="Chưa tìm thấy cặp ghép" description="Cặp nhu cầu ↔ nhà tài trợ phù hợp chưa được tìm thấy. Hãy thử điều chỉnh bộ lọc hoặc thêm nhu cầu/nhà tài trợ mới." icon={<Target className="w-8 h-8 text-foreground/30"/>}/>)}
 

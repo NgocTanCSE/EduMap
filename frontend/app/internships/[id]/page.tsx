@@ -53,7 +53,7 @@ export default function InternshipDetailPage({ params }: {
             setSubmitting(true);
             const result = await internshipService.applyInternship(internshipId, coverLetter);
             setApplicationResult(result);
-            toast.success('Ứng tuyển thành công!');
+            toast.success('Đã nộp hồ sơ ứng tuyển thành công!');
             setShowApplyModal(false);
         }
         catch (error: any) {
@@ -154,7 +154,7 @@ export default function InternshipDetailPage({ params }: {
                   <CheckCircle2 className="w-7 h-7 text-success"/>
                 </div>
                 <h3 className="text-xl font-bold text-foreground">Đã nộp đơn thành công!</h3>
-                <p className="text-xs text-muted-foreground/60">Mã theo dõu hồ sơ của bạn:</p>
+                <p className="text-xs text-muted-foreground/60">Mã theo dõi hồ sơ của bạn:</p>
                 <p className="text-sm font-mono bg-card/40 p-2 rounded-lg border border-border break-all">
                   {applicationResult.tracking_id}
                 </p>

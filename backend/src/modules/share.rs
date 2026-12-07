@@ -10,7 +10,6 @@ use crate::common::auth::{AuthUser, authenticated_user};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
@@ -49,6 +48,11 @@ pub struct UpdateItem {
 #[derive(Debug, Clone, Deserialize)]
 pub struct BorrowRequest {
     pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateRequestStatus {
+    pub status: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -106,6 +110,33 @@ VALUES ($1::uuid, $2::uuid, $3, 'pending')
 RETURNING id::text AS id
 "#;
 
+// Yêu cầu mượn gửi TỚI các tài nguyên của người dùng hiện tại (chủ đồ),
+// khác với `/share/me/requests` (yêu cầu do chính mình gửi đi).
+const DB_INCOMING_REQUESTS: &str = r#"
+SELECT br.id::text AS id, br.item_id::text AS item_id, br.message, br.status,
+       br.requester_id::text AS requester_id,
+       si.name AS item_name, si.category, si.owner_id::text AS owner_id,
+       u.full_name AS requester_name,
+       CAST(br.created_at AS TEXT) AS created_at
+FROM borrow_requests br
+JOIN shared_items si ON si.id::text = br.item_id::text
+LEFT JOIN users u ON u.id::text = br.requester_id::text
+WHERE si.owner_id::text = $1
+ORDER BY br.created_at DESC
+"#;
+
+// Cập nhật trạng thái yêu cầu mượn — chỉ chủ sở hữu item mới được làm, nên
+// UPDATE join qua `shared_items` để kiểm quyền ngay trong câu lệnh.
+const DB_UPDATE_REQUEST_STATUS: &str = r#"
+UPDATE borrow_requests br
+SET status = $1, updated_at = NOW()
+FROM shared_items si
+WHERE br.id::text = $2
+  AND si.id::text = br.item_id::text
+  AND si.owner_id::text = $3
+RETURNING br.id::text AS id, br.item_id::text AS item_id, br.requester_id::text AS requester_id, br.status
+"#;
+
 const DB_PENDING_REQUEST: &str = r#"
 SELECT id FROM borrow_requests
 WHERE item_id::text = $1 AND requester_id::text = $2
@@ -113,12 +144,31 @@ WHERE item_id::text = $1 AND requester_id::text = $2
 LIMIT 1
 "#;
 
+// Postgres không cho `ORDER BY ... LIMIT` trong UPDATE trực tiếp — dùng subquery
+// chọn yêu cầu đang hoạt động sớm nhất của tài nguyên. Chỉ chủ sở hữu gọi được
+// (handler kiểm quyền trước), nên không cần lọc theo requester.
 const DB_RETURN_REQUEST: &str = r#"
 UPDATE borrow_requests SET status = 'returned', updated_at = NOW()
-WHERE item_id::text = $1 AND requester_id::text = $2
-  AND status IN ('pending', 'approved')
-ORDER BY created_at ASC
-LIMIT 1
+WHERE id::text = (
+    SELECT id::text FROM borrow_requests
+    WHERE item_id::text = $1
+      AND status IN ('pending', 'approved')
+    ORDER BY created_at ASC
+    LIMIT 1
+)
+RETURNING id::text AS id, item_id::text AS item_id, requester_id::text AS requester_id
+"#;
+
+// Cho mượn: tài nguyên chuyển sang 'reserved' để không ai khác xin mượn nữa.
+const DB_RESERVE_ITEM: &str = r#"
+UPDATE shared_items SET status = 'reserved', updated_at = NOW()
+WHERE id::text = $1 AND owner_id::text = $2 AND status = 'available'
+"#;
+
+// Nhận lại: tài nguyên về 'available'.
+const DB_RELEASE_ITEM: &str = r#"
+UPDATE shared_items SET status = 'available', updated_at = NOW()
+WHERE id::text = $1 AND owner_id::text = $2 AND status = 'reserved'
 "#;
 
 // ---------------------------------------------------------------------------
@@ -378,7 +428,107 @@ pub async fn request_item(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id"), "message": "Yêu cầu mượn đã được gửi." }))))
 }
 
-/// `POST /api/share/items/:id/return` — chủ sở hữu xác nhận nhận lại.
+/// `GET /api/share/incoming-requests` — yêu cầu mượn gửi tới tài nguyên của
+/// người dùng hiện tại (chủ đồ). Route JWT: handler tự kiểm token.
+pub async fn get_incoming_requests(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let rows = crate::db::query(DB_INCOMING_REQUESTS)
+        .bind(user.id.as_str())
+        .fetch_all(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to read incoming requests: {e}")))?;
+
+    let items: Vec<Value> = rows
+        .into_iter()
+        .map(|row| {
+            let requester_name = crate::db::opt_text(&row, "requester_name")
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(|| "Người dùng ẩn danh".to_string());
+            serde_json::json!({
+                "id": crate::db::text(&row, "id"),
+                "itemId": crate::db::opt_text(&row, "item_id"),
+                "itemName": crate::db::opt_text(&row, "item_name"),
+                "category": crate::db::opt_text(&row, "category"),
+                "requesterId": crate::db::opt_text(&row, "requester_id"),
+                "requesterName": requester_name,
+                "message": crate::db::opt_text(&row, "message"),
+                "status": crate::db::opt_text(&row, "status"),
+                "createdAt": crate::db::opt_text(&row, "created_at"),
+            })
+        })
+        .collect();
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
+}
+
+/// `PATCH /api/share/requests/{id}/status` — chủ sở hữu item duyệt (`approved`)
+/// hoặc từ chối (`rejected`) một yêu cầu mượn.
+pub async fn update_request_status(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+    Json(body): Json<UpdateRequestStatus>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let status = body.status.trim().to_lowercase();
+    if status != "approved" && status != "rejected" {
+        return Err(AppError::BadRequest(
+            "Trạng thái không hợp lệ. Chỉ chấp nhận 'approved' hoặc 'rejected'.".to_string(),
+        ));
+    }
+
+    let updated = crate::db::query(DB_UPDATE_REQUEST_STATUS)
+        .bind(&status)
+        .bind(id.as_str())
+        .bind(user.id.as_str())
+        .fetch_optional(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to update borrow request: {e}")))?;
+
+    let updated = match updated {
+        Some(row) => row,
+        None => {
+            return Err(AppError::Forbidden(
+                "Không tìm thấy yêu cầu mượn thuộc tài nguyên của bạn.".to_string(),
+            ))
+        }
+    };
+
+    let message = if status == "approved" {
+        "Đã duyệt yêu cầu mượn."
+    } else {
+        "Đã từ chối yêu cầu mượn."
+    };
+
+    // Duyệt → đánh dấu tài nguyên đang được cho mượn. Từ chối → không đổi.
+    if status == "approved" {
+        if let Some(item_id) = crate::db::opt_text(&updated, "item_id") {
+            if let Err(e) = crate::db::query(DB_RESERVE_ITEM)
+                .bind(&item_id)
+                .bind(user.id.as_str())
+                .execute(pool.db())
+                .await
+            {
+                tracing::warn!("Không đánh dấu 'reserved' cho shared_item {item_id}: {e}");
+            }
+        }
+    }
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": crate::db::text(&updated, "id"),
+        "itemId": crate::db::opt_text(&updated, "item_id"),
+        "status": crate::db::opt_text(&updated, "status").unwrap_or(status),
+        "message": message,
+    }))))
+}
+
+/// `POST /api/share/items/:id/return` — đánh dấu một yêu cầu mượn là đã trả.
+/// Chỉ chủ sở hữu tài nguyên gọi được.
 pub async fn return_item(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -403,13 +553,29 @@ pub async fn return_item(
 
     let updated = crate::db::query(DB_RETURN_REQUEST)
         .bind(id.as_str())
-        .execute(pool.db())
+        .fetch_optional(pool.db())
         .await
         .map_err(|e| AppError::Internal(format!("failed to return item: {e}")))?;
 
+    let returned = updated.is_some();
+    if returned {
+        if let Err(e) = crate::db::query(DB_RELEASE_ITEM)
+            .bind(id.as_str())
+            .bind(user.id.as_str())
+            .execute(pool.db())
+            .await
+        {
+            tracing::warn!("Không trả shared_item {id} về 'available': {e}");
+        }
+    }
+    let requester_id = updated
+        .as_ref()
+        .and_then(|row| crate::db::opt_text(row, "requester_id"));
+
     Ok(Json(ApiResponse::ok(serde_json::json!({
-        "returned": updated.rows_affected() > 0,
-        "message": if updated.rows_affected() > 0 {
+        "returned": returned,
+        "requesterId": requester_id,
+        "message": if returned {
             "Đã xác nhận nhận lại tài nguyên."
         } else {
             "Không có yêu cầu mượn đang chờ cho tài nguyên này."

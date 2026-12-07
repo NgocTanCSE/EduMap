@@ -53,3 +53,30 @@ export async function POST(req: NextRequest) {
     }
 }
 export const dynamic = 'force-dynamic';
+
+/** `DELETE /api/impact-match/needs/{id}` — proxy xoá nhu cầu sang Rust backend. */
+export async function DELETE(req: NextRequest) {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+        return NextResponse.json({ message: 'Bạn cần đăng nhập để xoá nhu cầu.' }, { status: 401 });
+    }
+    const id = req.nextUrl.searchParams.get('id') || req.nextUrl.pathname.split('/').filter(Boolean).pop();
+    if (!id) {
+        return NextResponse.json({ message: 'Thiếu mã nhu cầu.' }, { status: 400 });
+    }
+    try {
+        const response = await fetch(`${getBackendUrl()}/impact-match/needs/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', 'Authorization': authHeader },
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            return NextResponse.json({ message: (data as any)?.message || 'Không xoá được nhu cầu' }, { status: response.status });
+        }
+        return NextResponse.json(unwrapApiResponse(data));
+    }
+    catch (error) {
+        console.error('API Route Error:', error);
+        return NextResponse.json({ message: 'Lỗi kết nối tới backend' }, { status: 500 });
+    }
+}

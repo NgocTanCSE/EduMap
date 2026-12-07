@@ -4326,3 +4326,132 @@ không biết icon nào là trường/thư viện/cà phê. Thêm mục "Loại 
 - `cargo build` 0 error; 4 file TSX parse OK.
 - Local DB: `/api/map/pois` không còn category lạ (`wifi_hotspot`→`wifi`,
   `study_space`→`cafe`); `/api/donations/campaigns` trả target 200tr–1,5 tỷ thay vì 0.
+
+## 45. Vòng đời ghép nối + quản trị người dùng (2026-12-08)
+
+Bốn module trước đây chỉ có trạng thái tạo-ban-đầu, không có đường đổi trạng thái —
+luồng nghiệp vụ bị cụt (thẻ hiện mãi "open"/"pending", admin không đổi được vai trò).
+Đợt này nối các luồng đó ở cả BE, BFF và FE.
+
+### 45.1 ImpactMatch — vòng đời nhu cầu
+- **BE** `modules/impact_match.rs`: `PATCH /api/impact-match/needs/{id}/status`
+  body `{status}` với tập `open | matched | funded | closed` (400 nếu lạ). Chỉ
+  người tạo (`created_by`) hoặc staff (`admin|moderator`) mới đổi (403).
+  `DB_INSERT_NEED` giờ ghi tường minh `status='open'` (trước phụ thuộc DEFAULT
+  — production đã có DEFAULT nhưng ghi tường minh an toàn hơn).
+- **BFF** `app/api/impact-match/needs/[id]/status/route.ts` (PATCH); thêm `DELETE`
+  cho `app/api/impact-match/needs/route.ts`.
+- **FE** `src/services/impact-match.service.ts`: `updateNeedStatus`, `deleteNeed`,
+  type `NeedLifecycleStatus`.
+  `app/impact-match/page.tsx`: badge trạng thái trên mỗi thẻ nhu cầu
+  (open=info, matched=warning, funded=success, closed=muted) + select đổi trạng
+  thái (confirm khi `closed`); trạng thái rỗng đổi thành "Chưa có kết quả ghép —
+  bấm Xếp hạng bằng AI"; bỏ bộ lọc `status: 'open'` để thấy cả matched/funded.
+  `app/sponsor/page.tsx`: cột "Trạng thái" + select đổi trạng thái + nút Xoá nhu cầu;
+  tiến độ chiến dịch `target_amount = 0` → "Chưa đặt mục tiêu · Đã nhận X".
+
+### 45.2 Resource Exchange — vòng đời cặp ghép
+- **BE** `modules/resource_exchange.rs`:
+  - `POST /api/resource-exchange/matches` — lưu cặp ghép AI đề xuất thành dòng thật
+    (`pending`), chống nhân bản (cùng cặp còn pending/accepted → trả `existing:true`),
+    verify resource + request tồn tại (NotFound nếu không), bind qua subquery
+    `(SELECT id … WHERE id::text = $n)` thay vì `$n::uuid` (an toàn cả khi cột
+    production là text — §24).
+  - `PATCH /api/resource-exchange/matches/{id}/status` — `pending | accepted |
+    rejected | completed` (400 nếu lạ). Chỉ chủ nguồn lực, chủ yêu cầu hoặc staff
+    (403). `DB_MATCH_OWNERS` join resource/request, dùng `COALESCE(…,'')` vì
+    `created_by` có thể NULL.
+- **BFF** `app/api/resource-exchange/matches/route.ts` (GET/POST) +
+  `app/api/resource-exchange/matches/[id]/status/route.ts` (PATCH).
+- **FE** `src/services/resource-exchange.service.ts`: `getMatches` (chuẩn hoá
+  camelCase→snake_case), `saveMatch`, `updateMatchStatus`, type `SaveMatchPayload`.
+  `app/resource-exchange/page.tsx`: tab "Ghép nối AI" thêm nút **Lưu cặp** trên mỗi
+  kết quả + khối **"Cặp ghép đã lưu"** với badge trạng thái và nút Chấp nhận /
+  Hoàn tất / Từ chối (refetch sau mỗi lần đổi). Trạng thái rỗng nói rõ "bấm Ghép
+  bằng AI".
+
+### 45.3 Admin — vai trò người dùng + duyệt nội dung
+- **BE** `modules/admin.rs`: `PATCH /api/admin/users/{id}` body `{role?, status?}`.
+  `status` dùng đúng đường ban/unban đã có; `role` validate theo **enum thật**
+  (`allowed_roles()` đọc `pg_enum` của `user_role_enum`) — production có thể đã gộp
+  còn 6 vai trò (§37) nên không hard-code được, và nhờ vậy sai vai trò trả 400 rõ
+  thay vì 500 `invalid input value for enum`. Ghi audit log `UPDATE_USER_ROLE` /
+  `UPDATE_USER_STATUS`. Thêm `GET /api/admin/user-roles` để FE biết tập vai trò thật.
+- **BFF** `app/api/admin/users/[id]/route.ts` (GET/PATCH) +
+  `app/api/admin/user-roles/route.ts` (GET).
+- **FE** `src/services/admin.service.ts`: `updateUser`, `getUserRoles`.
+  `app/admin/users/page.tsx`: select Vai trò + Trạng thái mỗi dòng, nút **Lưu**
+  (disabled khi chưa đổi), **confirm bắt buộc khi đổi vai trò** (hành động nhạy
+  cảm) và khi chặn user; danh sách vai trò lấy từ `/api/admin/user-roles`, fallback
+  về bộ 12 tĩnh.
+- `app/admin/content/page.tsx`: sau khi Duyệt/Từ chối, dòng được gỡ khỏi state ngay
+  (phản hồi tức thì) rồi `load()` refetch. (BFF PATCH đã đúng từ trước — chỉ thiếu
+  phản hồi lạc quan.)
+- `app/admin/analytics/page.tsx`: sửa nhãn phụ cho khớp API thật (`users` đếm
+  chưa xoá mềm, `scholarships` chưa xoá mềm — trước ghi "đang hoạt động"/"đang mở"
+  là sai); bỏ `Math.random()` làm React key ở biểu đồ 30 ngày (gây remount mỗi
+  render); thêm nhãn `super_admin`; xử lý 202 (auto-scheduler đang tính) thay vì
+  nuốt thành lỗi.
+
+### 45.4 Community / Scholarship / Teacher
+- **Community** `src/services/community.service.ts`: `createPost` + `addComment`
+  giờ `unwrapApiResponse` — trước đây trả nguyên envelope `{success,data,…}` nên
+  `res.post`/`res.comment` là `undefined`, và bài/bình luận mới **không hiện dù đã
+  gửi thành công**. Hai trang cộng đồng đọc `res.post ?? res` và có nhánh refetch
+  khi server không trả object. Popup chi tiết bài trên `/community` thêm nút thích
+  + link "Mở bài & bình luận"; nút Chia sẻ ở trang chi tiết bài giờ gọi `shareLink`.
+- **Scholarships**: nút "Nộp hồ sơ" mở modal + `applyScholarship` đã hoạt động
+  (không đổi luồng). Sửa hiển thị: `value_amount = 0` → "Theo thông báo chính thức"
+  thay vì "0 USD".
+- **Teacher** `app/teacher/page.tsx`: thêm nút Xoá học liệu (gọi `DELETE
+  /api/library/resources/{id}`) — BE đã có handler nhưng FE chưa có nút; thêm
+  `deleteMaterial` vào `library.service.ts` + nhánh `DELETE` cho BFF
+  `app/api/library/resources/[id]/route.ts`.
+- `components/dashboard/roles/SponsorDashboard.tsx`: panel chiến dịch không còn
+  hiện "0 ₫ / 0 ₫" khi chưa đặt mục tiêu.
+
+### 45.5 Migration
+`backend/src/database/migrations/match_lifecycle.sql` (đã gộp vào cuối
+`all_migrations.sql`): thêm CHECK constraint `sponsor_needs.status` (4 giá trị) và
+`resource_matches.status` (4 giá trị), DEFAULT `id`/`updated_at` cho 2 bảng, index
+`status` + `(resource_id, request_id)`. Idempotent, bọc `DO … EXCEPTION` (production
+đã lệch schema.sql — §41). **Chủ repo phải chạy trên Supabase** (workflow
+`crawl-nightly` chạy `all_migrations.sql` nên cũng tự áp).
+
+### 45.6 Kiểm chứng (local, không runtime)
+- `cargo check --offline` (1.96.0): 0 error, 19 warnings.
+- Parse + type-scan 23 file FE đã sửa: 0 lỗi type thật (chỉ TS2307/TS7026 do thiếu
+  `node_modules` local — môi trường, không phải code). Lỗi TS2741 `DetailPopup`
+  thiếu `children` ở `/community` và `/scholarships` là **có sẵn từ trước**, không
+  do đợt này.
+- `router.rs`: thêm route, không xoá route nào của subagent khác (252 route, +6).
+- Runtime truth vẫn là host sau khi người dùng deploy.
+
+### 45.7 Kiểm chứng runtime thật + 6 bug phát sinh đã sửa (2026-12-08)
+
+Chạy binary Rust trên PostGIS 15 mirror production để test từng luồng mới; lộ 6 lỗi
+mà `cargo check` không bắt được:
+
+| # | Lỗi | Hậu quả nếu không sửa | Fix |
+|---|---|---|---|
+| 1 | `/api/auth/preferences` khai 2 lần (patch + get) — có sẵn từ `8d507b6` | route GET bị ghi đè; tuỳ axum có thể panic lúc khởi động | gộp `get(...).patch(...)` |
+| 2 | `resource_exchange.rs`: `row.get::<i64, usize>(0)` trên `SELECT 1` (INT4) | **panic** `tokio-rt-worker` → 502, save cặp ghép chết | chỉ kiểm `is_some()` trên `fetch_optional` |
+| 3 | 4 chỗ khác cùng pattern `SELECT 1` + `get::<i64>` (`summer`, `community` ×1, `events`, `survey`) | panic tương tự ở đăng ký chiến dịch / thích bài / đăng ký sự kiện / nộp khảo sát | đổi `Option<i64>` → `bool` (`fetch_optional(...).is_some()`) |
+| 4 | `community.rs`: `INSERT INTO posts/comments ... VALUES ($1, $2, ...)` bind text vào cột uuid | 500 `column "author_id" is of type uuid but expression is of type text` — **cả xã hội không đăng được bài** | `$1::uuid, $2::uuid` |
+| 5 | `community.rs::assert_content_approved` fail-closed 503 khi ai-service chết | Render free tier cold start 30–60 s → **không đăng được bài/bình luận nào** | fallback lọc từ khoá (`BLOCKED_KEYWORDS`) + `degraded:true`, chỉ chặn nội dung rõ ràng vi phạm |
+| 6 | `mentor.rs`: bind text vào cột `TIME`/`TIMESTAMPTZ`, `bookings.amount` DECIMAL đọc raw, `mentors.location` không tồn tại | 500 khi thêm lịch rảnh / đặt lịch; `amount` trả binary garbage `\u0000\u0001…` | `::time`, `::timestamptz`, `CAST(amount AS TEXT)`, `to_jsonb(m)->>'location'` |
+
+**Kết quả test trên DB local (0 error):**
+
+| Luồng | Kết quả |
+|---|---|
+| `POST /api/donations` | `payment_status: confirmed`, `receipt_code: EDU-31330000`, amount/target dạng số |
+| share: request → incoming (owner thấy tên) → approve (item `reserved`) → return (item `available`) | tất cả 200; return **trước đây 500** |
+| `POST /api/stem/labs/{id}/book` | ghi DB, `receiptCode: STEM-7F7EF20F`; trùng giờ → **409**; huỷ OK; restart vẫn còn |
+| mentor: `POST /availability` với `08:00` | 200 (trước 400) → slots trả `08:00–10:00`; student đặt → `is_booked:true`; mentor thấy buổi của student; overlap → 409 |
+| `PATCH /impact-match/needs/{id}/status "funded"` | 200 + audit |
+| `POST /resource-exchange/matches` → `PATCH .../accepted` | pending → accepted; lưu lại → `existing:true` |
+| `POST /community/posts` + comment (ai-service tắt) | 200, bài + bình luận hiện ngay (fallback moderation) |
+| `PATCH /admin/users/{id} {"role":"teacher"}` | 200, role đổi; role sai → 400 |
+
+`cargo check` 0 error (21 warning có sẵn) · `py_compile` OK · 23 file TSX parse OK.

@@ -128,16 +128,22 @@ export function SponsorDashboard({ user, variant = "page" }: SponsorDashboardPro
                 nextPanels.campaigns = campaigns.slice(0, 5).map((raw, index) => {
                     const item = (raw ?? {}) as Record<string, unknown>;
                     const current = formatMoney(item.current_amount);
-                    const target = formatMoney(item.target_amount);
+                    // `0` cũng là "chưa đặt mục tiêu" → tránh hiển thị "0 ₫ / 0 ₫".
+                    const targetRaw = Number(item.target_amount);
+                    const target = Number.isFinite(targetRaw) && targetRaw > 0
+                        ? formatMoney(targetRaw)
+                        : undefined;
                     return {
                         id: String(item.id ?? `campaign-${index}`),
                         title: String(item.title ?? "Chiến dịch"),
                         sub:
                             current && target
                                 ? `${current} / ${target}`
-                                : typeof item.address === "string"
-                                    ? item.address
-                                    : undefined,
+                                : current
+                                    ? `Chưa đặt mục tiêu · Đã nhận ${current}`
+                                    : typeof item.address === "string"
+                                        ? item.address
+                                        : undefined,
                     };
                 });
             } else {

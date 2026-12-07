@@ -2,26 +2,25 @@
 //! đăng ký lab mới và đặt lịch mượn thiết bị.
 //!
 //! Mirrors `backend/src/modules/stem/stem.controller.ts` + `stem.service.ts`.
-//! Endpoint đọc là public; `POST /stem/labs` và `POST /stem/labs/:id/book`
-//! tự kiểm JWT.
+//! Endpoint đọc là public; `POST /stem/labs`, `POST /stem/labs/:id/book` và
+//! các endpoint `bookings/*` tự kiểm JWT.
 //!
 //! - `location_point` là `GEOGRAPHY(POINT)` → dùng `ST_DWithin`/`ST_MakePoint`
 //!   như trong `map.rs`.
-//! - Lịch mượn thiết bị được sinh dưới dạng `booking_ID` duy nhất (old service
-//!   làm tương tự) và chống trùng theo cặp người dùng + lab + thiết bị + khung
-//!   giờ (giữ trong bộ nhớ, không ghi DB vì bảng này chưa có trong schema).
+//! - Lịch mượn thiết bị ghi thật vào bảng `stem_lab_bookings` (migration
+//!   `add_stem_lab_bookings.sql`). Trước đây lịch chỉ giữ trong bộ nhớ nên
+//!   container restart là mất sạch và người dùng không xem lại được.
+//! - Chống trùng theo `lab + equipment_name + khung giờ` (mọi người dùng),
+//!   không còn giới hạn trong cùng một người dùng.
 
-use crate::common::auth::{AuthUser, authenticated_user};
+use crate::common::auth::{ensure_admin, authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
-use std::sync::OnceLock;
 use serde::Deserialize;
 use serde_json::Value;
-use std::sync::{Arc, Mutex};
 
 // ---------------------------------------------------------------------------
 // DTO
@@ -49,46 +48,25 @@ pub struct RegisterLab {
     pub longitude: Option<f64>,
 }
 
+/// Body của `POST /api/stem/labs/:id/book`.
+///
+/// FE gửi camelCase (`equipmentName`, `startTime`, `endTime`); alias nhận thêm
+/// snake_case để client khác (script, curl) không bị 422.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookLab {
+    #[serde(alias = "equipment_name")]
     pub equipment_name: String,
+    #[serde(alias = "start_time")]
     pub start_time: String,
+    #[serde(alias = "end_time")]
     pub end_time: String,
+    pub note: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// In-memory booking store (chống trùng; old service sinh booking_id mà không
-// ghi DB).
-// ---------------------------------------------------------------------------
-
-/// `created_at` chỉ ghi khi đặt vé, không đọc (chống trùng bằng `entries`).
-#[allow(dead_code)]
-#[derive(Debug, Clone)]
-struct LabBooking {
-    lab_id: String,
-    user_id: String,
-    equipment: String,
-    start_time: String,
-    end_time: String,
-    created_at: String,
-}
-
-#[derive(Default)]
-struct BookingStore {
-    entries: Vec<LabBooking>,
-}
-
-static BOOKING_STORE: OnceLock<Arc<Mutex<BookingStore>>> = OnceLock::new();
-
-fn booking_store() -> Arc<Mutex<BookingStore>> {
-    BOOKING_STORE
-        .get_or_init(|| Arc::new(Mutex::new(BookingStore::default())))
-        .clone()
-}
-
-fn now_iso() -> String {
-    chrono::Utc::now().to_rfc3339()
+#[derive(Debug, Clone, Deserialize)]
+pub struct BookingStatusForm {
+    pub status: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -131,7 +109,67 @@ SELECT id, name, school_id, CAST(location_point AS TEXT) AS location_point,
 FROM stem_labs WHERE id::text = $1
 "#;
 
+/// Chống trùng thật: bất kỳ lịch nào (của bất kỳ người dùng) cho cùng lab +
+/// cùng thiết bị đang chồng khung giờ và chưa bị huỷ.
+const DB_BOOKING_OVERLAP: &str = r#"
+SELECT 1 FROM stem_lab_bookings
+WHERE lab_id::text = $1
+  AND equipment_name = $2
+  AND status <> 'cancelled'
+  AND start_time < $4
+  AND end_time > $3
+LIMIT 1
+"#;
 
+const DB_INSERT_BOOKING: &str = r#"
+INSERT INTO stem_lab_bookings (lab_id, user_id, equipment_name, start_time,
+                               end_time, status, note, created_at, updated_at)
+VALUES ($1::uuid,$2::uuid,$3,$4,$5,'pending',$6,NOW(),NOW())
+RETURNING id, lab_id, user_id, equipment_name,
+          CAST(start_time AS TEXT) AS start_time,
+          CAST(end_time AS TEXT) AS end_time,
+          status, note,
+          CAST(created_at AS TEXT) AS created_at,
+          CAST(updated_at AS TEXT) AS updated_at
+"#;
+
+const DB_MY_BOOKINGS: &str = r#"
+SELECT b.id, b.lab_id, b.user_id, b.equipment_name,
+       CAST(b.start_time AS TEXT) AS start_time,
+       CAST(b.end_time AS TEXT) AS end_time,
+       b.status, b.note,
+       CAST(b.created_at AS TEXT) AS created_at,
+       CAST(b.updated_at AS TEXT) AS updated_at,
+       l.name AS lab_name
+FROM stem_lab_bookings b
+LEFT JOIN stem_labs l ON l.id::text = b.lab_id::text
+WHERE b.user_id::text = $1
+ORDER BY b.start_time DESC
+"#;
+
+const DB_BOOKING_BY_ID: &str = r#"
+SELECT b.id, b.lab_id, b.user_id, b.equipment_name,
+       CAST(b.start_time AS TEXT) AS start_time,
+       CAST(b.end_time AS TEXT) AS end_time,
+       b.status, b.note,
+       CAST(b.created_at AS TEXT) AS created_at,
+       CAST(b.updated_at AS TEXT) AS updated_at,
+       l.name AS lab_name
+FROM stem_lab_bookings b
+LEFT JOIN stem_labs l ON l.id::text = b.lab_id::text
+WHERE b.id::text = $1
+"#;
+
+const DB_UPDATE_BOOKING_STATUS: &str = r#"
+UPDATE stem_lab_bookings SET status = $1, updated_at = NOW()
+WHERE id::text = $2
+RETURNING id, lab_id, user_id, equipment_name,
+          CAST(start_time AS TEXT) AS start_time,
+          CAST(end_time AS TEXT) AS end_time,
+          status, note,
+          CAST(created_at AS TEXT) AS created_at,
+          CAST(updated_at AS TEXT) AS updated_at
+"#;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -142,6 +180,66 @@ fn equipment_value(equip: Option<Vec<String>>) -> Value {
         v.into_iter().map(|s| serde_json::Value::String(s)).collect()
     )).unwrap_or(serde_json::Value::Array(Vec::new()))
 }
+
+/// Parse một mốc thời gian ISO-8601 (`2026-12-08T09:00:00.000Z`) thành UTC.
+fn parse_ts(s: &str) -> Result<chrono::DateTime<chrono::Utc>, AppError> {
+    let v = s.trim();
+    chrono::DateTime::parse_from_rfc3339(v)
+        .ok()
+        .map(|t| t.with_timezone(&chrono::Utc))
+        .or_else(|| {
+            chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%dT%H:%M:%S")
+                .ok()
+                .map(|t| t.and_utc())
+        })
+        .or_else(|| {
+            chrono::NaiveDateTime::parse_from_str(v, "%Y-%m-%d %H:%M:%S")
+                .ok()
+                .map(|t| t.and_utc())
+        })
+        .ok_or_else(|| {
+            AppError::BadRequest(
+                "startTime/endTime phải là thời gian hợp lệ (ISO-8601).".to_string(),
+            )
+        })
+}
+
+/// Mã ngắn dễ đọc từ UUID: 8 ký tự hex đầu, in hoa.
+fn receipt_code(id: &str) -> String {
+    let short: String = id
+        .chars()
+        .filter(|c| *c != '-')
+        .take(8)
+        .collect::<String>()
+        .to_uppercase();
+    format!("STEM-{short}")
+}
+
+/// Một dòng `stem_lab_bookings` (kèm tên lab) → JSON.
+fn booking_to_json(row: &sqlx::postgres::PgRow) -> Value {
+    let id = crate::db::text(&row, "id");
+    let code = receipt_code(&id);
+    serde_json::json!({
+        "id": id,
+        "bookingId": id,
+        "booking_id": id,
+        "receiptCode": code,
+        "receipt_code": code,
+        "labId": crate::db::text(&row, "lab_id"),
+        "labName": crate::db::opt_text(&row, "lab_name"),
+        "userId": crate::db::text(&row, "user_id"),
+        "equipmentName": crate::db::text(&row, "equipment_name"),
+        "startTime": crate::db::text(&row, "start_time"),
+        "endTime": crate::db::text(&row, "end_time"),
+        "status": crate::db::text(&row, "status"),
+        "note": crate::db::opt_text(&row, "note"),
+        "createdAt": crate::db::text(&row, "created_at"),
+        "updatedAt": crate::db::text(&row, "updated_at"),
+    })
+}
+
+/// Trạng thái hợp lệ của một lịch đặt thiết bị.
+const BOOKING_STATUSES: [&str; 4] = ["pending", "confirmed", "completed", "cancelled"];
 
 // ---------------------------------------------------------------------------
 // Handlers
@@ -157,6 +255,8 @@ pub async fn get_module_info() -> Result<Json<ApiResponse<Value>>, AppError> {
             serde_json::json!({"method": "GET", "path": "/api/stem/labs/nearby", "description": "Tìm phòng lab gần nhất"}),
             serde_json::json!({"method": "POST", "path": "/api/stem/labs", "description": "Đăng ký phòng lab mới"}),
             serde_json::json!({"method": "POST", "path": "/api/stem/labs/:id/book", "description": "Đặt lịch mượn thiết bị"}),
+            serde_json::json!({"method": "GET", "path": "/api/stem/bookings/me", "description": "Lịch đặt thiết bị của tôi"}),
+            serde_json::json!({"method": "PATCH", "path": "/api/stem/bookings/:id/status", "description": "Đổi trạng thái lịch đặt"}),
         ],
     }))))
 }
@@ -247,7 +347,8 @@ RETURNING id
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id") }))))
 }
 
-/// `POST /api/stem/labs/:id/book` — đặt lịch mượn thiết bị (chống trùng).
+/// `POST /api/stem/labs/:id/book` — đặt lịch mượn thiết bị, ghi vào DB và
+/// chống trùng trên toàn bộ lịch (mọi người dùng) cho cùng lab + thiết bị.
 pub async fn book_lab(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -255,6 +356,10 @@ pub async fn book_lab(
     Json(body): Json<BookLab>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
+
+    if body.equipment_name.trim().is_empty() {
+        return Err(AppError::BadRequest("equipmentName là bắt buộc.".to_string()));
+    }
 
     let lab = crate::db::query(DB_LAB_BY_ID)
         .bind(id.as_str())
@@ -271,49 +376,129 @@ pub async fn book_lab(
         return Err(AppError::Conflict("Phòng lab này hiện không nhận đặt lịch.".to_string()));
     }
 
-    let start = body.start_time.trim();
-    let end = body.end_time.trim();
-    if start.is_empty() || end.is_empty() || start >= end {
-        return Err(AppError::BadRequest("startTime và endTime hợp lệ (startTime < endTime) là bắt buộc.".to_string()));
+    let start = parse_ts(&body.start_time)?;
+    let end = parse_ts(&body.end_time)?;
+    if end <= start {
+        return Err(AppError::BadRequest(
+            "startTime và endTime hợp lệ (startTime < endTime) là bắt buộc.".to_string(),
+        ));
+    }
+    if start < chrono::Utc::now() - chrono::Duration::minutes(5) {
+        return Err(AppError::BadRequest(
+            "Thời gian đặt phải ở hiện tại hoặc tương lai.".to_string(),
+        ));
     }
 
-    // chống trùng: cùng người dùng + lab + thiết bị + khung giờ trùng lặp
-    let store = booking_store();
-    let mut locked = store.lock().unwrap();
-    let conflict = locked.entries.iter().any(|b| {
-        b.lab_id == id && b.user_id == user.id && b.equipment == body.equipment_name
-            && !(b.end_time.as_str() <= start || b.start_time.as_str() >= end)
-    });
-    if conflict {
+    let equipment = body.equipment_name.trim();
+
+    let conflict = crate::db::query(DB_BOOKING_OVERLAP)
+        .bind(id.as_str())
+        .bind(equipment)
+        .bind(start)
+        .bind(end)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to check booking overlap: {e}")))?;
+
+    if conflict.is_some() {
         return Err(AppError::Conflict(
             "Thiết bị này đã có người đặt trong khung giờ bạn chọn!".to_string(),
         ));
     }
 
-    let booking_id = format!(
-        "STEM-BKG-{}-{}-{}",
-        &id[..std::cmp::min(8, id.len())].to_uppercase(),
-        &user.id[..std::cmp::min(8, user.id.len())].to_uppercase(),
-        chrono::Utc::now().timestamp_millis(),
-    );
+    let saved = crate::db::query(DB_INSERT_BOOKING)
+        .bind(id.as_str())
+        .bind(user.id.as_str())
+        .bind(equipment)
+        .bind(start)
+        .bind(end)
+        .bind(body.note.as_deref())
+        .fetch_one(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to create stem booking: {e}")))?;
 
-    locked.entries.push(LabBooking {
-        lab_id: id.clone(),
-        user_id: user.id.clone(),
-        equipment: body.equipment_name.clone(),
-        start_time: start.to_string(),
-        end_time: end.to_string(),
-        created_at: now_iso(),
-    });
+    let mut value = booking_to_json(&saved);
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("success".to_string(), serde_json::Value::Bool(true));
+        if let Some(name) = crate::db::opt_text(&lab, "name") {
+            obj.insert("labName".to_string(), serde_json::Value::String(name));
+        }
+        obj.insert(
+            "message".to_string(),
+            serde_json::Value::String(format!(
+                "Đặt mượn thiết bị {} thành công từ {} đến {}.",
+                equipment,
+                start.to_rfc3339(),
+                end.to_rfc3339(),
+            )),
+        );
+    }
 
+    Ok(Json(ApiResponse::ok(value)))
+}
+
+/// `GET /api/stem/bookings/me` — lịch đặt thiết bị của người dùng hiện tại.
+pub async fn get_my_bookings(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let rows = crate::db::query(DB_MY_BOOKINGS)
+        .bind(user.id.as_str())
+        .fetch_all(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to read stem bookings: {e}")))?;
+
+    let bookings: Vec<Value> = rows.iter().map(booking_to_json).collect();
     Ok(Json(ApiResponse::ok(serde_json::json!({
-        "success": true,
-        "booking_id": booking_id,
-        "equipment": body.equipment_name,
-        "start_time": start,
-        "end_time": end,
-        "message": format!("Đặt mượn thiết bị {} thành công từ {} đến {}.", body.equipment_name, start, end),
+        "total": bookings.len() as i64,
+        "bookings": bookings,
     }))))
+}
+
+/// `PATCH /api/stem/bookings/:id/status` — đổi trạng thái lịch đặt (người đặt
+/// hoặc admin/moderator).
+pub async fn update_booking_status(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+    Json(form): Json<BookingStatusForm>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let status = form.status.trim().to_lowercase();
+    if !BOOKING_STATUSES.contains(&status.as_str()) {
+        return Err(AppError::BadRequest(format!(
+            "Trạng thái không hợp lệ. Chỉ nhận: {}.",
+            BOOKING_STATUSES.join(", ")
+        )));
+    }
+
+    let row = crate::db::query(DB_BOOKING_BY_ID)
+        .bind(id.as_str())
+        .fetch_optional(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to read stem booking: {e}")))?;
+
+    let row = match row {
+        Some(r) => r,
+        None => return Err(AppError::NotFound("Không tìm thấy lịch đặt.".to_string())),
+    };
+
+    let owner_id = crate::db::text(&row, "user_id");
+    if owner_id != user.id {
+        ensure_admin(&user)?;
+    }
+
+    let updated = crate::db::query(DB_UPDATE_BOOKING_STATUS)
+        .bind(&status)
+        .bind(id.as_str())
+        .fetch_one(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to update stem booking: {e}")))?;
+
+    Ok(Json(ApiResponse::ok(booking_to_json(&updated))))
 }
 
 fn row_to_lab_json(row: &sqlx::postgres::PgRow) -> Value {

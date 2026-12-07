@@ -13,6 +13,7 @@ export default function JobDetailPage() {
     const [loading, setLoading] = useState(true);
     const [applying, setApplying] = useState(false);
     const [applied, setApplied] = useState(false);
+    const [applicationCode, setApplicationCode] = useState('');
     const [coverLetter, setCoverLetter] = useState('');
     const [cvFile, setCvFile] = useState<File | null>(null);
     const [showApplyModal, setShowApplyModal] = useState(false);
@@ -45,31 +46,33 @@ export default function JobDetailPage() {
                 const { url } = await careerService.uploadResume(cvFile);
                 resume_url = url;
             }
-            await careerService.applyToJob({
+            const result = await careerService.applyToJob({
                 job_id: job.id,
                 cover_letter: coverLetter,
                 resume_url: resume_url
             });
+            const resultId = result?.id ? String(result.id) : '';
+            setApplicationCode(resultId ? resultId.slice(0, 8).toUpperCase() : '');
             setApplied(true);
             setShowApplyModal(false);
-            toast.success('Application submitted successfully!');
+            toast.success('Đã gửi hồ sơ ứng tuyển. Nhà tuyển dụng sẽ liên hệ nếu phù hợp.');
         }
-        catch (err) {
-            toast.error('Failed to submit application. Please try again.');
+        catch (err: any) {
+            toast.error(err?.message || 'Không gửi được hồ sơ ứng tuyển. Vui lòng thử lại.');
         }
         finally {
             setApplying(false);
         }
     };
     if (loading)
-        return <div className="text-foreground text-center mt-20">Loading opportunity details...</div>;
+        return <div className="text-foreground text-center mt-20">Đang tải thông tin việc làm...</div>;
     if (!job)
-        return <div className="text-foreground text-center mt-20">Opportunity not found.</div>;
+        return <div className="text-foreground text-center mt-20">Không tìm thấy việc làm này.</div>;
     return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
       <div className="w-full mx-auto space-y-8">
 
         <Link href="/career/jobs" className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors mb-4">
-            <ArrowLeft size={16}/> Back to Search
+            <ArrowLeft size={16}/> Quay lại danh sách việc làm
         </Link>
 
         <header className="bg-card border border-border p-8 rounded-xl space-y-6">
@@ -109,7 +112,7 @@ export default function JobDetailPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="md:col-span-2 space-y-8">
                 <section className="bg-card/50 border border-border p-8 rounded-xl space-y-4">
-                    <h2 className="text-xl font-bold border-b border-border pb-2">Description</h2>
+                    <h2 className="text-xl font-bold border-b border-border pb-2">Mô tả công việc</h2>
                     <p className="text-muted-foreground/60 leading-relaxed whitespace-pre-wrap">{job.description}</p>
                 </section>
 
@@ -129,17 +132,23 @@ export default function JobDetailPage() {
                         <p className="text-xs text-muted-foreground/60">
                             Gửi hồ sơ ứng tuyển cùng CV và thư giới thiệu.
                         </p>
-                        <button onClick={() => setShowApplyModal(true)} className="w-full bg-primary hover:bg-primary py-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98]">
+                        <button onClick={() => setShowApplyModal(true)} className="w-full bg-primary hover:bg-primary/90 py-4 rounded-lg font-semibold text-primary-foreground flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98]">
                             <Send size={18}/> Nộp hồ sơ ứng tuyển
                         </button>
                     </aside>) : (<aside className="bg-secondary border border-border p-8 rounded-xl space-y-4 text-center">
                         <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center mx-auto mb-4">
                             <CheckCircle2 size={32} className="text-success"/>
                         </div>
-                        <h2 className="text-2xl font-semibold text-foreground">Applied Successfully!</h2>
-                        <p className="text-muted-foreground/60 text-sm">Your application has been sent to {job.company_name}. You can track its status in your dashboard.</p>
+                        <h2 className="text-2xl font-semibold text-foreground">Đã gửi hồ sơ ứng tuyển</h2>
+                        <p className="text-muted-foreground/60 text-sm">Hồ sơ của bạn đã được gửi tới {job.company_name || 'nhà tuyển dụng'}. Bạn có thể theo dõi trạng thái trong trang hồ sơ cá nhân.</p>
+                        {applicationCode && (
+                            <p className="text-xs text-muted-foreground/60">
+                                Mã hồ sơ: <span className="font-mono font-bold text-foreground">{applicationCode}</span>
+                            </p>
+                        )}
+                        <p className="text-[11px] text-muted-foreground/70">Nếu nhà tuyển dụng thấy phù hợp, họ sẽ liên hệ với bạn qua thông tin trong hồ sơ EduMap.</p>
                         <Link href="/career/jobs" className="block w-full bg-card py-3 rounded-xl font-bold mt-4">
-                            Back to Search
+                            Quay lại danh sách việc làm
                         </Link>
                     </aside>)}
 
@@ -168,7 +177,7 @@ export default function JobDetailPage() {
                   <label className="block text-xs font-bold text-muted-foreground/60 uppercase tracking-widest mb-2">
                     Thư giới thiệu (Cover Letter)
                   </label>
-                  <textarea placeholder="Introduce yourself briefly..." className="w-full bg-card/40 border border-border rounded-xl p-4 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[120px]" value={coverLetter} onChange={e => setCoverLetter(e.target.value)} disabled={applying}/>
+                  <textarea placeholder="Giới thiệu ngắn gọn về bản thân..." className="w-full bg-card/40 border border-border rounded-xl p-4 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[120px]" value={coverLetter} onChange={e => setCoverLetter(e.target.value)} disabled={applying}/>
                 </div>
 
                 <div>
@@ -186,8 +195,8 @@ export default function JobDetailPage() {
                   </div>
                 </div>
 
-                <button type="submit" disabled={applying} className="w-full bg-primary hover:bg-primary py-4 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98] disabled:opacity-50">
-                  {applying ? "Submitting..." : <><Send size={18}/> Send Application</>}
+                <button type="submit" disabled={applying} className="w-full bg-primary hover:bg-primary/90 py-4 rounded-lg font-semibold text-primary-foreground flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98] disabled:opacity-50">
+                  {applying ? "Đang gửi..." : <><Send size={18}/> Gửi hồ sơ</>}
                 </button>
               </form>
             </div>

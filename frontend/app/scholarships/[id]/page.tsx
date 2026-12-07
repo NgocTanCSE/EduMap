@@ -186,7 +186,9 @@ export default function ScholarshipDetailPage({ params }: {
             <div className="flex flex-wrap gap-4 text-sm text-muted-foreground/60 pt-4 border-t border-border">
               <span className="flex items-center gap-2">
                 <DollarSign className="w-4 h-4 text-accent"/>
-                {Number(scholarship.value_amount).toLocaleString()} USD
+                {Number(scholarship.value_amount) > 0
+                  ? `${Number(scholarship.value_amount).toLocaleString('vi-VN')} USD`
+                  : 'Theo thông báo chính thức'}
               </span>
               <span className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-muted-foreground"/>

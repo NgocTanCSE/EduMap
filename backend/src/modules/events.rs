@@ -549,15 +549,15 @@ pub async fn register_event(
         }
     };
 
-    let duplicate: Option<i64> = crate::db::query(DB_DOUBLE_REGISTRATION)
+    let duplicate = crate::db::query(DB_DOUBLE_REGISTRATION)
         .bind(&id)
         .bind(&user.id)
         .fetch_optional(&mut *tx)
         .await
         .map_err(AppError::from)?
-        .map(|row| row.get::<i64, usize>(0));
+        .is_some();
 
-    if duplicate.is_some() {
+    if duplicate {
         let _ = tx.rollback().await;
         return Err(AppError::BadRequest(
             "Bạn đã đăng ký tham gia sự kiện này rồi!".to_string(),

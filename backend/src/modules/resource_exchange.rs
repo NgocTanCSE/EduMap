@@ -89,6 +89,24 @@ pub struct ResourceMatchRank {
     pub limit: Option<i64>,
 }
 
+/// `PATCH /api/resource-exchange/matches/{id}/status` (dưới JWT) — đổi trạng
+/// thái một cặp ghép: `pending | accepted | rejected | completed`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateMatchStatusForm {
+    pub status: String,
+}
+
+/// `POST /api/resource-exchange/matches` (dưới JWT) — lưu một cặp ghép do AI
+/// đề xuất để có dòng thật mà đổi trạng thái.
+#[derive(Debug, Clone, Deserialize)]
+pub struct CreateResourceMatchForm {
+    pub resource_id: String,
+    pub request_id: String,
+    pub match_score: Option<f64>,
+    pub explanation: Option<String>,
+    pub scheduled_pickup: Option<String>,
+}
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -123,6 +141,11 @@ impl Pagination for ResourceRequestQuery {
 
 fn sql_text(value: &str) -> String {
     value.replace('\'', "''")
+}
+
+/// `Some("  ")` → `None` (tránh bind chuỗi rỗng vào cột timestamptz).
+fn blank_to_none(value: &Option<String>) -> Option<&str> {
+    value.as_deref().map(str::trim).filter(|v| !v.is_empty())
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +205,25 @@ FROM resource_matches
 "#;
 
 const DB_COUNT_MATCHES: &str = r#"SELECT COUNT(*) AS c FROM resource_matches"#;
+
+/// Lấy cặp ghép kèm chủ sở hữu resource/request để kiểm quyền.
+/// `rs.created_by` / `rq.created_by` có thể NULL → dùng `opt_text`.
+const DB_MATCH_OWNERS: &str = r#"
+SELECT CAST(m.id AS TEXT) AS id,
+       COALESCE(CAST(rs.created_by AS TEXT), '') AS resource_owner,
+       COALESCE(CAST(rq.created_by AS TEXT), '') AS request_owner
+FROM resource_matches m
+LEFT JOIN resources rs ON rs.id::text = m.resource_id::text
+LEFT JOIN resource_requests rq ON rq.id::text = m.request_id::text
+WHERE m.id::text = $1
+"#;
+
+const DB_UPDATE_MATCH_STATUS: &str = r#"
+UPDATE resource_matches
+SET status = $1, updated_at = NOW()
+WHERE id::text = $2
+RETURNING CAST(id AS TEXT) AS id, status, CAST(updated_at AS TEXT) AS updated_at
+"#;
 
 // ---------------------------------------------------------------------------
 // Handlers (resources)
@@ -446,6 +488,143 @@ pub async fn get_resource_matches(
         .await
         .map_err(|e| AppError::Internal(format!("failed to count matches: {e}")))?;
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
+}
+
+/// `POST /api/resource-exchange/matches` (dưới JWT) — lưu một cặp ghép được đề
+/// xuất để bắt đầu vòng đời (pending → accepted → completed / rejected).
+///
+/// Cặp do ai-service xếp hạng chỉ là đề xuất trong bộ nhớ; muốn Chấp nhận /
+/// Từ chối / Hoàn tất thì phải có dòng `resource_matches` thật.
+pub async fn create_resource_match(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Json(body): Json<CreateResourceMatchForm>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    if body.resource_id.trim().is_empty() || body.request_id.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "Thiếu nguồn lực hoặc yêu cầu để ghép.".to_string(),
+        ));
+    }
+
+    // Cặp phải trỏ tới dòng thật — nếu không, INSERT tạo ra match mồ côi.
+    // `SELECT 1` trả INT4 — không dùng `row.get::<i64, _>` (panic khi drift kiểu,
+    // §24). Chỉ cần biết có dòng hay không.
+    let exists = crate::db::query(
+        "SELECT 1 FROM resources rs, resource_requests rq \
+         WHERE rs.id::text = $1 AND rq.id::text = $2 LIMIT 1",
+    )
+    .bind(body.resource_id.trim())
+    .bind(body.request_id.trim())
+    .fetch_optional(pool.db())
+    .await
+    .map_err(|e| AppError::Internal(format!("failed to verify pair: {e}")))?;
+    if exists.is_none() {
+        return Err(AppError::NotFound(
+            "Nguồn lực hoặc yêu cầu không tồn tại.".to_string(),
+        ));
+    }
+
+    // Chống nhân bản: cùng cặp còn pending/accepted thì trả lại dòng cũ.
+    // So sánh id dạng ::text (§24 drift Postgres uuid ↔ text).
+    if let Some(existing) = crate::db::query(
+        "SELECT CAST(id AS TEXT) AS id, status FROM resource_matches \
+         WHERE resource_id::text = $1 AND request_id::text = $2 \
+           AND status IN ('pending','accepted') ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(body.resource_id.trim())
+    .bind(body.request_id.trim())
+    .fetch_optional(pool.db())
+    .await
+    .map_err(|e| AppError::Internal(format!("failed to check existing match: {e}")))?
+    {
+        return Ok(Json(ApiResponse::ok(serde_json::json!({
+            "id": crate::db::text(&existing, "id"),
+            "status": crate::db::text(&existing, "status"),
+            "existing": true,
+            "message": "Cặp ghép này đã được lưu trước đó.",
+        }))));
+    }
+
+    let row = crate::db::query(
+        "INSERT INTO resource_matches \
+            (resource_id, request_id, match_score, explanation, status, scheduled_pickup, created_by, created_at, updated_at) \
+         VALUES ((SELECT id FROM resources WHERE id::text = $1 LIMIT 1), \
+                 (SELECT id FROM resource_requests WHERE id::text = $2 LIMIT 1), \
+                 $3, $4, 'pending', $5::timestamptz, \
+                 (SELECT id FROM users WHERE id::text = $6 LIMIT 1), NOW(), NOW()) \
+         RETURNING CAST(id AS TEXT) AS id, status",
+    )
+    .bind(body.resource_id.trim())
+    .bind(body.request_id.trim())
+    .bind(body.match_score.unwrap_or(0.0))
+    .bind(body.explanation.as_deref())
+    .bind(blank_to_none(&body.scheduled_pickup))
+    .bind(user.id.as_str())
+    .fetch_one(pool.db())
+    .await
+    .map_err(|e| AppError::Internal(format!("failed to create match: {e}")))?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": crate::db::text(&row, "id"),
+        "status": crate::db::text(&row, "status"),
+        "existing": false,
+        "message": "Đã lưu cặp ghép.",
+    }))))
+}
+
+/// `PATCH /api/resource-exchange/matches/{id}/status` — đổi trạng thái cặp ghép.
+/// Chỉ chủ nguồn lực, chủ yêu cầu hoặc staff mới được đổi.
+pub async fn update_match_status(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+    Json(form): Json<UpdateMatchStatusForm>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let status = form.status.trim().to_lowercase();
+    if !matches!(
+        status.as_str(),
+        "pending" | "accepted" | "rejected" | "completed"
+    ) {
+        return Err(AppError::BadRequest(
+            "Trạng thái không hợp lệ (pending | accepted | rejected | completed).".to_string(),
+        ));
+    }
+
+    let row = crate::db::query(DB_MATCH_OWNERS)
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to read match: {e}")))?
+        .ok_or_else(|| AppError::NotFound("Cặp ghép không tồn tại".to_string()))?;
+
+    let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
+    if !is_staff {
+        let resource_owner = crate::db::text(&row, "resource_owner");
+        let request_owner = crate::db::text(&row, "request_owner");
+        if resource_owner != user.id && request_owner != user.id {
+            return Err(AppError::Forbidden(
+                "Chỉ bên cung cấp hoặc bên nhận của cặp ghép mới đổi được trạng thái.".to_string(),
+            ));
+        }
+    }
+
+    let updated = crate::db::query(DB_UPDATE_MATCH_STATUS)
+        .bind(&status)
+        .bind(&id)
+        .fetch_one(pool.db())
+        .await
+        .map_err(|e| AppError::Internal(format!("failed to update match: {e}")))?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": crate::db::text(&updated, "id"),
+        "status": crate::db::text(&updated, "status"),
+        "updated_at": crate::db::text(&updated, "updated_at"),
+        "message": "Đã cập nhật trạng thái cặp ghép.",
+    }))))
 }
 
 /// `POST /api/resource-exchange/match` — ghép cung–cầu bằng AI (pre-filter +

@@ -96,6 +96,8 @@ export default function AdminContentPage() {
                 body: JSON.stringify({ status }),
             });
             toast.success(status === "active" ? "Đã duyệt nội dung." : "Đã từ chối nội dung.");
+            // Đánh dấu dòng đang xử lý để người dùng thấy phản hồi ngay, rồi refetch.
+            setRows(prev => ({ ...prev, [kind]: (prev[kind] ?? []).filter(r => r.id !== id) }));
             await load();
         }
         catch (err) {

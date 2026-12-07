@@ -21,6 +21,17 @@ export interface BorrowRequest {
     createdAt?: string;
     item: SharedItem;
 }
+export interface IncomingBorrowRequest {
+    id: string;
+    itemId?: string;
+    itemName?: string;
+    category?: string;
+    requesterId?: string;
+    requesterName: string;
+    message?: string;
+    status: string;
+    createdAt?: string;
+}
 class ShareService {
     private readonly API_URL = '/api/share';
     async createItem(name: string, description: string, category: string, lat?: number, lng?: number, address?: string): Promise<any> {
@@ -93,6 +104,66 @@ class ShareService {
             if (!response.ok)
                 throw new Error('Không thể tải danh sách yêu cầu');
             return unwrapApiResponse<any>(await response.json());
+        }
+        catch (error) {
+            console.error(error);
+            throw error;
+        }
+    }
+    async getIncomingRequests(): Promise<IncomingBorrowRequest[]> {
+        const token = authService.getAccessToken();
+        if (!token)
+            throw new Error('Vui lòng đăng nhập');
+        try {
+            const response = await fetchWithRetry(`${this.API_URL}/incoming-requests`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!response.ok)
+                throw new Error('Không thể tải yêu cầu mượn tới bạn');
+            const payload = unwrapApiResponse<any>(await response.json());
+            return Array.isArray(payload) ? payload : (payload?.items ?? []);
+        }
+        catch (error) {
+            console.error(error);
+            throw error;
+        }
+    }
+    async updateRequestStatus(id: string, status: 'approved' | 'rejected'): Promise<any> {
+        const token = authService.getAccessToken();
+        if (!token)
+            throw new Error('Vui lòng đăng nhập');
+        try {
+            const response = await fetchWithRetry(`${this.API_URL}/requests/${id}/status`, {
+                method: 'PATCH',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ status }),
+            });
+            const data = await response.json();
+            if (!response.ok)
+                throw new Error(data.message || 'Không cập nhật được yêu cầu mượn');
+            return unwrapApiResponse(data);
+        }
+        catch (error) {
+            console.error(error);
+            throw error;
+        }
+    }
+    async returnItem(itemId: string): Promise<any> {
+        const token = authService.getAccessToken();
+        if (!token)
+            throw new Error('Vui lòng đăng nhập');
+        try {
+            const response = await fetchWithRetry(`${this.API_URL}/items/${itemId}/return`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+            });
+            const data = await response.json();
+            if (!response.ok)
+                throw new Error(data.message || 'Không xác nhận được việc nhận lại đồ');
+            return unwrapApiResponse(data);
         }
         catch (error) {
             console.error(error);

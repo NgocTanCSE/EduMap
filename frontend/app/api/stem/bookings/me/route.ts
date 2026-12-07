@@ -1,0 +1,22 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getBackendUrl } from '@/src/lib/api-config';
+import { unwrapApiResponse } from '@/src/lib/api-utils';
+export async function GET(req: NextRequest) {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+        return NextResponse.json({ message: 'Vui lòng đăng nhập để xem lịch đặt' }, { status: 401 });
+    }
+    try {
+        const response = await fetch(`${getBackendUrl()}/stem/bookings/me`, {
+            headers: { 'Authorization': authHeader },
+            cache: 'no-store',
+        });
+        const data = await response.json().catch(() => ({}));
+        return NextResponse.json(unwrapApiResponse(data), { status: response.status });
+    }
+    catch (error) {
+        console.error('API Route Error:', error);
+        return NextResponse.json({ message: 'Lỗi kết nối tới dịch vụ STEM' }, { status: 500 });
+    }
+}
+export const dynamic = 'force-dynamic';

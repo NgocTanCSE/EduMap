@@ -1,12 +1,12 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Atom, MapPin, MonitorSmartphone, Calendar, Loader2, RefreshCw, AlertCircle, Search, ShieldCheck, CheckCircle2, X } from "lucide-react";
+import { Atom, MapPin, MonitorSmartphone, Calendar, Loader2, RefreshCw, AlertCircle, Search, ShieldCheck, CheckCircle2, X, Clock } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { Marker, Popup, Tooltip, Circle, useMap } from "react-leaflet";
 import type { ToolPanelProps, ToolOverlayProps } from "./types";
 import { createPinIcon } from "../PinTheme";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
-import { stemService, StemLab } from "@/src/services/stem.service";
+import { stemService, StemLab, StemBooking } from "@/src/services/stem.service";
 import { authService } from "@/src/services/auth.service";
 let mapRef: any = null;
 function MapBridge() {
@@ -67,6 +67,8 @@ function labCoords(lab: StemLab): [number, number] | null {
 }
 function StemPanel({ result, onResult, loading, setLoading, error, setError, active }: ToolPanelProps) {
     const [labs, setLabs] = useState<StemLab[]>([]);
+    const [bookings, setBookings] = useState<StemBooking[]>([]);
+    const [bookingsLoading, setBookingsLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [bookingLab, setBookingLab] = useState<StemLab | null>(null);
     const [equipment, setEquipment] = useState("");
@@ -74,6 +76,7 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
     const [time, setTime] = useState("");
     const [duration, setDuration] = useState("2");
     const [booking, setBooking] = useState(false);
+    const [showBookings, setShowBookings] = useState(true);
     const [visibleCount, setVisibleCount] = useState(30);
     const fetchLabs = useCallback(async () => {
         try {
@@ -98,11 +101,33 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
             setLoading(false);
         }
     }, [setLoading, setError, onResult]);
+    const fetchBookings = useCallback(async () => {
+        if (!authService.isLoggedIn()) {
+            setBookings([]);
+            return;
+        }
+        try {
+            setBookingsLoading(true);
+            const list = await stemService.getMyBookings();
+            setBookings(list);
+        }
+        catch {
+            setBookings([]);
+        }
+        finally {
+            setBookingsLoading(false);
+        }
+    }, []);
     useEffect(() => {
         if (!active || result !== null)
             return;
         void fetchLabs();
     }, [active]);
+    useEffect(() => {
+        if (!active)
+            return;
+        void fetchBookings();
+    }, [active, fetchBookings]);
     const filtered = useMemo(() => labs.filter((lab) => (lab.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
         (lab.address || "").toLowerCase().includes(searchTerm.toLowerCase())), [labs, searchTerm]);
     useEffect(() => {
@@ -135,8 +160,10 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
         try {
             setBooking(true);
             const res = await stemService.bookEquipment(bookingLab.id, equipment, start.toISOString(), end.toISOString());
-            toast.success(`Đặt thành công! Mã: ${res.booking_id}`);
+            toast.success(`Đặt thành công! Mã: ${res.receiptCode || res.booking_id || res.id}`);
             setBookingLab(null);
+            await fetchBookings();
+            setShowBookings(true);
         }
         catch (err: any) {
             toast.error(err?.message || "Đặt thiết bị thất bại");
@@ -145,9 +172,34 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
             setBooking(false);
         }
     };
+    const cancelBooking = async (id: string) => {
+        try {
+            await stemService.updateBookingStatus(id, "cancelled");
+            toast.success("Đã huỷ lịch đặt.");
+            await fetchBookings();
+        }
+        catch (err: any) {
+            toast.error(err?.message || "Không huỷ được lịch đặt");
+        }
+    };
     if (!active)
         return null;
     const visibleLabs = filtered.slice(0, visibleCount);
+    const activeBookings = bookings.filter((b) => b.status !== "cancelled" && b.status !== "completed");
+    const pastBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "completed");
+    const STATUS_LABELS: Record<string, string> = {
+        pending: "Chờ xác nhận",
+        confirmed: "Đã xác nhận",
+        completed: "Đã hoàn thành",
+        cancelled: "Đã huỷ",
+        no_show: "Vắng mặt",
+    };
+    const fmtTime = (iso?: string | null) => {
+        if (!iso)
+            return "—";
+        const d = new Date(iso);
+        return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    };
     return (<div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -162,6 +214,46 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
         <Search className="absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground"/>
         <input type="text" placeholder="Tìm phòng lab, địa chỉ..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2 text-xs outline-none focus:border-primary"/>
       </div>
+
+      {authService.isLoggedIn() && bookings.length > 0 && (<div className="rounded-lg border border-border">
+          <button type="button" onClick={() => setShowBookings((v) => !v)} className="flex w-full items-center justify-between px-2.5 py-2 text-xs font-medium text-foreground hover:bg-muted/40">
+            <span className="flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5 text-primary"/> Lịch đã đặt
+              <span className="rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">{bookings.length}</span>
+            </span>
+            {bookingsLoading ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground"/> : <span className="text-[10px] text-muted-foreground">{showBookings ? "Ẩn" : "Hiện"}</span>}
+          </button>
+          {showBookings && (<div className="space-y-1.5 border-t border-border p-2">
+              {activeBookings.map((b) => (<div key={b.id} className="rounded-md border border-border bg-muted/20 p-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-foreground">{b.equipmentName}</p>
+                      <p className="truncate text-[10px] text-muted-foreground">{b.labName || b.labId}</p>
+                    </div>
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${b.status === "confirmed" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
+                      {STATUS_LABELS[b.status] || b.status}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Clock className="h-2.5 w-2.5"/>{fmtTime(b.startTime)} → {fmtTime(b.endTime)}</p>
+                    <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[9px] font-semibold text-foreground/70">{b.receiptCode}</span>
+                  </div>
+                  {b.status !== "cancelled" && (<button type="button" onClick={() => cancelBooking(b.id)} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-md border border-destructive/40 py-1 text-[10px] font-medium text-destructive hover:bg-destructive/10">
+                      <X className="h-2.5 w-2.5"/> Huỷ lịch
+                    </button>)}
+                </div>))}
+              {activeBookings.length === 0 && <p className="py-1 text-center text-[10px] text-muted-foreground/60">Không có lịch đặt sắp tới.</p>}
+              {pastBookings.length > 0 && (<details className="text-[10px] text-muted-foreground">
+                  <summary className="cursor-pointer select-none py-1">Đã kết thúc / đã huỷ ({pastBookings.length})</summary>
+                  <div className="mt-1 space-y-1">
+                    {pastBookings.slice(0, 20).map((b) => (<div key={b.id} className="flex items-center justify-between gap-2 rounded border border-border/60 px-2 py-1">
+                        <span className="truncate">{b.equipmentName} · {b.labName || b.labId}</span>
+                        <span className={`shrink-0 ${b.status === "cancelled" ? "text-destructive" : "text-success"}`}>{STATUS_LABELS[b.status] || b.status}</span>
+                      </div>))}
+                  </div>
+                </details>)}
+            </div>)}
+        </div>)}
 
       {bookingLab ? (<div className="card-surface p-3">
           <div className="mb-2 flex items-start justify-between gap-2">

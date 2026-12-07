@@ -214,5 +214,62 @@ class ResourceExchangeService {
         const qs = refresh ? '?refresh=true' : '';
         return this.fetchWithAuth(`${API_BASE_URL}/cached-matches${qs}`);
     }
+    /** `GET /api/resource-exchange/matches` — các cặp ghép đã lưu (vòng đời thật). */
+    async getMatches(params?: {
+        resource_id?: string;
+        request_id?: string;
+        status?: MatchStatus;
+    }): Promise<{
+        items: ResourceMatch[];
+        total: number;
+    }> {
+        const qs = new URLSearchParams();
+        if (params?.resource_id)
+            qs.append("resource_id", params.resource_id);
+        if (params?.request_id)
+            qs.append("request_id", params.request_id);
+        if (params?.status)
+            qs.append("status", params.status);
+        const query = qs.toString();
+        const url = query ? `${API_BASE_URL}/matches?${query}` : `${API_BASE_URL}/matches`;
+        const raw = await this.fetchWithAuth(url);
+        // Backend Rust trả camelCase (resourceId/requestId/matchScore/createdAt) —
+        // chuẩn hoá về shape `ResourceMatch` (snake_case) để trang dùng thống nhất.
+        const items = (raw?.items || []).map((row: any): ResourceMatch => ({
+            id: String(row.id ?? ""),
+            resource_id: String(row.resource_id ?? row.resourceId ?? ""),
+            request_id: String(row.request_id ?? row.requestId ?? ""),
+            match_score: Number(row.match_score ?? row.matchScore ?? 0),
+            explanation: row.explanation ?? undefined,
+            status: (row.status ?? "pending") as MatchStatus,
+            scheduled_pickup: row.scheduled_pickup ?? row.scheduledPickup ?? null,
+            transport_plan: row.transport_plan ?? row.transportPlan ?? null,
+            created_at: String(row.created_at ?? row.createdAt ?? ""),
+            updated_at: String(row.updated_at ?? row.updatedAt ?? ""),
+        }));
+        return { items, total: Number(raw?.total ?? items.length) };
+    }
+    /** `POST /api/resource-exchange/matches` — lưu cặp ghép AI đề xuất (pending). */
+    async saveMatch(payload: SaveMatchPayload): Promise<{ id: string; status: MatchStatus; existing?: boolean }> {
+        return this.fetchWithAuth(`${API_BASE_URL}/matches`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+    }
+    /** `PATCH /api/resource-exchange/matches/{id}/status` — đổi trạng thái cặp ghép. */
+    async updateMatchStatus(id: string, status: MatchStatus): Promise<any> {
+        return this.fetchWithAuth(`${API_BASE_URL}/matches/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
+        });
+    }
+}
+
+export interface SaveMatchPayload {
+    resource_id: string;
+    request_id: string;
+    match_score?: number;
+    explanation?: string | null;
+    scheduled_pickup?: string | null;
 }
 export const resourceExchangeService = new ResourceExchangeService();

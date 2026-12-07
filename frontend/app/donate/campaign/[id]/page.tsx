@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
-import { Users, Calendar, Share2, ShieldCheck, ArrowRight, MessageCircle, Loader2 } from 'lucide-react';
+import { Users, Share2, ShieldCheck, MessageCircle, Loader2, CheckCircle2, Copy, X } from 'lucide-react';
 import { donateService, DonationCampaign } from '../../../../src/services/donate.service';
 import { authService } from '../../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
@@ -21,6 +21,11 @@ export default function DonationDetailPage({ params }: {
     const [submitting, setSubmitting] = useState(false);
     const [customAmount, setCustomAmount] = useState('');
     const [isAnonymous, setIsAnonymous] = useState(false);
+    const [receipt, setReceipt] = useState<{
+        code: string;
+        amount: number;
+        campaignTitle: string;
+    } | null>(null);
     const isLoggedIn = authService.isLoggedIn();
     useEffect(() => {
         if (campaignId) {
@@ -50,10 +55,22 @@ export default function DonationDetailPage({ params }: {
             toast.error('Vui lòng nhập số tiền quyên góp hợp lệ');
             return;
         }
+        if (!isLoggedIn) {
+            toast.error('Vui lòng đăng nhập để quyên góp.');
+            window.location.href = `/auth/login?redirect=${encodeURIComponent(`/donate/campaign/${campaignId}`)}`;
+            return;
+        }
         try {
             setSubmitting(true);
             const result = await donateService.processDonation(campaignId, amount, isAnonymous);
-            toast.success(result.message || 'Quyên góp thành công! Cảm ơn bạn.');
+            const receiptCode = result.receipt_code
+                || `EDU-${(result.transaction_id || '').replace(/[^0-9A-Za-z]/g, '').slice(-8).toUpperCase()}`;
+            setReceipt({
+                code: receiptCode,
+                amount,
+                campaignTitle: result.campaign?.title || campaign?.title || 'chiến dịch',
+            });
+            toast.success('Đã ghi nhận khoản quyên góp của bạn.');
             fetchData();
             setCustomAmount('');
         }
@@ -78,7 +95,23 @@ export default function DonationDetailPage({ params }: {
         </button>
       </div>);
     }
-    const progress = campaign.target_amount > 0 ? Math.min(100, Math.round((campaign.current_amount / campaign.target_amount) * 100)) : 0;
+    const currentAmount = Number(campaign.current_amount) || 0;
+    const targetAmount = Number(campaign.target_amount) || 0;
+    const progress = targetAmount > 0 ? Math.min(100, Math.round((currentAmount / targetAmount) * 100)) : 0;
+    const formatVnd = (value: number) => `${Number(value || 0).toLocaleString('vi-VN')} VNĐ`;
+    const copyReceipt = async (code: string) => {
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(code);
+                toast.success('Đã sao chép mã biên nhận.');
+                return;
+            }
+            throw new Error('clipboard unavailable');
+        }
+        catch {
+            toast.info(`Mã biên nhận của bạn: ${code}`);
+        }
+    };
     const formattedEndDate = campaign.end_date
         ? new Date(campaign.end_date).toLocaleDateString('vi-VN')
         : 'Không giới hạn';
@@ -147,28 +180,90 @@ export default function DonationDetailPage({ params }: {
 
         
         <div className="space-y-6">
+          {receipt && (
+          <div className="space-y-6 rounded-xl border border-border bg-card p-6">
+            <div className="space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success/15">
+                  <CheckCircle2 className="h-5 w-5 text-success"/>
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold">Đã ghi nhận khoản quyên góp</h2>
+                  <p className="text-[11px] text-muted-foreground">
+                    Giao dịch được ghi nhận thủ công (chưa qua cổng thanh toán trực tuyến).
+                  </p>
+                </div>
+                <button type="button" onClick={() => setReceipt(null)} aria-label="Đóng xác nhận" className="ml-auto rounded-lg p-1.5 text-muted-foreground/60 transition-colors hover:bg-foreground/5 hover:text-foreground">
+                  <X className="h-4 w-4"/>
+                </button>
+              </div>
+
+              <dl className="space-y-2 rounded-lg border border-border bg-background p-4 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-muted-foreground">Mã biên nhận</dt>
+                  <dd className="font-mono font-bold text-foreground">{receipt.code}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-muted-foreground">Số tiền</dt>
+                  <dd className="font-mono font-bold text-primary">{formatVnd(receipt.amount)}</dd>
+                </div>
+                <div className="flex items-start justify-between gap-4">
+                  <dt className="shrink-0 text-muted-foreground">Chiến dịch</dt>
+                  <dd className="text-right font-medium">{receipt.campaignTitle}</dd>
+                </div>
+              </dl>
+
+              <div className="flex gap-2">
+                <button type="button" onClick={() => copyReceipt(receipt.code)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary py-2.5 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/80">
+                  <Copy className="h-3.5 w-3.5"/> Sao chép mã
+                </button>
+                <button type="button" onClick={() => setReceipt(null)} className="flex-1 rounded-lg border border-border py-2.5 text-xs font-bold transition-colors hover:bg-foreground/5">
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+          )}
+
           <Card className="p-6 sticky top-8">
             <div className="space-y-6">
               <div>
                 <div className="flex justify-between items-end mb-2">
                   <span className="text-3xl font-bold">
-                    {(campaign.current_amount / 1000000).toFixed(1)}tr
+                    {(currentAmount / 1000000).toFixed(1)}tr
                   </span>
-                  <span className="text-sm text-muted-foreground/60">
-                    Mục tiêu: {(campaign.target_amount / 1000000).toFixed(1)}tr
-                  </span>
+                  {targetAmount > 0 ? (
+                    <span className="text-sm text-muted-foreground/60">
+                      Mục tiêu: {(targetAmount / 1000000).toFixed(1)}tr
+                    </span>
+                  ) : (
+                    <span className="text-sm text-muted-foreground/60">Chưa đặt mục tiêu</span>
+                  )}
                 </div>
-                <div className="h-4 w-full bg-foreground/10 rounded-full overflow-hidden mt-2">
-                  <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }}/>
-                </div>
-                <div className="flex justify-between mt-2">
-                  <span className="text-[10px] text-foreground/70 font-bold uppercase tracking-wider">
-                    {progress}% hoàn thành
-                  </span>
-                  <span className="text-[10px] text-muted-foreground/60">
-                    {donors.length} lượt đóng góp
-                  </span>
-                </div>
+                {targetAmount > 0 ? (
+                  <>
+                    <div className="h-4 w-full bg-foreground/10 rounded-full overflow-hidden mt-2">
+                      <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progress}%` }}/>
+                    </div>
+                    <div className="flex justify-between mt-2">
+                      <span className="text-[10px] text-foreground/70 font-bold uppercase tracking-wider">
+                        {progress}% hoàn thành
+                      </span>
+                      <span className="text-[10px] text-muted-foreground/60">
+                        {donors.length} lượt đóng góp
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between mt-2">
+                    <span className="text-[10px] text-foreground/70 font-bold uppercase tracking-wider">
+                      Chưa đặt mục tiêu · Đã nhận {formatVnd(currentAmount)}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground/60">
+                      {donors.length} lượt đóng góp
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-3 gap-2">

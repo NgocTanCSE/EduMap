@@ -15,11 +15,14 @@ export interface DonationCampaign {
 }
 export interface DonationResponse {
     status: string;
+    payment_status?: string;
     message: string;
     transaction_id: string;
+    receipt_code?: string;
+    amount?: number;
     campaign: {
         id: string;
-        title: string;
+        title?: string;
         current_amount: string | number;
         target_amount: string | number;
     };

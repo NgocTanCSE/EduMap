@@ -22,3 +22,30 @@ export async function GET(req: NextRequest, { params }: {
         return NextResponse.json({ message: 'Lỗi kết nối tới thư viện' }, { status: 500 });
     }
 }
+/** `DELETE /api/library/resources/{id}` — proxy xoá học liệu (staff hoặc tác giả). */
+export async function DELETE(req: NextRequest, { params }: {
+    params: {
+        id: string;
+    };
+}) {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+        return NextResponse.json({ message: 'Bạn cần đăng nhập để xoá học liệu.' }, { status: 401 });
+    }
+    try {
+        const response = await fetch(`${getBackendUrl()}/library/resources/${encodeURIComponent(params.id)}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', 'Authorization': authHeader },
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            return NextResponse.json({ message: (data as any)?.message || 'Không xoá được học liệu' }, { status: response.status });
+        }
+        return NextResponse.json(unwrapApiResponse(data));
+    }
+    catch (error) {
+        console.error('API Route Error:', error);
+        return NextResponse.json({ message: 'Lỗi kết nối tới thư viện' }, { status: 500 });
+    }
+}
+export const dynamic = 'force-dynamic';

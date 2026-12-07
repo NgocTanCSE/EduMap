@@ -73,7 +73,10 @@ class InternshipService {
             if (!response.ok) {
                 throw new Error(result.message || 'Ứng tuyển thất bại');
             }
-            return result;
+            // Backend trả envelope `{ success, data: {...}, message }` — page cần
+            // `tracking_id` nằm trong `data`, nên unwrap (giữ tương thích mock
+            // vốn trả field ở top-level).
+            return unwrapApiResponse<ApplicationResponse>(result);
         }
         catch (error) {
             console.error("InternshipService.applyInternship Error:", error);

@@ -13,6 +13,7 @@ import {
     Plus,
     RefreshCw,
     Target,
+    Trash2,
     TrendingUp,
     Users,
     Wallet,
@@ -80,6 +81,25 @@ const URGENCY_LABELS: Record<string, string> = Object.fromEntries(
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
     NEED_CATEGORIES.map((option) => [option.value, option.label]),
 );
+
+/** Vòng đời nhu cầu — mirrors Rust `update_need_status`. */
+const NEED_STATUS_OPTIONS = [
+    { value: "open", label: "Đang tìm nhà tài trợ" },
+    { value: "matched", label: "Đã ghép — đang đàm phán" },
+    { value: "funded", label: "Đã được tài trợ" },
+    { value: "closed", label: "Đã đóng" },
+];
+
+const NEED_STATUS_LABELS: Record<string, string> = Object.fromEntries(
+    NEED_STATUS_OPTIONS.map((option) => [option.value, option.label]),
+);
+
+const NEED_STATUS_TONES: Record<string, string> = {
+    open: "bg-info/15 text-info border-info/30",
+    matched: "bg-warning/15 text-warning border-warning/30",
+    funded: "bg-success/15 text-success border-success/30",
+    closed: "bg-muted/60 text-muted-foreground border-border",
+};
 
 type CampaignForm = {
     title: string;
@@ -173,6 +193,36 @@ function SponsorConsolePageInner() {
     const [needForm, setNeedForm] = useState<NeedForm>(EMPTY_NEED_FORM);
     const [needErrors, setNeedErrors] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
+    const [updatingNeedId, setUpdatingNeedId] = useState<string | null>(null);
+
+    const deleteNeed = async (need: SponsorNeed) => {
+        if (!window.confirm(`Xoá vĩnh viễn nhu cầu "${need.title}"?`)) return;
+        setUpdatingNeedId(need.id);
+        try {
+            await impactMatchService.deleteNeed(need.id);
+            toast.success("Đã xoá nhu cầu.");
+            await loadNeeds();
+        } catch (error: any) {
+            toast.error(error?.message || "Không xoá được nhu cầu.");
+        } finally {
+            setUpdatingNeedId(null);
+        }
+    };
+
+    const changeNeedStatus = async (need: SponsorNeed, status: string) => {
+        if (status === String(need.status || "open").toLowerCase()) return;
+        if (status === "closed" && !window.confirm(`Đóng hồ sơ nhu cầu "${need.title}"? Nhu cầu sẽ ẩn khỏi danh sách đang mở và kết quả ghép nối AI.`)) return;
+        setUpdatingNeedId(need.id);
+        try {
+            await impactMatchService.updateNeedStatus(need.id, status as any);
+            toast.success(`Đã chuyển trạng thái: ${NEED_STATUS_LABELS[status] || status}`);
+            await loadNeeds();
+        } catch (error: any) {
+            toast.error(error?.message || "Không đổi được trạng thái nhu cầu.");
+        } finally {
+            setUpdatingNeedId(null);
+        }
+    };
 
     const loadNeeds = useCallback(async () => {
         try {
@@ -486,7 +536,8 @@ function SponsorConsolePageInner() {
                                             <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Chi phí dự kiến</th>
                                             <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Khu vực</th>
                                             <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Độ khẩn</th>
-                                            <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Ngày đăng</th>
+                                            <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Trạng thái</th>
+                                            <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Ngày</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border">
@@ -519,6 +570,31 @@ function SponsorConsolePageInner() {
                                                         <span className={`inline-flex whitespace-nowrap rounded-md border px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${tone}`}>
                                                             {URGENCY_LABELS[urgency] || need.urgency || "—"}
                                                         </span>
+                                                    </td>
+                                                    <td className="p-4">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <select
+                                                                value={String(need.status || "open").toLowerCase()}
+                                                                disabled={updatingNeedId === need.id}
+                                                                onChange={(e) => void changeNeedStatus(need, e.target.value)}
+                                                                aria-label={`Đổi trạng thái nhu cầu ${need.title}`}
+                                                                className={`h-9 min-w-[10rem] rounded-lg border px-2 text-[11px] font-bold outline-none focus:border-primary disabled:opacity-50 ${NEED_STATUS_TONES[String(need.status || "open").toLowerCase()] || NEED_STATUS_TONES.open}`}
+                                                            >
+                                                                {NEED_STATUS_OPTIONS.map((option) => (
+                                                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                                                ))}
+                                                            </select>
+                                                            <button
+                                                                type="button"
+                                                                disabled={updatingNeedId === need.id}
+                                                                onClick={() => void deleteNeed(need)}
+                                                                aria-label={`Xoá nhu cầu ${need.title}`}
+                                                                title="Xoá nhu cầu"
+                                                                className="rounded-lg border border-border p-2 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                     <td className="p-4 whitespace-nowrap text-sm text-foreground/70">{fmtDate(need.created_at)}</td>
                                                 </tr>
@@ -698,15 +774,23 @@ function SponsorConsolePageInner() {
                                                     </td>
                                                     <td className="p-4">
                                                         <div className="min-w-[10rem] space-y-1">
-                                                            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                                                                <div
-                                                                    className="h-full rounded-full bg-primary"
-                                                                    style={{ width: `${pct}%` }}
-                                                                />
-                                                            </div>
-                                                            <p className="text-[11px] text-foreground/60">
-                                                                {fmtMoney(current)} / {fmtMoney(target)} · {pct}%
-                                                            </p>
+                                                            {target > 0 ? (
+                                                                <>
+                                                                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                                                                        <div
+                                                                            className="h-full rounded-full bg-primary"
+                                                                            style={{ width: `${pct}%` }}
+                                                                        />
+                                                                    </div>
+                                                                    <p className="text-[11px] text-foreground/60">
+                                                                        {fmtMoney(current)} / {fmtMoney(target)} · {pct}%
+                                                                    </p>
+                                                                </>
+                                                            ) : (
+                                                                <p className="text-[11px] text-foreground/60">
+                                                                    Chưa đặt mục tiêu · Đã nhận {fmtMoney(current)}
+                                                                </p>
+                                                            )}
                                                         </div>
                                                     </td>
                                                     <td className="p-4 whitespace-nowrap text-sm text-foreground/70">

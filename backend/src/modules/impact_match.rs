@@ -97,6 +97,13 @@ pub struct CreateNeedForm {
     apply_url: Option<String>,
 }
 
+/// `PATCH /api/impact-match/needs/{id}/status` (dưới JWT) — đổi trạng thái
+/// vòng đời của một nhu cầu: `open | matched | funded | closed`.
+#[derive(Debug, Deserialize)]
+pub struct UpdateNeedStatusForm {
+    pub status: String,
+}
+
 /// `POST /api/impact-match/sponsors` (dưới JWT).
 /// `status` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
@@ -212,11 +219,18 @@ const DB_SELECT_NEED_BY_ID: &str = r#"
     WHERE id::text = $1 AND deleted_at IS NULL
 "#;
 
+const DB_UPDATE_NEED_STATUS: &str = r#"
+    UPDATE sponsor_needs
+    SET status = $1, updated_at = NOW()
+    WHERE id::text = $2 AND deleted_at IS NULL
+    RETURNING id, title, status, CAST(updated_at AS TEXT) AS updated_at
+"#;
+
 const DB_INSERT_NEED: &str = r#"
     INSERT INTO sponsor_needs
         (title, description, category, urgency, cost_estimate, location,
-         tags, apply_url, created_by, created_at, updated_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::uuid,NOW(),NOW())
+         tags, apply_url, created_by, status, created_at, updated_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::uuid,'open',NOW(),NOW())
     RETURNING id, title, description, category, urgency, cost_estimate, location,
               status, tags, apply_url, provenance, created_by,
               CAST(created_at AS TEXT) AS created_at
@@ -457,8 +471,62 @@ pub async fn delete_need(
     }))))
 }
 
-/// `GET /api/impact-match/sponsors` — danh sách nhà tài trợ (phân trang, lọc
-/// theo focus_area/location/is_verified). Public (like old `@Get('sponsors')`).
+/// `PATCH /api/impact-match/needs/{id}/status` — đổi trạng thái vòng đời của
+/// nhu cầu (`open | matched | funded | closed`). Chỉ người tạo hoặc staff.
+///
+/// Vòng đời: `open` (đang tìm nhà tài trợ) → `matched` (đã ghép, đang đàm
+/// phán) → `funded` (đã được tài trợ) → `closed` (đóng hồ sơ). `closed` không
+/// phải xoá — dòng vẫn còn cho lịch sử nhưng bị ẩn khỏi danh sách mặc định
+/// (`DB_SELECT_NEEDS` lọc `status != 'closed'`).
+pub async fn update_need_status(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+    Json(form): Json<UpdateNeedStatusForm>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    let status = form.status.trim().to_lowercase();
+    if !matches!(status.as_str(), "open" | "matched" | "funded" | "closed") {
+        return Err(AppError::BadRequest(
+            "Trạng thái không hợp lệ (open | matched | funded | closed).".to_string(),
+        ));
+    }
+
+    let row = crate::db::query(DB_SELECT_NEED_BY_ID)
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .ok_or_else(|| AppError::NotFound("Nhu cầu không tồn tại.".to_string()))?;
+
+    let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
+    if !is_staff {
+        let creator = crate::db::opt_text(&row, "created_by");
+        if creator.as_deref() != Some(user.id.as_str()) {
+            return Err(AppError::Forbidden(
+                "Bạn chỉ có thể đổi trạng thái nhu cầu do mình tạo.".to_string(),
+            ));
+        }
+    }
+
+    let updated = crate::db::query(DB_UPDATE_NEED_STATUS)
+        .bind(&status)
+        .bind(&id)
+        .fetch_one(pool.db())
+        .await
+        .map_err(AppError::from)?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": crate::db::text(&updated, "id"),
+        "title": crate::db::text(&updated, "title"),
+        "status": crate::db::text(&updated, "status"),
+        "updated_at": crate::db::text(&updated, "updated_at"),
+        "message": "Đã cập nhật trạng thái nhu cầu.",
+    }))))
+}
+
+/// `GET /api/impact-match/sponsors` — danh sách nhà tài trợ (phân trang, lọc/// theo focus_area/location/is_verified). Public (like old `@Get('sponsors')`).
 pub async fn get_sponsors(
     State(pool): State<DbPool>,
     Query(q): Query<SponsorListQuery>,

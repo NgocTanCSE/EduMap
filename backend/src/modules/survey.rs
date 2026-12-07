@@ -200,7 +200,7 @@ pub async fn submit_response(
         return Err(AppError::BadRequest("Khảo sát này đã đóng.".to_string()));
     }
 
-    let existing: Option<i64> = crate::db::query(
+    let existing = crate::db::query(
         "SELECT 1 FROM survey_responses WHERE survey_id::text = $1 AND user_id::text = $2",
     )
     .bind(&id)
@@ -208,9 +208,9 @@ pub async fn submit_response(
     .fetch_optional(pool.db())
     .await
     .map_err(AppError::from)?
-    .map(|row| row.get::<i64, usize>(0));
+    .is_some();
 
-    if existing.is_some() {
+    if existing {
         return Err(AppError::Conflict("Bạn đã hoàn thành bài khảo sát này rồi.".to_string()));
     }
 

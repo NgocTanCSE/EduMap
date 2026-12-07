@@ -40,7 +40,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::Sha512;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 
 // ---------------------------------------------------------------------------
 // Auth helpers (giống business.rs / career.rs)
@@ -297,13 +297,29 @@ const DB_LOCK_CAMPAIGN: &str = r#"
     WHERE "id"::text = $1 FOR UPDATE
 "#;
 
+// `payment_status`: ghi nhận thủ công (không qua cổng thanh toán) nên giá trị
+// đúng ngữ nghĩa là 'confirmed'. Ràng buộc `chk_donations_payment_status` trên
+// một số môi trường chỉ cho (pending/completed/failed/refunded) — handler đọc
+// định nghĩa ràng buộc trước khi ghi và fallback 'completed' nếu 'confirmed'
+// chưa được bổ sung bằng migration `donations_payment_status_confirmed.sql`.
 const DB_INSERT_DONATION: &str = r#"
     INSERT INTO "donations"
         ("campaign_id", "donor_id", "amount", "currency", "payment_method",
          "payment_status", "transaction_id", "is_anonymous")
-    VALUES ($1::uuid,$2::uuid,$3::numeric,'VND','bank_transfer','completed',$4,$5)
-    RETURNING "id", "transaction_id"
+    VALUES ($1::uuid,$2::uuid,$3::numeric,'VND','bank_transfer',$4,$5,$6)
 "#;
+
+const DB_PAYMENT_STATUS_CONSTRAINT: &str = r#"
+    SELECT pg_get_constraintdef(oid) AS def
+    FROM pg_constraint
+    WHERE conname = 'chk_donations_payment_status'
+      AND conrelid = 'donations'::regclass
+    LIMIT 1
+"#;
+
+/// 0 = chưa dò · 1 = ràng buộc cho phép 'confirmed' · 2 = chưa cho phép.
+/// Dò một lần rồi nhớ, để mỗi khoản quyên góp không tốn thêm round-trip.
+static PAYMENT_STATUS_SUPPORTS_CONFIRMED: Lazy<AtomicU8> = Lazy::new(|| AtomicU8::new(0));
 
 const DB_INCREMENT_AMOUNT: &str = r#"
     UPDATE "donation_campaigns"
@@ -504,6 +520,38 @@ pub async fn process_donation(
         )
     });
 
+    // Ghi nhận thủ công (không qua cổng thanh toán) nên `payment_status` phải là
+    // 'confirmed'. Ràng buộc `chk_donations_payment_status` trên môi trường cũ
+    // chỉ cho (pending/completed/failed/refunded); dò một lần rồi nhớ kết quả,
+    // fallback 'completed' khi chưa có migration để loại bỏ lỗi drift.
+
+    // Chạy TRƯỚC khi mở transaction: một câu SELECT lỗi bên trong transaction sẽ
+    // abort cả transaction (mọi INSERT sau đó fail "current transaction is
+    // aborted"). Lỗi dò ràng buộc không được chặn quyên góp.
+    let mut supports_confirmed = PAYMENT_STATUS_SUPPORTS_CONFIRMED.load(Ordering::Relaxed);
+    if supports_confirmed == 0 {
+        let def: Option<String> = crate::db::query(DB_PAYMENT_STATUS_CONSTRAINT)
+            .fetch_optional(pool.db())
+            .await
+            .ok()
+            .flatten()
+            .and_then(|row| crate::db::opt_text(&row, "def"));
+        // Không dò được (thiếu quyền/drift) → KHÔNG nhớ kết quả, lần sau thử lại;
+        // lần này vẫn dùng 'completed'.
+        match def {
+            Some(d) => {
+                supports_confirmed = if d.contains("confirmed") { 1 } else { 2 };
+                PAYMENT_STATUS_SUPPORTS_CONFIRMED.store(supports_confirmed, Ordering::Relaxed);
+            }
+            None => supports_confirmed = 2,
+        }
+    }
+    let payment_status = if supports_confirmed == 1 {
+        "confirmed"
+    } else {
+        "completed"
+    };
+
     let mut tx = match pool.db().begin().await {
         Ok(tx) => tx,
         Err(e) => return Err(AppError::from(e)),
@@ -537,6 +585,7 @@ pub async fn process_donation(
         .bind(&form.campaign_id)
         .bind(donor_id.as_deref())
         .bind(&amount_text)
+        .bind(payment_status)
         .bind(&transaction_id)
         .bind(form.is_anonymous.unwrap_or(false))
         .execute(&mut *tx)
@@ -558,17 +607,37 @@ pub async fn process_donation(
 
     tx.commit().await.map_err(AppError::from)?;
 
+    // Mã biên nhận in cho người ủng hộ: 8 ký tự cuối của `transaction_id`
+    // (`TXN-<ms>-<seq>` → phần đuôi đủ phân biệt). Giao dịch được ghi nhận ngay
+    // (không qua cổng thanh toán trực tuyến) nên response báo "confirmed".
+    let receipt_tail: String = {
+        let cleaned: String = transaction_id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect();
+        let len = cleaned.len();
+        let start = len.saturating_sub(8);
+        cleaned[start..].to_uppercase()
+    };
+    let receipt_code = format!("EDU-{}", receipt_tail);
+
+    fn to_number(v: Option<f64>) -> Value {
+        v.and_then(|x| serde_json::Number::from_f64(x).map(Value::Number))
+            .unwrap_or(Value::Null)
+    }
+
     let response = serde_json::json!({
         "status": "success",
-        "message": "Cảm ơn bạn đã quyên góp hỗ trợ cộng đồng!",
+        "payment_status": payment_status,
+        "message": "Đã ghi nhận khoản quyên góp của bạn. Cảm ơn bạn đã hỗ trợ cộng đồng!",
         "transaction_id": transaction_id,
+        "receipt_code": receipt_code,
+        "amount": to_number(Some(form.amount)),
         "campaign": serde_json::json!({
             "id": crate::db::opt_text(&updated, "id").unwrap_or_default(),
             "title": crate::db::opt_text(&updated, "title").unwrap_or_default(),
-            "current_amount": crate::db::opt_text(&updated, "current_amount")
-                .unwrap_or_else(|| "0".to_string()),
-            "target_amount": crate::db::opt_text(&updated, "target_amount")
-                .unwrap_or_else(|| "0".to_string()),
+            "current_amount": to_number(crate::db::opt_num(&updated, "current_amount")),
+            "target_amount": to_number(crate::db::opt_num(&updated, "target_amount")),
         }),
     });
 

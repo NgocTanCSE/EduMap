@@ -47,5 +47,8 @@ class LibraryService {
     async getMaterialSummary(id: string) {
         return this.fetchWithAuth(`${API_BASE_URL}/resources/${id}/summary`);
     }
+    async deleteMaterial(id: string) {
+        return this.fetchWithAuth(`${API_BASE_URL}/resources/${id}`, { method: 'DELETE' });
+    }
 }
 export const libraryService = new LibraryService();

@@ -15,6 +15,7 @@ import {
     PenLine,
     Plus,
     RefreshCw,
+    Trash2,
     UserRound,
     X,
 } from "lucide-react";
@@ -230,6 +231,7 @@ function TeacherConsolePageInner() {
     const [materialForm, setMaterialForm] = useState<MaterialForm>(EMPTY_MATERIAL_FORM);
     const [materialErrors, setMaterialErrors] = useState<Record<string, string>>({});
     const [submittingMaterial, setSubmittingMaterial] = useState(false);
+    const [deletingMaterialId, setDeletingMaterialId] = useState<string | null>(null);
 
     const [availabilityForm, setAvailabilityForm] = useState<AvailabilityForm>(EMPTY_AVAILABILITY_FORM);
     const [availabilityError, setAvailabilityError] = useState<string | null>(null);
@@ -320,6 +322,20 @@ function TeacherConsolePageInner() {
             toast.error(error?.message || "Không đăng được học liệu.");
         } finally {
             setSubmittingMaterial(false);
+        }
+    };
+
+    const handleDeleteMaterial = async (material: { id: string; title?: string | null }) => {
+        if (!window.confirm(`Xoá học liệu "${material.title || "này"}"?`)) return;
+        setDeletingMaterialId(material.id);
+        try {
+            await libraryService.deleteMaterial(material.id);
+            toast.success("Đã xoá học liệu.");
+            await loadMaterials();
+        } catch (error: any) {
+            toast.error(error?.message || "Không xoá được học liệu.");
+        } finally {
+            setDeletingMaterialId(null);
         }
     };
 
@@ -502,7 +518,7 @@ function TeacherConsolePageInner() {
                                             <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Loại</th>
                                             <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Lượt xem</th>
                                             <th className="p-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Trạng thái</th>
-                                            <th className="p-4 text-right text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Liên kết</th>
+                                            <th className="p-4 text-right text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">Thao tác</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border">
@@ -525,18 +541,32 @@ function TeacherConsolePageInner() {
                                                     </span>
                                                 </td>
                                                 <td className="p-4 text-right">
-                                                    {material.file_url ? (
-                                                        <a
-                                                            href={material.file_url}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="inline-flex items-center gap-1 text-sm text-foreground/70 hover:text-foreground hover:underline"
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        {material.file_url ? (
+                                                            <a
+                                                                href={material.file_url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center gap-1 text-sm text-foreground/70 hover:text-foreground hover:underline"
+                                                            >
+                                                                Mở <ExternalLink className="h-3.5 w-3.5" />
+                                                            </a>
+                                                        ) : (
+                                                            <span className="text-sm text-foreground/40">—</span>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => void handleDeleteMaterial(material)}
+                                                            disabled={deletingMaterialId === material.id}
+                                                            aria-label={`Xoá học liệu ${material.title}`}
+                                                            title="Xoá học liệu"
+                                                            className="rounded-lg border border-border p-1.5 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
                                                         >
-                                                            Mở <ExternalLink className="h-3.5 w-3.5" />
-                                                        </a>
-                                                    ) : (
-                                                        <span className="text-sm text-foreground/40">—</span>
-                                                    )}
+                                                            {deletingMaterialId === material.id
+                                                                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                                : <Trash2 className="h-3.5 w-3.5" />}
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}

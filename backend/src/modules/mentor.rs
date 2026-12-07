@@ -41,19 +41,28 @@ const MEET_JITSI_PREFIX: &str = "https://meet.jit.si/edumap-mentor-";
 pub struct RegisterMentorForm {
     pub bio: Option<String>,
     pub specialties: Option<String>,
+    #[serde(alias = "experienceYears")]
     pub experience_years: Option<String>,
+    #[serde(alias = "hourlyRate")]
     pub hourly_rate: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AvailabilityForm {
+    /// FE gửi snake_case (`day_of_week`); alias nhận thêm camelCase (`dayOfWeek`).
+    #[serde(alias = "dayOfWeek")]
     pub day_of_week: i64,
+    #[serde(alias = "startTime")]
     pub start_time: String,
+    #[serde(alias = "endTime")]
     pub end_time: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BookMentorForm {
+    /// FE gửi camelCase (`mentorId`); alias nhận thêm snake_case (`mentor_id`).
+    #[serde(alias = "mentor_id")]
     pub mentor_id: String,
     pub slot: BookingSlot,
 }
@@ -86,7 +95,8 @@ const DB_SELECT_USER: &str = r#"
 "#;
 
 const DB_MENTOR_BASE: &str = r#"
-    SELECT m.user_id, m.bio, m.specialties, m.location, m.experience_years,
+    SELECT m.user_id, m.bio, m.specialties, to_jsonb(m)->>'location' AS location,
+           m.experience_years,
            CAST(m.rating_avg AS TEXT) AS rating_avg,
            CAST(m.hourly_rate AS TEXT) AS hourly_rate, m.is_verified,
            CAST(m.created_at AS TEXT) AS created_at,
@@ -98,7 +108,8 @@ const DB_MENTOR_BASE: &str = r#"
 "#;
 
 const DB_MENTOR_BY_ID: &str = r#"
-    SELECT m.user_id, m.bio, m.specialties, m.location, m.experience_years,
+    SELECT m.user_id, m.bio, m.specialties, to_jsonb(m)->>'location' AS location,
+           m.experience_years,
            CAST(m.rating_avg AS TEXT) AS rating_avg,
            CAST(m.hourly_rate AS TEXT) AS hourly_rate, m.is_verified,
            CAST(m.created_at AS TEXT) AS created_at,
@@ -111,7 +122,8 @@ const DB_MENTOR_BY_ID: &str = r#"
 "#;
 
 const DB_MENTORS: &str = r#"
-    SELECT m.user_id, m.bio, m.specialties, m.location, m.experience_years,
+    SELECT m.user_id, m.bio, m.specialties, to_jsonb(m)->>'location' AS location,
+           m.experience_years,
            CAST(m.rating_avg AS TEXT) AS rating_avg,
            CAST(m.hourly_rate AS TEXT) AS hourly_rate, m.is_verified,
            CAST(m.created_at AS TEXT) AS created_at,
@@ -143,11 +155,16 @@ const DB_AVAILABILITIES: &str = r#"
     ORDER BY day_of_week, start_time
 "#;
 
+// Bind `$3/$4` dạng text nhưng cột là `TIME`: phải cast `::time` (nếu không
+// Postgres báo "column start_time is of type time ... expression is of type
+// text" → 500). `RETURNING` cũng cast id/time sang text để decode an toàn.
 const DB_INSERT_AVAILABILITY: &str = r#"
     INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time,
                                        end_time, is_active)
-    VALUES ($1::uuid,$2,$3,$4,true)
-    RETURNING id, day_of_week, start_time, end_time, is_active,
+    VALUES ($1::uuid,$2::int,$3::time,$4::time,true)
+    RETURNING id::text AS id, day_of_week::text AS day_of_week,
+              CAST(start_time AS TEXT) AS start_time,
+              CAST(end_time AS TEXT) AS end_time, is_active,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
@@ -155,30 +172,50 @@ const DB_SLOTS: &str = r#"
     SELECT a.id::TEXT, a.start_time, a.end_time,
            EXISTS (
                SELECT 1 FROM bookings b
-               WHERE b.mentor_id = a.mentor_id
-                 AND b.status = 'confirmed'
+               WHERE b.mentor_id::text = a.mentor_id::text
+                 AND b.status <> 'cancelled'
                  AND DATE(b.slot_start) = $2::date
-                 AND TO_CHAR(b.slot_start, 'HH24:MI') = TO_CHAR(a.start_time, 'HH24:MI')
+                 AND TO_CHAR(b.slot_start, 'HH24:MI') = TO_CHAR(a.start_time::time, 'HH24:MI')
            ) AS is_booked
     FROM mentor_availabilities a
-    WHERE a.mentor_id::text = $1 AND a.day_of_week = $3 AND a.is_active = true
+    WHERE a.mentor_id::text = $1 AND a.day_of_week::text = $3::text AND a.is_active = true
     ORDER BY a.start_time
 "#;
 
+/// Khung giờ có nằm trong lịch rảnh đang hoạt động của mentor không?
+const DB_SLOT_IN_AVAILABILITY: &str = r#"
+    SELECT 1 FROM mentor_availabilities a
+    WHERE a.mentor_id::text = $1
+      AND a.is_active = true
+      AND a.day_of_week::text = $2::text
+      AND a.start_time <= $3::text::time
+      AND a.end_time >= $4::text::time
+    LIMIT 1
+"#;
+
+// `slot_start/slot_end` là `TIMESTAMPTZ` nhưng bind dạng text → cần `::timestamptz`
+// (drift §41/§44: nếu không Postgres từ chối "expression is of type text").
 const DB_INSERT_BOOKING: &str = r#"
     INSERT INTO bookings (mentor_id, student_id, slot_start, slot_end, status,
                           payment_status, amount, meeting_url)
-    VALUES ($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8)
-    RETURNING id, mentor_id, student_id,
+    VALUES ($1::uuid,$2::uuid,$3::timestamptz,$4::timestamptz,$5,$6,$7::numeric,$8)
+    RETURNING id::text AS id, mentor_id::text AS mentor_id, student_id::text AS student_id,
               CAST(slot_start AS TEXT) AS slot_start,
               CAST(slot_end AS TEXT) AS slot_end,
-              status, payment_status, amount, meeting_url,
+              status, payment_status, CAST(amount AS TEXT) AS amount, meeting_url,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
+/// Chống trùng thật: khung giờ mới giao với bất kỳ lịch chưa huỷ nào của cùng
+/// mentor (trước đây chỉ so `slot_start` khớp tuyệt đối và bỏ qua lịch `pending`
+/// → hai học sinh vẫn đặt trùng được).
 const DB_CONFLICT_BOOKING: &str = r#"
     SELECT id FROM bookings
-    WHERE mentor_id::text = $1 AND slot_start = $2 AND status = 'confirmed'
+    WHERE mentor_id::text = $1
+      AND status <> 'cancelled'
+      AND slot_start < $3
+      AND slot_end > $2
+    LIMIT 1
 "#;
 
 const DB_BOOKING_BY_ID: &str = r#"
@@ -198,10 +235,10 @@ const DB_BOOKING_BY_ID: &str = r#"
 const DB_UPDATE_BOOKING_STATUS: &str = r#"
     UPDATE bookings SET status = $1, updated_at = NOW()
     WHERE id::text = $2
-    RETURNING id, mentor_id, student_id,
+    RETURNING id::text AS id, mentor_id::text AS mentor_id, student_id::text AS student_id,
               CAST(slot_start AS TEXT) AS slot_start,
               CAST(slot_end AS TEXT) AS slot_end,
-              status, payment_status, amount, meeting_url,
+              status, payment_status, CAST(amount AS TEXT) AS amount, meeting_url,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
@@ -216,6 +253,25 @@ const DB_STUDENT_BOOKINGS: &str = r#"
     LEFT JOIN mentors m ON m.user_id::text = b.mentor_id::text
     LEFT JOIN users u ON u.id::text = m.user_id::text
     WHERE b.student_id::text = $1
+    ORDER BY b.slot_start DESC
+"#;
+
+/// Lịch của "tôi" — cả khi tôi là học sinh lẫn khi tôi là mentor (trang
+/// /teacher cần thấy các buổi học sinh đặt với mình). Trước đây chỉ lọc
+/// `student_id` → mentor không bao giờ thấy buổi của mình.
+const DB_MY_ALL_BOOKINGS: &str = r#"
+    SELECT b.id, b.mentor_id, b.student_id,
+           CAST(b.slot_start AS TEXT) AS slot_start,
+           CAST(b.slot_end AS TEXT) AS slot_end,
+           b.status, b.payment_status, CAST(b.amount AS TEXT) AS amount, b.meeting_url,
+           CAST(b.created_at AS TEXT) AS created_at,
+           mu.full_name AS mentor_name,
+           su.full_name AS student_name
+    FROM bookings b
+    LEFT JOIN mentors m ON m.user_id::text = b.mentor_id::text
+    LEFT JOIN users mu ON mu.id::text = m.user_id::text
+    LEFT JOIN users su ON su.id::text = b.student_id::text
+    WHERE b.student_id::text = $1 OR b.mentor_id::text = $1
     ORDER BY b.slot_start DESC
 "#;
 
@@ -364,7 +420,7 @@ fn mentor_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "bio": crate::db::opt_text(&row, "bio"),
         "specialties": crate::db::json(&row, "specialties"),
         "location": crate::db::opt_text(&row, "location"),
-        "experience_years": row.get::<i32, &str>("experience_years"),
+        "experience_years": crate::db::opt_int(&row, "experience_years"),
         "rating_avg": crate::db::opt_text(&row, "rating_avg").unwrap_or_else(|| "0".to_string()),
         "hourly_rate": crate::db::opt_text(&row, "hourly_rate"),
         "is_verified": crate::db::flag(&row, "is_verified"),
@@ -592,7 +648,7 @@ pub async fn recommend_mentors(
     }
     if let Some(ref region) = q.region {
         let lower = esc(&region.to_lowercase());
-        filters.push(format!("LOWER(m.location::TEXT) LIKE LOWER('%{}%')", lower));
+        filters.push(format!("LOWER(to_jsonb(m)->>'location') LIKE LOWER('%{}%')", lower));
     }
 
     let where_clause = if filters.is_empty() {
@@ -633,7 +689,7 @@ pub async fn recommend_mentors(
                 "available_days": Vec::<String>::new(),
                 "specialties": specs,
                 "location": crate::db::opt_text(&row, "location"),
-                "experience_years": row.get::<i32, &str>("experience_years"),
+                "experience_years": crate::db::opt_int(&row, "experience_years"),
                 "rating_avg": crate::db::opt_text(&row, "rating_avg")
                     .and_then(|s| s.parse::<f64>().ok()),
             })
@@ -681,7 +737,7 @@ pub async fn get_mentor_slots(
     let rows = crate::db::query(DB_SLOTS)
         .bind(&mentor_id)
         .bind(&date)
-        .bind(&(day_of_week as i32))
+        .bind(&day_of_week.to_string())
         .fetch_all(pool.db())
         .await
         .map_err(AppError::from)?;
@@ -718,9 +774,14 @@ pub async fn add_availability(
             "day_of_week phải nằm trong khoảng 0-6".to_string(),
         ));
     }
-    if form.start_time.chars().filter(|c| *c == ':').count() != 2
-        || form.end_time.chars().filter(|c| *c == ':').count() != 2
-    {
+    // FE gửi `HH:MM`; chấp nhận cả `HH:MM:SS` (script/curl). Trước đây chỉ nhận
+    // đúng 2 dấu ':' → mọi request `08:00` của FE đều bị 400.
+    let is_time = |s: &str| {
+        let parts: Vec<&str> = s.trim().split(':').collect();
+        (parts.len() == 2 || parts.len() == 3)
+            && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+    };
+    if !is_time(&form.start_time) || !is_time(&form.end_time) {
         return Err(AppError::BadRequest(
             "start_time/end_time phải có dạng HH:MM".to_string(),
         ));
@@ -762,7 +823,7 @@ pub async fn get_my_availability(
         .map(|row| {
             serde_json::json!({
                 "id": crate::db::text(&row, "id"),
-                "day_of_week": row.get::<i32, &str>("day_of_week"),
+                "day_of_week": crate::db::opt_int(&row, "day_of_week"),
                 "start_time": crate::db::text(&row, "start_time"),
                 "end_time": crate::db::text(&row, "end_time"),
                 "is_active": crate::db::flag(&row, "is_active"),
@@ -810,15 +871,47 @@ pub async fn book_session(
         None => return Err(AppError::NotFound("Mentor không tồn tại".to_string())),
     };
 
+    // Có ít nhất một khung rảnh đang hoạt động chưa? Nếu mentor đã khai báo
+    // lịch rảnh thì buộc đặt trong khung đó; nếu chưa khai báo gì thì giữ
+    // hành vi cũ (đặt tự do) để không chặn các mentor cũ.
+    let has_availability = crate::db::query(
+        "SELECT 1 FROM mentor_availabilities WHERE mentor_id::text = $1 AND is_active = true LIMIT 1",
+    )
+    .bind(&mentor_id)
+    .fetch_optional(pool.db())
+    .await
+    .map_err(AppError::from)?;
+
+    if has_availability.is_some() {
+        let dow = slot_start.date_naive().weekday().num_days_from_sunday() as i64;
+        let start_hm = slot_start.format("%H:%M:%S").to_string();
+        let end_hm = slot_end.format("%H:%M:%S").to_string();
+        let in_availability = crate::db::query(DB_SLOT_IN_AVAILABILITY)
+            .bind(&mentor_id)
+            .bind(&dow.to_string())
+            .bind(&start_hm)
+            .bind(&end_hm)
+            .fetch_optional(pool.db())
+            .await
+            .map_err(AppError::from)?;
+
+        if in_availability.is_none() {
+            return Err(AppError::BadRequest(
+                "Khung giờ bạn chọn không nằm trong lịch rảnh của mentor.".to_string(),
+            ));
+        }
+    }
+
     let conflict = crate::db::query(DB_CONFLICT_BOOKING)
         .bind(&mentor_id)
         .bind(&slot_start)
+        .bind(&slot_end)
         .fetch_optional(pool.db())
         .await
         .map_err(AppError::from)?;
 
     if conflict.is_some() {
-        return Err(AppError::BadRequest("Khung giờ này đã có người đặt".to_string()));
+        return Err(AppError::Conflict("Khung giờ này đã có người đặt".to_string()));
     }
 
     let hourly_rate = crate::db::opt_text(&mentor, "hourly_rate")
@@ -865,23 +958,49 @@ pub async fn update_booking_status(
     let student_id = crate::db::text(&row, "student_id");
     let current = crate::db::text(&row, "status");
 
-    if user.id != mentor_id && user.id != student_id {
-        crate::common::auth::ensure_admin(&user)?;
+    let is_mentor = user.id == mentor_id;
+    let is_student = user.id == student_id;
+    if !is_mentor && !is_student {
+        // Chỉ admin/moderator mới được đụng lịch của người khác.
+        ensure_admin(&user)?;
     }
 
+    let status = form.status.trim().to_lowercase();
+
+    // Trạng thái phải thuộc tập hợp hợp lệ.
+    const VALID_STATUSES: [&str; 5] = ["pending", "confirmed", "completed", "cancelled", "no_show"];
+    if !VALID_STATUSES.contains(&status.as_str()) {
+        return Err(AppError::BadRequest(format!(
+            "Trạng thái không hợp lệ. Chỉ nhận: {}.",
+            VALID_STATUSES.join(", ")
+        )));
+    }
+
+    // Học sinh chỉ được tự huỷ buổi của mình; xác nhận/hoàn thành/no_show dành
+    // cho mentor hoặc admin.
+    if is_student && !is_mentor {
+        let student_can = matches!(status.as_str(), "cancelled");
+        if !student_can && !matches!(user.role.as_str(), "admin" | "moderator") {
+            return Err(AppError::Forbidden(
+                "Học sinh chỉ có thể huỷ buổi hẹn của mình.".to_string(),
+            ));
+        }
+    }
+
+    // Luồng trạng thái hợp lệ.
     let allowed: Vec<&str> = match current.as_str() {
         "pending" => vec!["confirmed", "cancelled"],
-        "confirmed" => vec!["completed", "cancelled"],
+        "confirmed" => vec!["completed", "cancelled", "no_show"],
         _ => Vec::new(),
     };
-    if !allowed.iter().any(|a| *a == form.status) {
+    if !allowed.iter().any(|a| *a == status) {
         return Err(AppError::BadRequest(
-            format!("Không thể chuyển trạng thái từ {} sang {}", current, form.status),
+            format!("Không thể chuyển trạng thái từ {} sang {}", current, status),
         ));
     }
 
     let updated = crate::db::query(DB_UPDATE_BOOKING_STATUS)
-        .bind(&form.status)
+        .bind(&status)
         .bind(&id)
         .fetch_one(pool.db())
         .await
@@ -896,7 +1015,7 @@ pub async fn get_my_bookings(
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
-    let rows = crate::db::query(DB_STUDENT_BOOKINGS)
+    let rows = crate::db::query(DB_MY_ALL_BOOKINGS)
         .bind(&user.id)
         .fetch_all(pool.db())
         .await

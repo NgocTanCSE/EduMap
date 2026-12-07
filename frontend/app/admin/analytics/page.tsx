@@ -30,6 +30,7 @@ const ROLE_LABELS: Record<string, string> = {
     teacher: "Giáo viên", student: "Học sinh", sponsor: "Nhà tài trợ",
     school_rep: "Đại diện trường", university_rep: "Đại học", business_partner: "Doanh nghiệp",
     mentor: "Mentor", volunteer: "Tình nguyện", guest: "Khách",
+    super_admin: "Quản trị cấp cao",
 };
 
 async function fetchAnalytics(): Promise<Analytics> {
@@ -37,6 +38,11 @@ async function fetchAnalytics(): Promise<Analytics> {
     const res = await fetch("/api/admin/analytics", {
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
+    if (res.status === 202) {
+        // Auto-scheduler còn đang tính — chưa phải lỗi. Trả object rỗng để trang
+        // hiển thị trạng thái "đang tính" thay vì nuốt lỗi 202.
+        return { content: {}, provenance: {}, categories: [], roles: [], daily: [] } as Analytics;
+    }
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error((data as any)?.message || "Không tải được thống kê.");
     return (data?.data ?? data) as Analytics;
@@ -129,10 +135,10 @@ export default function AdminAnalyticsPage() {
             ) : data ? (
                 <>
                     <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                        <StatCard icon={Users} label="Người dùng" value={data.content.users ?? 0} sub="đang hoạt động" />
-                        <StatCard icon={MapPin} label="Điểm bản đồ" value={data.content.map_points ?? 0} sub="map_points" />
-                        <StatCard icon={Database} label="Địa điểm" value={data.content.locations ?? 0} sub="locations" />
-                        <StatCard icon={GraduationCap} label="Học bổng" value={data.content.scholarships ?? 0} sub="đang mở" />
+                        <StatCard icon={Users} label="Người dùng" value={data.content.users ?? 0} sub="chưa xoá mềm" />
+                        <StatCard icon={MapPin} label="Điểm bản đồ" value={data.content.map_points ?? 0} sub="bảng map_points" />
+                        <StatCard icon={Database} label="Địa điểm" value={data.content.locations ?? 0} sub="bảng locations" />
+                        <StatCard icon={GraduationCap} label="Học bổng" value={data.content.scholarships ?? 0} sub="chưa xoá mềm" />
                         <StatCard icon={Calendar} label="Sự kiện" value={data.content.events ?? 0} sub="tổng" />
                         <StatCard icon={Wallet} label="Chiến dịch" value={data.content.campaigns ?? 0} sub={`${data.content.donations ?? 0} lượt ủng hộ`} />
                         <StatCard icon={BookOpen} label="Học liệu" value={data.content.materials ?? 0} sub="thư viện" />
@@ -203,8 +209,8 @@ export default function AdminAnalyticsPage() {
                                 </p>
                             ) : (
                                 <div className="mt-5 flex h-32 items-end gap-1">
-                                    {(data.daily ?? []).map((d) => (
-                                        <div key={d.day ?? Math.random()} className="group relative flex-1"
+                                    {(data.daily ?? []).map((d, index) => (
+                                        <div key={`${d.day ?? "day"}-${index}`} className="group relative flex-1"
                                             title={`${d.day ?? ""}: ${d.count}`}>
                                             <div className="w-full rounded-t bg-primary/70 transition-colors group-hover:bg-primary"
                                                 style={{ height: `${Math.max(4, (d.count / maxDaily) * 100)}%` }} />

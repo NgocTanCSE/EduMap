@@ -76,6 +76,13 @@ const DB_UPDATE_USER_STATUS: &str = r#"
     RETURNING id, status, CAST(updated_at AS TEXT) AS updated_at
 "#;
 
+const DB_UPDATE_USER_ROLE: &str = r#"
+    UPDATE users SET role = $1::user_role_enum, updated_at = NOW()
+    WHERE id::text = $2
+    RETURNING id, email, full_name, role::text AS role, status::text AS status,
+              CAST(updated_at AS TEXT) AS updated_at
+"#;
+
 const DB_SOFT_DELETE_USER: &str = r#"
     UPDATE users SET deleted_at = NOW(), updated_at = NOW()
     WHERE id::text = $1
@@ -119,6 +126,14 @@ pub struct AdminStats {
 pub struct UpdateUserStatusForm {
     pub status: String,
     pub reason: Option<String>,
+}
+
+/// `PATCH /api/admin/users/{id}` — đổi vai trò (và/hoặc trạng thái) một người
+/// dùng. Hành động nhạy cảm: FE phải confirm trước khi gửi.
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateUserForm {
+    pub role: Option<String>,
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -335,6 +350,138 @@ pub async fn update_user_status(
         "id": crate::db::text(&row, "id"),
         "status": crate::db::text(&row, "status"),
         "updated_at": crate::db::text(&row, "updated_at"),
+    }))))
+}
+
+/// Đọc danh sách vai trò thực tế từ `user_role_enum` trên DB đang chạy.
+///
+/// Production có lúc đã chạy `consolidate_user_roles.sql` (6 vai trò) và có lúc
+/// chưa (12 vai trò), nên không thể hard-code một danh sách — kiểm theo enum thật
+/// để trả 400 rõ ràng thay vì 500 `invalid input value for enum`.
+async fn allowed_roles(pool: &sqlx::PgPool) -> Result<Vec<String>, AppError> {
+    let rows = crate::db::query(
+        "SELECT e.enumlabel::text AS label FROM pg_enum e \
+         JOIN pg_type t ON t.oid = e.enumtypid \
+         WHERE t.typname = 'user_role_enum' ORDER BY e.enumsortorder",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(AppError::from)?;
+    let roles = rows
+        .iter()
+        .map(|row| crate::db::text(row, "label"))
+        .filter(|label| !label.is_empty())
+        .collect::<Vec<_>>();
+    if roles.is_empty() {
+        // Không đọc được enum (quyền hạn chế?) → dùng bộ mặc định an toàn.
+        Ok(vec![
+            "student".to_string(),
+            "teacher".to_string(),
+            "mentor".to_string(),
+            "volunteer".to_string(),
+            "sponsor".to_string(),
+            "moderator".to_string(),
+            "admin".to_string(),
+            "guest".to_string(),
+        ])
+    } else {
+        Ok(roles)
+    }
+}
+
+/// `GET /api/admin/user-roles` — danh sách vai trò thực tế đang có trong
+/// `user_role_enum`, để trang quản lý người dùng dựng select đúng (production có
+/// thể đã chạy `consolidate_user_roles.sql` — 6 vai trò — hoặc chưa — 12 vai trò).
+pub async fn list_user_roles(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
+    let roles = allowed_roles(pool.db()).await?;
+    Ok(Json(ApiResponse::ok(serde_json::json!({ "roles": roles }))))
+}
+
+/// `PATCH /api/admin/users/{id}` — đổi vai trò và/hoặc trạng thái người dùng
+/// (admin/moderator). Tập vai trò khớp `user_role_enum` của schema.
+#[axum::debug_handler]
+pub async fn update_user(
+    State(pool): State<DbPool>,
+    Path(id): Path<String>,
+    user: Option<Extension<AuthUser>>,
+    Json(form): Json<UpdateUserForm>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::require_admin_db(pool.db(), &user).await?;
+
+    let role = form
+        .role
+        .as_deref()
+        .map(|r| r.trim().to_lowercase())
+        .filter(|r| !r.is_empty());
+
+    if let Some(role) = role.as_deref() {
+        let valid_roles = allowed_roles(pool.db()).await?;
+        if !valid_roles.iter().any(|r| r == role) {
+            return Err(AppError::BadRequest(format!(
+                "Vai trò không hợp lệ: {role}"
+            )));
+        }
+    }
+
+    let row = match role {
+        Some(role) => {
+            let row = crate::db::query(DB_UPDATE_USER_ROLE)
+                .bind(&role)
+                .bind(&id)
+                .fetch_optional(pool.db())
+                .await
+                .map_err(AppError::from)?
+                .ok_or_else(|| AppError::NotFound("Không tìm thấy người dùng.".to_string()))?;
+            let new_role = crate::db::text(&row, "role");
+            log_user_action(&pool, &user, "UPDATE_USER_ROLE", &id, &new_role, None)
+                .await
+                .map_err(AppError::from)?;
+            row
+        }
+        None => crate::db::query(DB_SELECT_USER_BY_ID)
+            .bind(&id)
+            .fetch_optional(pool.db())
+            .await
+            .map_err(AppError::from)?
+            .ok_or_else(|| AppError::NotFound("Không tìm thấy người dùng.".to_string()))?,
+    };
+
+    // Đổi status (nếu gửi kèm) qua đúng đường ban/unban đã có.
+    if let Some(status) = form.status.as_deref().filter(|s| !s.trim().is_empty()) {
+        let status = status.trim().to_lowercase();
+        if !matches!(status.as_str(), "active" | "inactive" | "banned" | "pending") {
+            return Err(AppError::BadRequest(
+                "Trạng thái không hợp lệ (active, inactive, banned, pending)".to_string(),
+            ));
+        }
+        crate::db::query(DB_UPDATE_USER_STATUS)
+            .bind(&status)
+            .bind(&id)
+            .execute(pool.db())
+            .await
+            .map_err(AppError::from)?;
+        log_user_action(&pool, &user, "UPDATE_USER_STATUS", &id, &status, None)
+            .await
+            .map_err(AppError::from)?;
+    }
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "id": crate::db::text(&row, "id"),
+        "email": crate::db::text(&row, "email"),
+        "full_name": crate::db::opt_text(&row, "full_name"),
+        "role": crate::db::text(&row, "role"),
+        "status": if let Some(status) = form.status.as_deref().filter(|s| !s.trim().is_empty()) {
+            serde_json::Value::String(status.trim().to_lowercase())
+        } else {
+            serde_json::Value::String(crate::db::text(&row, "status"))
+        },
+        "message": "Đã cập nhật người dùng.",
     }))))
 }
 

@@ -1,11 +1,12 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
-import { MessageSquare, Heart, Share2, MoreHorizontal, ArrowLeft, Send, AlertTriangle, CheckCircle2, Clock, User, Loader2 } from 'lucide-react';
+import { MessageSquare, Heart, Share2, MoreHorizontal, ArrowLeft, Send, AlertTriangle, Clock, User, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { communityService, Post, Comment } from '../../../../src/services/community.service';
 import { authService } from '../../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
+import { shareLink } from "@/src/lib/share";
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 export default function PostDetailPage({ params }: {
     params: {
@@ -66,14 +67,19 @@ export default function PostDetailPage({ params }: {
         try {
             setSubmitting(true);
             const res = await communityService.addComment(postId, newComment);
-            if (res.moderation_message) {
+            const created = res?.comment ?? res;
+            if (res?.moderation_message) {
                 toast.info(res.moderation_message, { duration: 5000 });
+            }
+            else if (created?.id) {
+                toast.success('Đã gửi bình luận');
+                setComments([...comments, created]);
+                if (post)
+                    setPost({ ...post, comment_count: Number(post.comment_count) + 1 });
             }
             else {
                 toast.success('Đã gửi bình luận');
-                setComments([...comments, res.comment]);
-                if (post)
-                    setPost({ ...post, comment_count: Number(post.comment_count) + 1 });
+                await fetchPostAndComments();
             }
             setNewComment('');
         }
@@ -134,7 +140,7 @@ export default function PostDetailPage({ params }: {
                     <MessageSquare size={20}/>
                     {post.comment_count}
                 </div>
-                <button className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors font-bold ml-auto">
+                <button type="button" onClick={() => shareLink({ title: post.title, text: `${post.title} — Cộng đồng EduMap`, url: `${typeof window !== "undefined" ? window.location.origin : ""}/community/post/${post.id}` })} aria-label={`Chia sẻ bài viết ${post.title}`} className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors font-bold ml-auto">
                     <Share2 size={20}/>
                 </button>
             </div>

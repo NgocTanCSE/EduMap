@@ -12,8 +12,21 @@ import SectionHeader from "@/components/ui/SectionHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { toast } from "@/src/lib/toast";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
-import { resourceExchangeService, Resource, ResourceRequest, ResourceMatch, MatchResult, TransportSlot, MatchResourcesResponse, CreateResourcePayload, CreateResourceRequestPayload, } from "../../src/services/resource-exchange.service";
+import { resourceExchangeService, Resource, ResourceRequest, ResourceMatch, MatchResult, TransportSlot, MatchResourcesResponse, CreateResourcePayload, CreateResourceRequestPayload, MatchStatus, } from "../../src/services/resource-exchange.service";
 import { authService } from "../../src/services/auth.service";
+
+const MATCH_STATUS_LABELS: Record<string, string> = {
+    pending: "Chờ xác nhận",
+    accepted: "Đã chấp nhận",
+    rejected: "Đã từ chối",
+    completed: "Đã hoàn tất",
+};
+const MATCH_STATUS_COLORS: Record<string, string> = {
+    pending: "bg-info/15 text-info border-info/30",
+    accepted: "bg-warning/15 text-warning border-warning/30",
+    rejected: "bg-destructive/15 text-destructive border-destructive/30",
+    completed: "bg-success/15 text-success border-success/30",
+};
 const RESOURCE_TYPES: {
     value: string;
     label: string;
@@ -55,6 +68,10 @@ export default function ResourceExchangePage() {
     const [transportPlan, setTransportPlan] = useState<TransportSlot[]>([]);
     const [rankResponse, setRankResponse] = useState<MatchResourcesResponse | null>(null);
     const [matchesCached, setMatchesCached] = useState(false);
+    const [savedMatches, setSavedMatches] = useState<ResourceMatch[]>([]);
+    const [savingPairKey, setSavingPairKey] = useState<string | null>(null);
+    const [updatingMatchId, setUpdatingMatchId] = useState<string | null>(null);
+    const [loadingSavedMatches, setLoadingSavedMatches] = useState(false);
     const [tab, setTab] = useState<Tab>("matches");
     const [resPage, setResPage] = useState(1);
     const [reqPage, setReqPage] = useState(1);
@@ -87,7 +104,70 @@ export default function ResourceExchangePage() {
     useEffect(() => {
         fetchData();
         fetchCachedMatches();
+        fetchSavedMatches();
     }, []);
+    const fetchSavedMatches = async () => {
+        if (!authService.isLoggedIn()) {
+            setSavedMatches([]);
+            return;
+        }
+        try {
+            setLoadingSavedMatches(true);
+            const res = await resourceExchangeService.getMatches();
+            setSavedMatches(res.items || []);
+        }
+        catch (error) {
+            // Chưa đăng nhập / backend lạnh → danh sách rỗng, không chặn phần còn lại.
+            console.error("Error fetching saved matches:", error);
+            setSavedMatches([]);
+        }
+        finally {
+            setLoadingSavedMatches(false);
+        }
+    };
+    const handleSaveMatch = async (match: MatchResult) => {
+        if (!authService.isLoggedIn()) {
+            toast.error("Bạn cần đăng nhập để lưu cặp ghép.");
+            return;
+        }
+        const key = `${match.resource_id}-${match.request_id}`;
+        setSavingPairKey(key);
+        try {
+            const saved = await resourceExchangeService.saveMatch({
+                resource_id: match.resource_id,
+                request_id: match.request_id,
+                match_score: match.match_score,
+                explanation: match.explanation || null,
+                scheduled_pickup: match.scheduled_pickup || null,
+            });
+            toast.success(saved?.existing ? "Cặp ghép đã được lưu trước đó." : "Đã lưu cặp ghép.");
+            await fetchSavedMatches();
+        }
+        catch (error) {
+            toast.error(error instanceof Error ? error.message : "Không lưu được cặp ghép");
+        }
+        finally {
+            setSavingPairKey(null);
+        }
+    };
+    const handleMatchStatus = async (match: ResourceMatch, status: MatchStatus) => {
+        if (status === match.status)
+            return;
+        if (status === "rejected" && !window.confirm("Từ chối cặp ghép này?"))
+            return;
+        setUpdatingMatchId(match.id);
+        try {
+            await resourceExchangeService.updateMatchStatus(match.id, status);
+            toast.success(`Đã chuyển cặp ghép sang: ${MATCH_STATUS_LABELS[status] || status}`);
+            await fetchSavedMatches();
+        }
+        catch (error) {
+            toast.error(error instanceof Error ? error.message : "Không đổi được trạng thái cặp ghép");
+        }
+        finally {
+            setUpdatingMatchId(null);
+        }
+    };
     const fetchData = async () => {
         try {
             setLoading(true);
@@ -415,6 +495,15 @@ export default function ResourceExchangePage() {
             {req?.contact_method && (<a href={`mailto:${req.contact_method}`} className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-bold rounded-lg bg-accent/10 hover:bg-accent text-accent hover:text-accent-foreground transition-all" title="Liên hệ người nhận">
                 <Mail className="w-3.5 h-3.5"/> Bên nhận
               </a>)}
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void handleSaveMatch(match); }}
+              disabled={savingPairKey === `${match.resource_id}-${match.request_id}`}
+              className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-bold rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-all disabled:opacity-50"
+              title="Lưu cặp ghép để theo dõi trạng thái (chờ xác nhận → chấp nhận → hoàn tất)"
+            >
+              {savingPairKey === `${match.resource_id}-${match.request_id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin"/> : <Plus className="w-3.5 h-3.5"/>} Lưu cặp
+            </button>
           </div>
         </div>
       </div>);
@@ -573,8 +662,61 @@ export default function ResourceExchangePage() {
                 </div>)}
             </div>)}
 
-          {!matchesCached && !loadingRank && rankedMatches.length === 0 && (<EmptyState title="Đang chờ kết quả tự động" description="AI Auto-Scheduler đang tính toán ghép nối. Kết quả sẽ hiển thị tự động sau lần đầu chạy (6h/lần). Bạn cũng có thể ấn 'Ghép bằng AI' để chạy ngay." icon={<BrainCircuit className="w-8 h-8 text-foreground/30"/>}/>)}
+          {!matchesCached && !loadingRank && rankedMatches.length === 0 && (<EmptyState title="Chưa có kết quả ghép" description="Chưa có kết quả ghép — bấm “Ghép bằng AI” để chạy ngay. Kết quả tự động của AI Auto-Scheduler sẽ hiển thị khi có." icon={<BrainCircuit className="w-8 h-8 text-foreground/30"/>}/>)}
           {matchesCached && !loadingRank && rankedMatches.length === 0 && (<EmptyState title="Chưa tìm thấy cặp ghép" description="AI đã phân tích nhưng chưa tìm thấy cặp cung–cầu phù hợp. Hãy thử thêm nguồn lực/yêu cầu mới hoặc điều chỉnh bộ lọc." icon={<Package className="w-8 h-8 text-foreground/30"/>}/>)}
+
+          
+          <div className="mt-8">
+            <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-muted-foreground"/>
+              Cặp ghép đã lưu ({savedMatches.length})
+            </h3>
+            {loadingSavedMatches ? (<div className="space-y-3">{[1, 2].map(i => <Card key={i} className="h-20 animate-pulse"/>)}</div>) : savedMatches.length === 0 ? (<EmptyState title="Chưa có cặp ghép nào được lưu" description={authService.isLoggedIn()
+                    ? "Bấm “Lưu cặp” trên một kết quả ghép để theo dõi vòng đời: chờ xác nhận → chấp nhận → hoàn tất."
+                    : "Đăng nhập để lưu cặp ghép và theo dõi trạng thái chấp nhận / hoàn tất."} icon={<ClipboardList className="w-8 h-8 text-foreground/30"/>}/>) : (<div className="space-y-3">
+                {savedMatches.map((m) => {
+                    const res = m.resource || resources.find((r) => r.id === m.resource_id);
+                    const req = m.request || requests.find((r) => r.id === m.request_id);
+                    const status = (m.status || "pending").toLowerCase();
+                    const busy = updatingMatchId === m.id;
+                    return (<div key={m.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-foreground line-clamp-1">
+                            {res?.title || m.resource_id} <span className="text-muted-foreground font-normal">↔</span> {req?.title || m.request_id}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Điểm phù hợp: {Math.round(Number(m.match_score) || 0)}% · {formatDate(m.created_at)}
+                          </p>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${MATCH_STATUS_COLORS[status] || MATCH_STATUS_COLORS.pending}`}>
+                          {MATCH_STATUS_LABELS[status] || status}
+                        </span>
+                      </div>
+
+                      {m.explanation && (<p className="mt-2 text-xs italic text-foreground/70 line-clamp-2">"{m.explanation}"</p>)}
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" disabled={busy || status === "accepted" || status === "completed"}
+                          onClick={() => void handleMatchStatus(m, "accepted")}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-warning/15 px-3 text-[11px] font-bold text-warning hover:bg-warning/25 disabled:opacity-40 transition-all">
+                          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin"/> : <CheckCircle className="w-3.5 h-3.5"/>} Chấp nhận
+                        </button>
+                        <button type="button" disabled={busy || status === "completed"}
+                          onClick={() => void handleMatchStatus(m, "completed")}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success/15 px-3 text-[11px] font-bold text-success hover:bg-success/25 disabled:opacity-40 transition-all">
+                          <CheckCircle className="w-3.5 h-3.5"/> Hoàn tất
+                        </button>
+                        <button type="button" disabled={busy || status === "rejected"}
+                          onClick={() => void handleMatchStatus(m, "rejected")}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[11px] font-bold text-destructive hover:bg-destructive/10 disabled:opacity-40 transition-all">
+                          <AlertCircle className="w-3.5 h-3.5"/> Từ chối
+                        </button>
+                      </div>
+                    </div>);
+                })}
+              </div>)}
+          </div>
         </div>)}
 
       

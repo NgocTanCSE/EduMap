@@ -834,7 +834,7 @@ ALTER TABLE donations ADD CONSTRAINT chk_donations_payment_method
     CHECK (payment_method IN ('bank_transfer', 'credit_card', 'e_wallet', 'cash', 'other'));
 
 ALTER TABLE donations ADD CONSTRAINT chk_donations_payment_status 
-    CHECK (payment_status IN ('pending', 'completed', 'failed', 'refunded'));
+    CHECK (payment_status IN ('pending', 'confirmed', 'completed', 'failed', 'refunded'));
 
 -- Volunteer Activities constraints
 ALTER TABLE volunteer_activities ADD CONSTRAINT chk_volunteer_activities_hours 
@@ -1660,7 +1660,6 @@ CREATE INDEX IF NOT EXISTS idx_scholarships_source_url ON scholarships(source_ur
 -- SCHEMA — owner_id cho scholarships
 -- nguồn: add_scholarship_owner.sql (27 dòng)
 -- --------------------------------------------------------------------------
-
 -- Thêm owner_id cho scholarships để enforce ownership khi sửa/xoá.
 -- Idempotent. Chạy tay trên Supabase trước khi deploy code dùng cột này.
 --
@@ -1688,6 +1687,42 @@ WHERE s.owner_id IS NULL;
 
 -- Kiểm chứng:
 -- SELECT COUNT(*) FILTER (WHERE owner_id IS NULL) AS chua_co_chu, COUNT(*) FROM scholarships;
+
+
+-- --------------------------------------------------------------------------
+-- SCHEMA — bảng lịch đặt thiết bị STEM
+-- nguồn: add_stem_lab_bookings.sql (48 dòng)
+-- --------------------------------------------------------------------------
+-- `book_lab` trước đây chỉ giữ lịch trong bộ nhớ (`BOOKING_STORE`), nên container
+-- Render restart là mất sạch và người dùng không xem lại được lịch đã đặt.
+-- Idempotent: chạy lại nhiều lần vô hại.
+
+CREATE TABLE IF NOT EXISTS stem_lab_bookings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    lab_id UUID NOT NULL REFERENCES stem_labs(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    equipment_name TEXT NOT NULL,
+    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    end_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'pending', -- pending/confirmed/cancelled/completed
+    note TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_lab_start
+    ON stem_lab_bookings(lab_id, start_time);
+CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_user
+    ON stem_lab_bookings(user_id);
+CREATE INDEX IF NOT EXISTS idx_stem_lab_bookings_status
+    ON stem_lab_bookings(status);
+
+DO $$
+BEGIN
+    ALTER TABLE stem_lab_bookings ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'stem_lab_bookings.id default: %', SQLERRM;
+END $$;
 
 
 -- --------------------------------------------------------------------------
@@ -4250,3 +4285,95 @@ WHERE NOT EXISTS (SELECT 1 FROM learning_materials WHERE title = 'Economics and 
 
 -- Tổng 197 sách.
 
+
+
+-- --------------------------------------------------------------------------
+-- SCHEMA — vòng đời ghép nối (ImpactMatch + Resource Exchange)
+-- nguồn: match_lifecycle.sql
+-- --------------------------------------------------------------------------
+
+-- CHECK constraint + DEFAULT id/updated_at cho sponsor_needs & resource_matches,
+-- để PATCH /api/impact-match/needs/{id}/status và
+-- PATCH /api/resource-exchange/matches/{id}/status chạy được trên production.
+-- Idempotent + bọc DO ... EXCEPTION (production đã lệch schema.sql — §41).
+
+DO $$
+BEGIN
+    IF to_regclass('public.sponsor_needs') IS NOT NULL THEN
+        UPDATE sponsor_needs
+           SET status = 'open'
+         WHERE status IS NULL
+            OR LOWER(status) NOT IN ('open', 'matched', 'funded', 'closed');
+
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+             WHERE conname = 'chk_sponsor_needs_status'
+               AND conrelid = 'sponsor_needs'::regclass
+        ) THEN
+            ALTER TABLE sponsor_needs
+                ADD CONSTRAINT chk_sponsor_needs_status
+                CHECK (status IN ('open', 'matched', 'funded', 'closed'));
+        END IF;
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'sponsor_needs status constraint: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE id_type TEXT;
+BEGIN
+    IF to_regclass('public.sponsor_needs') IS NOT NULL THEN
+        SELECT data_type INTO id_type FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='sponsor_needs' AND column_name='id';
+        IF id_type = 'uuid' THEN
+            ALTER TABLE sponsor_needs ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+        ELSIF id_type = 'text' THEN
+            ALTER TABLE sponsor_needs ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+        END IF;
+        ALTER TABLE sponsor_needs ALTER COLUMN updated_at SET DEFAULT NOW();
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'sponsor_needs defaults: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    IF to_regclass('public.resource_matches') IS NOT NULL THEN
+        UPDATE resource_matches
+           SET status = 'pending'
+         WHERE status IS NULL
+            OR LOWER(status) NOT IN ('pending', 'accepted', 'rejected', 'completed');
+
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+             WHERE conname = 'chk_resource_matches_status'
+               AND conrelid = 'resource_matches'::regclass
+        ) THEN
+            ALTER TABLE resource_matches
+                ADD CONSTRAINT chk_resource_matches_status
+                CHECK (status IN ('pending', 'accepted', 'rejected', 'completed'));
+        END IF;
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'resource_matches status constraint: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE id_type TEXT;
+BEGIN
+    IF to_regclass('public.resource_matches') IS NOT NULL THEN
+        SELECT data_type INTO id_type FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='resource_matches' AND column_name='id';
+        IF id_type = 'uuid' THEN
+            ALTER TABLE resource_matches ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+        ELSIF id_type = 'text' THEN
+            ALTER TABLE resource_matches ALTER COLUMN id SET DEFAULT gen_random_uuid()::text;
+        END IF;
+        ALTER TABLE resource_matches ALTER COLUMN updated_at SET DEFAULT NOW();
+        CREATE INDEX IF NOT EXISTS idx_resource_matches_status ON resource_matches(status);
+        CREATE INDEX IF NOT EXISTS idx_resource_matches_pair
+            ON resource_matches(resource_id, request_id);
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'resource_matches defaults: %', SQLERRM;
+END $$;

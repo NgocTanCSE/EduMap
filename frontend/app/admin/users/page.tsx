@@ -2,13 +2,52 @@
 import React, { useState, useEffect } from 'react';
 import { adminService, User } from '../../../src/services/admin.service';
 import { toast } from "@/src/lib/toast";
-import { Users, Search, MoreVertical, CheckCircle, XCircle, AlertTriangle, Shield, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
+import { Users, Search, CheckCircle, XCircle, ChevronLeft, ChevronRight, Filter, Save } from 'lucide-react';
+
+/** Vai trò khớp `user_role_enum` (xem AGENTS.md §37 — 12 giá trị). */
+const ROLE_OPTIONS: { value: string; label: string }[] = [
+    { value: "student", label: "Học sinh" },
+    { value: "teacher", label: "Giáo viên" },
+    { value: "mentor", label: "Mentor" },
+    { value: "volunteer", label: "Tình nguyện viên" },
+    { value: "sponsor", label: "Nhà tài trợ" },
+    { value: "school_rep", label: "Đại diện trường" },
+    { value: "university_rep", label: "Đại diện đại học" },
+    { value: "business_partner", label: "Doanh nghiệp" },
+    { value: "school", label: "Nhà trường" },
+    { value: "moderator", label: "Kiểm duyệt viên" },
+    { value: "admin", label: "Quản trị viên" },
+    { value: "guest", label: "Khách" },
+];
+
+const ROLE_LABELS: Record<string, string> = Object.fromEntries(
+    ROLE_OPTIONS.map((r) => [r.value, r.label]),
+);
+
+const STATUS_OPTIONS: { value: string; label: string }[] = [
+    { value: "active", label: "Đang hoạt động" },
+    { value: "pending", label: "Chờ xác minh" },
+    { value: "inactive", label: "Ngưng hoạt động" },
+    { value: "banned", label: "Bị chặn" },
+];
+
 export default function AdminUsersPage() {
     const [users, setUsers] = useState<User[]>([]);
     const [meta, setMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    /** Bản nháp chỉnh sửa theo từng user: role/status chưa lưu. */
+    const [drafts, setDrafts] = useState<Record<string, { role: string; status: string }>>({});
+    const [savingId, setSavingId] = useState<string | null>(null);
+    /** Vai trò thực tế trong `user_role_enum` (production có thể chỉ còn 6 giá trị). */
+    const [enumRoles, setEnumRoles] = useState<string[]>([]);
+    const roleOptions = enumRoles.length > 0
+        ? enumRoles.map((value) => ({ value, label: ROLE_LABELS[value] || value }))
+        : ROLE_OPTIONS;
+    useEffect(() => {
+        void adminService.getUserRoles().then(setEnumRoles);
+    }, []);
     const fetchUsers = async (page = 1) => {
         setLoading(true);
         try {
@@ -20,9 +59,11 @@ export default function AdminUsersPage() {
             });
             setUsers(response.items);
             setMeta(response.meta);
+            setDrafts({});
         }
         catch (error) {
             console.error('Error fetching users:', error);
+            toast.error('Không tải được danh sách người dùng.');
         }
         finally {
             setLoading(false);
@@ -45,6 +86,46 @@ export default function AdminUsersPage() {
         }
         catch (error) {
             toast.error(error instanceof Error ? error.message : 'Cập nhật trạng thái thất bại');
+        }
+    };
+    const draftFor = (u: User) => drafts[u.id] ?? { role: u.role, status: u.status };
+    const setDraft = (u: User, patch: Partial<{ role: string; status: string }>) => {
+        setDrafts(prev => ({ ...prev, [u.id]: { ...draftFor(u), ...patch } }));
+    };
+    const isDirty = (u: User) => {
+        const d = drafts[u.id];
+        return !!d && (d.role !== u.role || d.status !== u.status);
+    };
+    const handleSaveUser = async (u: User) => {
+        const d = draftFor(u);
+        const roleChanged = d.role !== u.role;
+        const statusChanged = d.status !== u.status;
+        if (!roleChanged && !statusChanged) {
+            toast.info('Không có thay đổi nào để lưu.');
+            return;
+        }
+        // Đổi vai trò là hành động nhạy cảm — luôn confirm.
+        if (roleChanged) {
+            const roleLabel = roleOptions.find(r => r.value === d.role)?.label || d.role;
+            if (!window.confirm(`Đổi vai trò của ${u.email} thành “${roleLabel}”? Hành động này thay đổi quyền truy cập ngay lập tức.`))
+                return;
+        }
+        if (statusChanged && d.status === 'banned' && !window.confirm(`Chặn ${u.email}? Người dùng sẽ không thể đăng nhập.`))
+            return;
+        setSavingId(u.id);
+        try {
+            await adminService.updateUser(u.id, {
+                ...(roleChanged ? { role: d.role } : {}),
+                ...(statusChanged ? { status: d.status } : {}),
+            });
+            toast.success('Đã cập nhật người dùng.');
+            await fetchUsers(meta.page);
+        }
+        catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Cập nhật người dùng thất bại');
+        }
+        finally {
+            setSavingId(null);
         }
     };
     return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
@@ -114,29 +195,59 @@ export default function AdminUsersPage() {
                         </div>
                       </td>
                       <td className="p-3 sm:p-6">
-                        <span className="px-2 py-1 rounded bg-secondary text-foreground/70 text-[10px] font-bold border border-border">
-                          {user.role}
-                        </span>
+                        <select
+                          value={draftFor(user).role}
+                          disabled={savingId === user.id}
+                          onChange={(e) => setDraft(user, { role: e.target.value })}
+                          aria-label={`Vai trò của ${user.email}`}
+                          className="h-9 min-w-[9rem] rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary disabled:opacity-50"
+                        >
+                          {!roleOptions.some((r) => r.value === draftFor(user).role) && (
+                            <option value={draftFor(user).role}>{draftFor(user).role || "—"}</option>
+                          )}
+                          {roleOptions.map((r) => (<option key={r.value} value={r.value}>{r.label}</option>))}
+                        </select>
                       </td>
                       <td className="p-3 sm:p-6">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${user.status === 'active' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
-                          {user.status === 'active' ? <CheckCircle className="w-3 h-3"/> : <XCircle className="w-3 h-3"/>}
-                          {user.status}
-                        </span>
+                        <select
+                          value={draftFor(user).status}
+                          disabled={savingId === user.id}
+                          onChange={(e) => setDraft(user, { status: e.target.value })}
+                          aria-label={`Trạng thái của ${user.email}`}
+                          className={`h-9 min-w-[8.5rem] rounded-lg border px-2 text-xs font-bold outline-none focus:border-primary disabled:opacity-50 ${
+                            draftFor(user).status === 'active'
+                              ? 'border-success/40 bg-success/10 text-success'
+                              : draftFor(user).status === 'pending'
+                                ? 'border-warning/40 bg-warning/10 text-warning'
+                                : 'border-destructive/40 bg-destructive/10 text-destructive'
+                          }`}
+                        >
+                          {!STATUS_OPTIONS.some((s) => s.value === draftFor(user).status) && (
+                            <option value={draftFor(user).status}>{draftFor(user).status || "—"}</option>
+                          )}
+                          {STATUS_OPTIONS.map((s) => (<option key={s.value} value={s.value}>{s.label}</option>))}
+                        </select>
                       </td>
                       <td className="p-3 sm:p-6 text-xs text-muted-foreground/60">
                         {new Date(user.created_at).toLocaleDateString('vi-VN')}
                       </td>
                       <td className="p-3 sm:p-6 text-right">
                         <div className="flex justify-end gap-2">
-                          {user.status === 'active' ? (<button onClick={() => handleUpdateStatus(user.id, 'banned')} className="p-2 rounded-lg bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors title='Chặn người dùng'">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveUser(user)}
+                            disabled={savingId === user.id || !isDirty(user)}
+                            aria-label={`Lưu thay đổi cho ${user.email}`}
+                            title="Lưu thay đổi vai trò / trạng thái"
+                            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 hover:bg-primary/20 px-2.5 py-2 text-[11px] font-bold text-primary transition-colors disabled:opacity-30"
+                          >
+                            <Save className="w-4 h-4"/> Lưu
+                          </button>
+                          {user.status === 'active' ? (<button type="button" onClick={() => handleUpdateStatus(user.id, 'banned')} aria-label={`Chặn ${user.email}`} title="Chặn người dùng" className="p-2 rounded-lg bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors">
                               <XCircle className="w-4 h-4"/>
-                            </button>) : (<button onClick={() => handleUpdateStatus(user.id, 'active')} className="p-2 rounded-lg bg-success/10 hover:bg-success/20 text-success transition-colors title='Bỏ chặn'">
+                            </button>) : (<button type="button" onClick={() => handleUpdateStatus(user.id, 'active')} aria-label={`Bỏ chặn ${user.email}`} title="Bỏ chặn" className="p-2 rounded-lg bg-success/10 hover:bg-success/20 text-success transition-colors">
                               <CheckCircle className="w-4 h-4"/>
                             </button>)}
-                          <button className="p-2 rounded-lg hover:bg-card/20 transition-colors">
-                            <MoreVertical className="w-4 h-4 text-muted-foreground/45"/>
-                          </button>
                         </div>
                       </td>
                     </tr>))}
