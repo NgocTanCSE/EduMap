@@ -4129,3 +4129,29 @@ NULL + address rỗng, green 1 & summer 2 toạ độ trùng): chạy `seed_prod
 donate 7/7 có toạ độ (2 toạ độ theo tổ chức), green 4 / summer 5 toạ độ riêng.
 Chạy lại lần 2 vẫn 0 lỗi. Chạy binary Rust: `map/stats` → `wifi: 4, total: 5`
 **khớp** `featured-pins` (`wifi 4 · green 4 · summer 5 · donate 7 · market 1`).
+
+### 42.5 Tự động dọn rác hằng đêm — `cleanup_production.sql` (2026-12-07)
+
+Trước đây phải chạy tay `seed_production.sql` để dọn ghim rác; crawler đêm sau lại sinh
+rác mới (Overpass trả về quán ăn/khách sạn có `internet_access=wlan`). Nay tách phần
+**dọn dữ liệu** khỏi seed và gắn vào `crawl-nightly.yml`.
+
+| File | Vai trò |
+|---|---|
+| `backend/src/database/migrations/seed_production.sql` | sửa schema (1A–1G) + dọn (1H–1N) + seed thật — chạy tay 1 lần |
+| `backend/src/database/migrations/cleanup_production.sql` | **chỉ** phần dọn (1H–1N), 246 dòng, 19 khối `DO … EXCEPTION` — chạy hằng đêm |
+
+Cả hai đều sinh từ `scripts/export_production_sql.py` (`SCHEMA` / `CLEANUP` / `build_seeds()`),
+nên không bao giờ lệch nhau. Thêm hằng `OUT_CLEANUP`, `main()` ghi cả hai file.
+
+`crawl-nightly.yml` thêm bước **"Purge junk data (wifi/dupes/coords)"** đặt **SAU** bước
+Overpass/OpenLibrary (nếu đặt trước thì rác crawler vừa sinh vẫn còn):
+- không `ON_ERROR_STOP`; đếm lỗi, chỉ fail khi `> 30` (schema drift không chặn);
+- in `NOTICE: <bảng>: removed N …` để log đọc được;
+- bỏ qua khi thiếu secret DB.
+
+**Kiểm chứng:** PostGIS 15 + dữ liệu rác mô phỏng (6 wifi gồm 4 rác, 3 map_points gồm 2 rác,
+2 resources trùng, green/summer trùng tiêu đề, 2 donate NULL): chạy `cleanup_production.sql` →
+**0 ERROR / 0 WARNING**, còn 2 wifi thật / 1 map_point / 1 resource; donate backfill đúng tổ chức
+(Operation Smile + Saigon Children → TP.HCM, còn lại Hà Nội). Chạy lại lần 2 vẫn 0 lỗi. Mô phỏng
+"crawler sinh thêm 3 dòng rác" rồi chạy lại → xoá đúng 3 dòng đó, giữ nguyên 2 wifi thật.

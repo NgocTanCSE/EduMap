@@ -163,6 +163,34 @@ jobs:
         run: |
           python3 crawlers/openlibrary_seed.py --limit 30 || echo "::warning::openlibrary seed failed (continuing)"
 
+      - name: Purge junk data (wifi/dupes/coords)
+        env:
+          PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+        run: |
+          if [ -z "${DB_HOST}" ] || [ -z "${DB_PASSWORD}" ]; then
+            echo "::warning::DB secrets chưa khai — bỏ qua bước dọn dữ liệu."
+            exit 0
+          fi
+          # Sinh từ scripts/export_production_sql.py (CLEANUP 1H–1N) — một nguồn
+          # duy nhất với seed_production.sql để không bị lệch.
+          set +e
+          psql -h "${DB_HOST}" -p "${DB_PORT:-6543}" -U "${DB_USERNAME}" -d "${DB_DATABASE}" \
+               -f backend/src/database/migrations/cleanup_production.sql 2>&1 | tee /tmp/purge.log
+          grep -c "^psql:.*ERROR" /tmp/purge.log > /tmp/perrs.txt || true
+          PERRS=$(cat /tmp/perrs.txt)
+          echo "purge errors: $PERRS"
+          if [ "${PERRS:-0}" -gt 30 ]; then
+            echo "::error::quá nhiều lỗi ở bước dọn dữ liệu ($PERRS) — dừng."
+            exit 1
+          fi
+          grep -oE "NOTICE:  (locations|map_points|green_challenges|resources): removed [0-9]+ [a-z +]+" /tmp/purge.log || true
+          echo "::warning::dọn dữ liệu xong với $PERRS lỗi drift"
+
       - name: Fail loudly when DB secrets are missing
         if: ${{ (github.event.inputs.run_pois == 'true') || (github.event.inputs.run_overpass == 'true') || (github.event_name == 'schedule') }}
         run: |

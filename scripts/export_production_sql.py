@@ -29,6 +29,9 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import real_vn_data as D  # noqa: E402
 
 OUT = os.path.join(ROOT, "backend/src/database/migrations/seed_production.sql")
+OUT_CLEANUP = os.path.join(
+    ROOT, "backend/src/database/migrations/cleanup_production.sql"
+)
 TODAY = datetime.date.today().isoformat()
 
 
@@ -399,6 +402,14 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'normalize cart_items: %', SQLERRM;
 END $$;
+"""
+
+# Phần DỌN DỮ LIỆU (1H–1N) — tách riêng để `crawl-nightly.yml` chạy hằng đêm,
+# không phải chạy tay. Không đụng tới schema (1A–1G).
+CLEANUP = r"""-- ============================================================================
+-- PHẦN DỌN DỮ LIỆU (chạy hằng đêm trên production, idempotent)
+-- Mỗi bước trong DO ... EXCEPTION nên một bước lỗi không chặn bước khác.
+-- ============================================================================
 
 -- 1H. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
 
@@ -635,6 +646,7 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'backfill donation location_point: %', SQLERRM;
 END $$;
 """
+
 
 
 def ins(table, cols, select, key):
@@ -1001,9 +1013,26 @@ FOOTER = """
 
 
 def main():
-    body = HEADER + SCHEMA + "\n" + build_seeds() + "\n" + FOOTER
+    body = HEADER + SCHEMA + "\n" + CLEANUP + "\n" + build_seeds() + "\n" + FOOTER
     open(OUT, "w", encoding="utf-8").write(body)
     print(f"Đã ghi {OUT} ({len(body.splitlines())} dòng, {len(body)/1024:.0f} KB)")
+
+    # File dọn rác chạy hằng đêm (crawl-nightly.yml). Sinh từ cùng nguồn nên
+    # không bao giờ lệch với seed_production.sql.
+    cleanup = (
+        "-- ============================================================================\n"
+        "-- EduMap — DỌN DỮ LIỆU RÁC trên production (chạy hằng đêm)\n"
+        f"-- Sinh tự động {TODAY} bởi scripts/export_production_sql.py\n"
+        "-- Chạy: psql \"$SUPABASE_URL\" -f backend/src/database/migrations/cleanup_production.sql\n"
+        "-- Idempotent, không xoá dữ liệu người dùng tạo (created_by IS NOT NULL).\n"
+        "-- ============================================================================\n\n"
+        + CLEANUP
+    )
+    open(OUT_CLEANUP, "w", encoding="utf-8").write(cleanup)
+    print(
+        f"Đã ghi {OUT_CLEANUP} ({len(cleanup.splitlines())} dòng, "
+        f"{len(cleanup)/1024:.0f} KB)"
+    )
 
 
 if __name__ == "__main__":

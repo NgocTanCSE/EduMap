@@ -341,6 +341,11 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'normalize cart_items: %', SQLERRM;
 END $$;
 
+-- ============================================================================
+-- PHẦN DỌN DỮ LIỆU (chạy hằng đêm trên production, idempotent)
+-- Mỗi bước trong DO ... EXCEPTION nên một bước lỗi không chặn bước khác.
+-- ============================================================================
+
 -- 1H. Dọn bản ghi trùng (seed chạy nhiều lần trước khi có UNIQUE) -------------
 
 DO $$
