@@ -33,7 +33,6 @@ export const PIN_THEMES: Record<string, PinThemeDef> = {
     cafe: { color: "text-orange-500", icon: Coffee, shape: "poi", size: "md" },
     restaurant: { color: "text-rose-500", icon: UtensilsCrossed, shape: "poi", size: "md" },
     market_poi: { color: "text-teal-600", icon: ShoppingCart, shape: "poi", size: "md" },
-    market: { color: "text-teal-600", icon: ShoppingCart, shape: "poi", size: "md" },
     convenience: { color: "text-indigo-500", icon: Store, shape: "poi", size: "md" },
     survey: { color: "text-purple-500", icon: Target, shape: "analysis", size: "md", badgeSlot: true },
     route_origin: { color: "text-blue-500", icon: MapPin, shape: "analysis", size: "md" },
