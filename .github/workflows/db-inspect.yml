@@ -1,0 +1,61 @@
+name: DB inspect (dispatch only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    name: Data link checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install psql
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Dump
+        env:
+          PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
+            -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
+          \echo '### SHARED_ITEMS'
+          SELECT status, count(*) FROM shared_items GROUP BY status;
+          SELECT id::text, name, category, status, lat, lng FROM shared_items LIMIT 10;
+
+          \echo '### MAP_POINTS_VS_LOCATIONS'
+          SELECT 'map_points' t, count(*) FROM map_points WHERE deleted_at IS NULL
+          UNION ALL SELECT 'map_points_wifi', count(*) FROM map_points WHERE type_id=6 AND deleted_at IS NULL
+          UNION ALL SELECT 'locations', count(*) FROM locations
+          UNION ALL SELECT 'locations_wifi_cat6', count(*) FROM locations WHERE category_id=6
+          UNION ALL SELECT 'locations_desc_wifi', count(*) FROM locations
+            WHERE LOWER(COALESCE(description,'')) LIKE '%wifi%' OR LOWER(COALESCE(name,'')) LIKE '%wifi%';
+
+          \echo '### WIFI_SOURCE_OVERLAP'
+          SELECT count(*) AS names_in_both FROM map_points mp
+          WHERE mp.type_id=6 AND EXISTS (
+            SELECT 1 FROM locations l WHERE LOWER(l.name)=LOWER(mp.name));
+          SELECT count(*) AS map_points_wifi_total FROM map_points WHERE type_id=6 AND deleted_at IS NULL;
+
+          \echo '### CAMPAIGN_COORDS'
+          SELECT 'green' t, lat, lng, count(*) FROM green_challenges GROUP BY lat, lng
+          UNION ALL SELECT 'summer', lat, lng, count(*) FROM summer_campaigns GROUP BY lat, lng
+          UNION ALL SELECT 'donate', ST_Y(location_point::geometry), ST_X(location_point::geometry), count(*)
+            FROM donation_campaigns GROUP BY 2,3
+          UNION ALL SELECT 'stem', ST_Y(location_point::geometry), ST_X(location_point::geometry), count(*)
+            FROM stem_labs WHERE location_point IS NOT NULL GROUP BY 2,3
+          ORDER BY 1;
+
+          \echo '### POI_TYPE_NAMES'
+          SELECT type_id, count(*) FROM map_points WHERE deleted_at IS NULL GROUP BY type_id ORDER BY 1;
+
+          \echo '### SHARED_ITEMS_TABLE'
+          SELECT count(*) FROM shared_items;
+          SQL
