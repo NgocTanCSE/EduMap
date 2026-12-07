@@ -4255,3 +4255,14 @@ stem 6 đều trong vùng. Binary Rust (`cargo build` 0 error) trên DB đó:
 
 **Việc chủ repo phải làm:** deploy lại (FE + Rust), rồi chạy `prune_outside_dongnai.sql`
 trên Supabase để xoá dữ liệu ngoài tỉnh đang có sẵn.
+
+**Bổ sung §43 (thứ tự chạy trong cron):** prune chạy **trước** seed sẽ xoá luôn các chiến
+dịch cũ đang bị neo ở Hà Nội/TP.HCM, rồi seed nạp lại bản đã dời vào tỉnh. Thứ tự trong
+`crawl-nightly.yml`: … → **Seed curated Dong Nai content** → **Purge junk data** →
+**Prune rows outside Dong Nai**. §1N cũng đã đổi: donate campaign được neo về Biên Hòa
+(106.8427, 10.9574) / Thủ Dầu Một / Vũng Tàu thay vì trụ sở Hà Nội–TP.HCM, và ghi đè cả
+dòng đang nằm ngoài bbox tỉnh.
+
+Kiểm chứng local: prune (xoá 2 green + 2 summer + 2 donate ngoài tỉnh) → seed (0 lỗi) →
+prune lần 2 (không xoá gì) → green 4/4, summer 5/5, donate 5/5, spots 6/6, stem 6/6 đều
+**trong** ranh giới tỉnh.

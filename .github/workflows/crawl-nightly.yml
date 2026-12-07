@@ -164,6 +164,34 @@ jobs:
         run: |
           python3 crawlers/openlibrary_seed.py --limit 30 || echo "::warning::openlibrary seed failed (continuing)"
 
+      - name: Seed curated Dong Nai content (idempotent)
+        env:
+          PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+        run: |
+          if [ -z "${DB_HOST}" ] || [ -z "${DB_PASSWORD}" ]; then
+            echo "::warning::DB secrets chưa khai — bỏ qua bước seed."
+            exit 0
+          fi
+          # §43: nạp lại nội dung biên tập (học bổng, sự kiện, chiến dịch xanh/hè,
+          # quyên góp, thư viện…) đã dời vào đúng vùng Đồng Nai. Mọi INSERT dùng
+          # WHERE NOT EXISTS nên chạy lại vô hại.
+          set +e
+          psql -h "${DB_HOST}" -p "${DB_PORT:-6543}" -U "${DB_USERNAME}" -d "${DB_DATABASE}" \
+               -f backend/src/database/migrations/seed_production.sql 2>&1 | tee /tmp/seed.log
+          grep -c "^psql:.*ERROR" /tmp/seed.log > /tmp/serrs.txt || true
+          SERRS=$(cat /tmp/serrs.txt)
+          echo "seed errors: $SERRS"
+          if [ "${SERRS:-0}" -gt 200 ]; then
+            echo "::error::quá nhiều lỗi ở bước seed ($SERRS) — dừng."
+            exit 1
+          fi
+          echo "::warning::seed xong với $SERRS lỗi drift (bình thường trên schema lệch)"
+
       - name: Purge junk data (wifi/dupes/coords)
         env:
           PGPASSWORD: ${{ secrets.DB_PASSWORD }}

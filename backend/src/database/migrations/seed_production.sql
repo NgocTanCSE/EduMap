@@ -585,32 +585,37 @@ END $$;
 -- 1N. Bổ sung toạ độ còn thiếu cho chiến dịch quyên góp ----------------------
 -- `location_point` NULL khiến 7 chiến dịch không có ghim trên bản đồ.
 
--- Toạ độ theo từng tổ chức (address trên production có thể rỗng nên KHÔNG dựa
--- vào address; nhận diện bằng title).
+-- §43: dự án chỉ phục vụ Thành phố Đồng Nai, nên mọi chiến dịch quyên góp được
+-- neo về điểm hoạt động trong tỉnh (Biên Hòa / Thủ Dầu Một / Vũng Tàu) thay vì
+-- trụ sở Hà Nội / TP.HCM như trước. Ghi đè khi point đang NULL hoặc nằm NGOÀI
+-- ranh giới tỉnh (đa giác nhúng ở backend; ở SQL dùng bbox rộng + danh sách toạ
+-- độ cũ để nhận diện dòng sai).
+
 DO $$
 DECLARE pair RECORD;
 BEGIN
     FOR pair IN SELECT * FROM (VALUES
-        ('Operation Smile Vietnam%',        106.6548, 10.7727),
-        ('Saigon Children%',                106.6548, 10.7727),
-        ('Chương trình Sóng và máy tính%',  105.8342, 21.0285),
-        ('Blue Dragon%',                    105.8342, 21.0285),
-        ('Quỹ Vì trẻ em Việt Nam%',         105.8342, 21.0285),
-        ('Quỹ Tấm lòng Việt%',              105.8342, 21.0285),
-        ('Quỹ Cứu trợ Trung ương%',         105.8342, 21.0285)
+        ('Operation Smile Vietnam%',        106.8475, 10.9423),
+        ('Saigon Children%',                106.8475, 10.9423),
+        ('Chương trình Sóng và máy tính%',  106.8427, 10.9574),
+        ('Blue Dragon%',                    106.8427, 10.9574),
+        ('Quỹ Vì trẻ em Việt Nam%',         106.8427, 10.9574),
+        ('Quỹ Tấm lòng Việt%',              106.8427, 10.9574),
+        ('Quỹ Cứu trợ Trung ương%',         106.8427, 10.9574)
     ) AS v(pattern, lng, lat)
     LOOP
         UPDATE donation_campaigns
            SET location_point = ST_SetSRID(ST_MakePoint(pair.lng, pair.lat), 4326)::geography
-         -- Ghi đè cả dòng đã có point nhưng sai chỗ (trước đây §1N đặt tất cả
-         -- về Hà Nội vì address rỗng) — chỉ sửa khi point đang nằm ở Hà Nội.
          WHERE title LIKE pair.pattern
            AND (location_point IS NULL
-                OR ST_Y(location_point::geometry) BETWEEN 20.8 AND 21.3);
+                OR ST_Y(location_point::geometry) < 10.32
+                OR ST_Y(location_point::geometry) > 11.56
+                OR ST_X(location_point::geometry) < 106.36
+                OR ST_X(location_point::geometry) > 107.56);
     END LOOP;
-    -- Còn lại: đặt ở trung tâm Hà Nội thay vì NULL
+    -- Còn lại: đặt ở Biên Hòa thay vì NULL
     UPDATE donation_campaigns
-       SET location_point = ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography
+       SET location_point = ST_SetSRID(ST_MakePoint(106.8427, 10.9574), 4326)::geography
      WHERE location_point IS NULL;
 EXCEPTION WHEN others THEN
     RAISE WARNING 'backfill donation location_point: %', SQLERRM;
