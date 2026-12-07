@@ -235,7 +235,11 @@ BEGIN
     LOOP
         UPDATE donation_campaigns
            SET location_point = ST_SetSRID(ST_MakePoint(pair.lng, pair.lat), 4326)::geography
-         WHERE title LIKE pair.pattern AND location_point IS NULL;
+         -- Ghi đè cả dòng đã có point nhưng sai chỗ (trước đây §1N đặt tất cả
+         -- về Hà Nội vì address rỗng) — chỉ sửa khi point đang nằm ở Hà Nội.
+         WHERE title LIKE pair.pattern
+           AND (location_point IS NULL
+                OR ST_Y(location_point::geometry) BETWEEN 20.8 AND 21.3);
     END LOOP;
     -- Còn lại: đặt ở trung tâm Hà Nội thay vì NULL
     UPDATE donation_campaigns

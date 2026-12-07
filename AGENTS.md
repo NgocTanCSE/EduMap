@@ -4155,3 +4155,9 @@ Overpass/OpenLibrary (nếu đặt trước thì rác crawler vừa sinh vẫn c
 **0 ERROR / 0 WARNING**, còn 2 wifi thật / 1 map_point / 1 resource; donate backfill đúng tổ chức
 (Operation Smile + Saigon Children → TP.HCM, còn lại Hà Nội). Chạy lại lần 2 vẫn 0 lỗi. Mô phỏng
 "crawler sinh thêm 3 dòng rác" rồi chạy lại → xoá đúng 3 dòng đó, giữ nguyên 2 wifi thật.
+
+**Bổ sung §42.5 (fix donate coords đã chạy sai chỗ):** §1N bản đầu chỉ sửa dòng
+`location_point IS NULL`, nên 7 chiến dịch đã bị đặt Hà Nội từ lần chạy trước **không
+được sửa lại**. Nay điều kiện là `location_point IS NULL OR ST_Y(...) BETWEEN 20.8 AND 21.3`
+— tức chỉ ghi đè khi point đang nằm ở Hà Nội. Kiểm chứng local: Operation Smile +
+Saigon Children → (106.6548, 10.7727) TP.HCM, Quỹ Vì trẻ em → (105.8342, 21.0285) Hà Nội.
