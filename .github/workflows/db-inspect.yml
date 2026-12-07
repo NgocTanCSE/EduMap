@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   inspect:
-    name: Link checks 5
+    name: wifi sources
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,23 +24,29 @@ jobs:
         run: |
           psql "host=${{ secrets.DB_HOST }} port=${{ secrets.DB_PORT }} user=${{ secrets.DB_USERNAME }} dbname=${{ secrets.DB_DATABASE }} sslmode=require" \
             -v ON_ERROR_STOP=1 -A -F '|' -P pager=off <<'SQL'
-          \echo '### CAT6_CLASS'
-          SELECT
-            CASE
-              WHEN LOWER(name) ~ '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay)' THEN 'hotel'
-              WHEN LOWER(name) ~ '(quán bar|nightclub|pub|bar )' THEN 'bar'
-              WHEN LOWER(name) ~ '(nhà hàng|quán ăn|hải sản|bbq|quán nhậu|sumo)' THEN 'restaurant'
-              WHEN LOWER(name) ~ '(sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|viện|tiệm|nhà trọ)' THEN 'shop'
-              WHEN LOWER(name) ~ '(winmart|minimart|lotteria|circle k|ministop|co.op|siêu thị|chợ|mart)' THEN 'retail'
-              WHEN LOWER(name) ~ '(trường|đại học|thư viện|cà phê|cafe|coffee|văn hóa|community)' THEN 'edu_ok'
-              ELSE 'other'
-            END AS kind,
-            count(*)
-          FROM locations WHERE category_id = 6
-          GROUP BY 1 ORDER BY 2 DESC;
+          \echo '### LOC_DESC_GROUPS'
+          SELECT left(COALESCE(description,'<null>'), 40) AS d, count(*)
+          FROM locations WHERE category_id = 6 GROUP BY 1 ORDER BY 2 DESC LIMIT 15;
 
-          \echo '### CAT6_OTHER_SAMPLES'
-          SELECT name, address FROM locations WHERE category_id = 6
-            AND NOT (LOWER(name) ~ '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay|quán bar|nightclub|pub|bar |nhà hàng|quán ăn|hải sản|bbq|quán nhậu|sumo|sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|viện|tiệm|nhà trọ|winmart|minimart|lotteria|circle k|ministop|co.op|siêu thị|chợ|mart|trường|đại học|thư viện|cà phê|cafe|coffee|văn hóa|community)')
-          LIMIT 20;
+          \echo '### MP_DESC_GROUPS'
+          SELECT left(COALESCE(description,'<null>'), 40) AS d, count(*)
+          FROM map_points WHERE type_id = 6 AND deleted_at IS NULL
+          GROUP BY 1 ORDER BY 2 DESC LIMIT 15;
+
+          \echo '### MP_NAMES'
+          SELECT name, left(COALESCE(description,''),60) FROM map_points
+          WHERE type_id=6 AND deleted_at IS NULL ORDER BY random() LIMIT 12;
+
+          \echo '### LOC_VS_MP_OVERLAP'
+          SELECT count(*) FROM locations l WHERE l.category_id=6 AND EXISTS (
+            SELECT 1 FROM map_points m WHERE m.type_id=6 AND LOWER(m.name)=LOWER(l.name));
+          SELECT count(*) FROM map_points WHERE type_id=6 AND deleted_at IS NULL;
+
+          \echo '### SOURCE_URL_HOSTS'
+          SELECT split_part(split_part(COALESCE(source_url,''),'/',3),'.',1) host, count(*)
+          FROM locations WHERE category_id=6 GROUP BY 1 ORDER BY 2 DESC LIMIT 8;
+
+          \echo '### DONATE_ADDR'
+          SELECT title, COALESCE(address,'<null>') addr, COALESCE(location_scope,'<null>') scope
+          FROM donation_campaigns ORDER BY title;
           SQL
