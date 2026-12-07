@@ -961,22 +961,22 @@ UPDATE stem_labs
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Giờ Trái đất Việt Nam 2027', 'Chiến dịch toàn cầu do WWF phát động, kêu gọi tắt đèn và thiết bị điện không cần thiết trong 60 phút để tiết kiệm năng lượng.
 
-Nguồn chính thức: https://wwf.org.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-03-27T20:30:00+00:00'::timestamp, '2027-03-27T21:30:00+00:00'::timestamp, 50, 0, 'active', 10.945, 106.828, 'TP. Biên Hòa, Đồng Nai'
+Nguồn chính thức: https://wwf.org.vn/ · Kiểm chứng: 27/10/2026', 'community', '2027-03-27T20:30:00+00:00'::timestamp, '2027-03-27T21:30:00+00:00'::timestamp, 50, 0, 'active', 10.945, 106.828, 'TP. Biên Hòa, Đồng Nai'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Giờ Trái đất Việt Nam 2027');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Tết trồng cây — Vì một Việt Nam xanh', 'Phong trào trồng cây hằng năm được phát động từ Tết Nguyên đán, hưởng ứng chương trình trồng 1 tỷ cây xanh của Chính phủ.
 
-Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 10.9574, 106.8427, 'TP. Biên Hòa, Đồng Nai'
+Nguồn chính thức: https://doanthanhnien.vn/ · Kiểm chứng: 27/10/2026', 'community', '2027-02-01T00:00:00+00:00'::timestamp, '2027-03-31T00:00:00+00:00'::timestamp, 50, 0, 'active', 10.9574, 106.8427, 'TP. Biên Hòa, Đồng Nai'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Tết trồng cây — Vì một Việt Nam xanh');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Chiến dịch Làm cho thế giới sạch hơn', 'Chiến dịch quốc tế về bảo vệ môi trường do Australia khởi xướng, được Bộ Tài nguyên và Môi trường Việt Nam hưởng ứng hằng năm.
 
-Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 10.346, 107.0843, 'TP. Vũng Tàu, Bà Rịa–Vũng Tàu'
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'community', '2027-09-18T00:00:00+00:00'::timestamp, '2027-09-20T00:00:00+00:00'::timestamp, 40, 0, 'active', 10.346, 107.0843, 'TP. Vũng Tàu, Bà Rịa–Vũng Tàu'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Chiến dịch Làm cho thế giới sạch hơn');
 INSERT INTO green_challenges (title, description, type, start_date, end_date, points_reward, participant_count, status, lat, lng, address)
 SELECT 'Ngày Môi trường Thế giới 5/6', 'Ngày hành động vì môi trường toàn cầu, được Bộ Tài nguyên và Môi trường phát động với nhiều hoạt động dọn rác, trồng cây và tuyên truyền.
 
-Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'campaign', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 10.895, 106.915, 'TP. Biên Hòa, Đồng Nai'
+Nguồn chính thức: https://monre.gov.vn/ · Kiểm chứng: 27/10/2026', 'community', '2027-06-05T00:00:00+00:00'::timestamp, '2027-06-05T23:59:00+00:00'::timestamp, 30, 0, 'active', 10.895, 106.915, 'TP. Biên Hòa, Đồng Nai'
 WHERE NOT EXISTS (SELECT 1 FROM green_challenges WHERE title = 'Ngày Môi trường Thế giới 5/6');
 
 -- Chiến dịch hè
