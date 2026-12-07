@@ -432,6 +432,33 @@ def make_post_row(
     }
 
 
+# Toạ độ neo theo tỉnh/thành trong tiêu đề/địa chỉ. Trước đây
+# `make_donation_row` luôn để `location_point: None` nên bản đồ không có ghim
+# quyên góp nào (§42). Chỉ dùng toạ độ của tỉnh/thành thật, không bịa điểm cụ thể.
+_DONATION_ANCHORS = [
+    ("hà nội", 21.0285, 105.8342),
+    ("tp. hồ chí minh", 10.7769, 106.7009),
+    ("hồ chí minh", 10.7769, 106.7009),
+    ("đồng nai", 10.9574, 106.8427),
+    ("biên hòa", 10.9574, 106.8427),
+    ("đà nẵng", 16.0544, 108.2022),
+    ("cần thơ", 10.0452, 105.7469),
+    ("hải phòng", 20.8449, 106.6881),
+    ("huế", 16.4637, 107.5909),
+    ("nghệ an", 18.6796, 105.6813),
+    ("đắk lắk", 12.7100, 108.2378),
+]
+
+
+def _donation_point(text: str) -> Optional[str]:
+    """EWKT POINT của tỉnh/thành được nhắc tới (None nếu không xác định)."""
+    low = (text or "").lower()
+    for needle, lat, lng in _DONATION_ANCHORS:
+        if needle in low:
+            return f"SRID=4326;POINT({lng} {lat})"
+    return None
+
+
 def make_donation_row(
     title: str,
     description: str = "",
@@ -449,7 +476,7 @@ def make_donation_row(
         "target_amount": target_amount,
         "current_amount": current_amount,
         "organizer_id": None,
-        "location_point": None,
+        "location_point": _donation_point(f"{title} {description}"),
         "location_scope": "vietnam",
         "status": "active",
         "start_date": now,

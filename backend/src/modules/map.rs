@@ -155,22 +155,39 @@ const DB_SELECT_SHARED_ITEMS: &str = r#"
     WHERE lat IS NOT NULL AND lng IS NOT NULL AND status = 'available'
 "#;
 
+/// Đếm theo đúng nguồn mà bản đồ vẽ: `map_points` + `locations` (bảng crawl
+/// OSM), trừ phần trùng tên + gần nhau. Trước đây chỉ đếm `map_points` nên
+/// `map/stats` lệch hẳn với số ghim hiển thị (§42).
 const DB_SELECT_CATEGORIES_COUNTS: &str = r#"
+    WITH mp AS (
+        SELECT type_id, COUNT(*) AS c
+        FROM map_points WHERE deleted_at IS NULL GROUP BY type_id
+    ), lo AS (
+        SELECT category_id AS type_id, COUNT(*) AS c
+        FROM locations WHERE category_id IS NOT NULL GROUP BY category_id
+    ), dup AS (
+        SELECT m.type_id, COUNT(*) AS c
+        FROM map_points m
+        JOIN locations l ON LOWER(l.name) = LOWER(m.name)
+                        AND ST_DWithin(l.coordinates, m.location::geography, 200)
+        WHERE m.deleted_at IS NULL
+        GROUP BY m.type_id
+    )
     SELECT
-        COUNT(*) AS total,
-        COUNT(*) FILTER (WHERE type_id = 1) AS universities,
-        COUNT(*) FILTER (WHERE type_id = 2) AS schools,
-        COUNT(*) FILTER (WHERE type_id = 3) AS libraries,
-        COUNT(*) FILTER (WHERE type_id = 4) AS bookstores,
-        COUNT(*) FILTER (WHERE type_id = 5) AS labs,
-        COUNT(*) FILTER (WHERE type_id = 6) AS wifi,
-        COUNT(*) FILTER (WHERE type_id = 7) AS green,
-        COUNT(*) FILTER (WHERE type_id = 8) AS cafes,
-        COUNT(*) FILTER (WHERE type_id = 9) AS restaurants,
-        COUNT(*) FILTER (WHERE type_id = 10) AS markets,
-        COUNT(*) FILTER (WHERE type_id = 11) AS convenience
-    FROM map_points
-    WHERE deleted_at IS NULL
+        ((SELECT COALESCE(SUM(c),0) FROM mp)
+          + (SELECT COALESCE(SUM(c),0) FROM lo)
+          - (SELECT COALESCE(SUM(c),0) FROM dup))::BIGINT AS total,
+(        COALESCE((SELECT c FROM mp WHERE type_id=1),0)  + COALESCE((SELECT c FROM lo WHERE type_id=1),0)  - COALESCE((SELECT c FROM dup WHERE type_id=1),0))::BIGINT AS universities,
+(        COALESCE((SELECT c FROM mp WHERE type_id=2),0)  + COALESCE((SELECT c FROM lo WHERE type_id=2),0)  - COALESCE((SELECT c FROM dup WHERE type_id=2),0))::BIGINT AS schools,
+(        COALESCE((SELECT c FROM mp WHERE type_id=3),0)  + COALESCE((SELECT c FROM lo WHERE type_id=3),0)  - COALESCE((SELECT c FROM dup WHERE type_id=3),0))::BIGINT AS libraries,
+(        COALESCE((SELECT c FROM mp WHERE type_id=4),0)  + COALESCE((SELECT c FROM lo WHERE type_id=4),0)  - COALESCE((SELECT c FROM dup WHERE type_id=4),0))::BIGINT AS bookstores,
+(        COALESCE((SELECT c FROM mp WHERE type_id=5),0)  + COALESCE((SELECT c FROM lo WHERE type_id=5),0)  - COALESCE((SELECT c FROM dup WHERE type_id=5),0))::BIGINT AS labs,
+(        COALESCE((SELECT c FROM mp WHERE type_id=6),0)  + COALESCE((SELECT c FROM lo WHERE type_id=6),0)  - COALESCE((SELECT c FROM dup WHERE type_id=6),0))::BIGINT AS wifi,
+(        COALESCE((SELECT c FROM mp WHERE type_id=7),0)  + COALESCE((SELECT c FROM lo WHERE type_id=7),0)  - COALESCE((SELECT c FROM dup WHERE type_id=7),0))::BIGINT AS green,
+(        COALESCE((SELECT c FROM mp WHERE type_id=8),0)  + COALESCE((SELECT c FROM lo WHERE type_id=8),0)  - COALESCE((SELECT c FROM dup WHERE type_id=8),0))::BIGINT AS cafes,
+(        COALESCE((SELECT c FROM mp WHERE type_id=9),0)  + COALESCE((SELECT c FROM lo WHERE type_id=9),0)  - COALESCE((SELECT c FROM dup WHERE type_id=9),0))::BIGINT AS restaurants,
+(        COALESCE((SELECT c FROM mp WHERE type_id=10),0) + COALESCE((SELECT c FROM lo WHERE type_id=10),0) - (COALESCE((SELECT c FROM dup WHERE type_id=10),0))::BIGINT)::BIGINT AS markets,
+(        COALESCE((SELECT c FROM mp WHERE type_id=11),0) + COALESCE((SELECT c FROM lo WHERE type_id=11),0) - (COALESCE((SELECT c FROM dup WHERE type_id=11),0))::BIGINT)::BIGINT AS convenience
 "#;
 
 const DB_INSERT_POI: &str = r#"

@@ -432,7 +432,6 @@ END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarships_title ON scholarships(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_scholarships_title: %', SQLERRM; END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_career_paths_title ON career_paths(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_career_paths_title: %', SQLERRM; END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_badges_name ON badges(name); EXCEPTION WHEN others THEN RAISE WARNING 'uq_badges_name: %', SQLERRM; END $$;
-DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title ON green_challenges(title); EXCEPTION WHEN others THEN RAISE WARNING 'uq_green_challenges_title: %', SQLERRM; END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_mentor_avail_slot ON mentor_availabilities(mentor_id, day_of_week, start_time); EXCEPTION WHEN others THEN RAISE WARNING 'uq_mentor_avail_slot: %', SQLERRM; END $$;
 DO $$ BEGIN CREATE UNIQUE INDEX IF NOT EXISTS uq_role_permissions_pair ON role_permissions(role_id, permission_id); EXCEPTION WHEN others THEN RAISE WARNING 'uq_role_permissions_pair: %', SQLERRM; END $$;
 
@@ -451,24 +450,109 @@ END $$;
 -- 1K. Dọn ghim wifi rác (§30/§26) -------------------------------------------
 -- `crawlers/overpass_seed.py` cũ phân loại MỌI amenity lạ thành "wifi" nên
 -- khách sạn / quán bar / nhà hàng / tiệm sửa xe có internet_access=wlan đều lên
--- bản đồ như trạm wifi học tập. Chỉ giữ:
---   * nơi học tập thật (trường, đại học, thư viện, cafe, trung tâm văn hóa)
---   * tên có "wifi" + địa chỉ/khu vực trường học
--- Xoá phần còn lại khỏi `locations` (map_points lọc theo bảng này).
--- Không xoá dòng do người dùng tạo (created_by IS NOT NULL).
+-- bản đồ như trạm wifi học tập. Phải dọn ở CẢ HAI bảng:
+--   * `locations`   (category_id=6) — nguồn của /api/wifi/locations
+--   * `map_points`  (type_id=6)    — nguồn của /api/map/pois + map/stats
+-- Tiêu chí giữ: tên thuộc nơi học tập, hoặc description do crawler wifi thật
+-- viết (không phải câu mặc định "Quán/cafe có wifi — internet: …").
+-- Không xoá dòng người dùng tạo (created_by IS NOT NULL).
 
 DO $$
-DECLARE removed int;
+DECLARE n int;
 BEGIN
-    DELETE FROM locations l
-     WHERE (l.category_id = 6 OR LOWER(COALESCE(l.name, '')) LIKE '%wifi%')
-       AND l.created_by IS NULL
-       AND LOWER(COALESCE(l.name, '')) ~
-           '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay|quán bar|nightclub|pub|nhà hàng|quán ăn|hải sản|bbq|quán nhậu|sumo|sửa xe|tạp hóa|spa|thẩm mỹ|in nhanh|ô tô|nhà trọ|winmart|minimart|lotteria|circle k|ministop|co\.op|siêu thị|chợ|mart)';
-    GET DIAGNOSTICS removed = ROW_COUNT;
-    RAISE NOTICE 'removed % junk wifi pins', removed;
+    DELETE FROM locations
+     WHERE category_id = 6
+       AND created_by IS NULL
+       AND COALESCE(description, '') LIKE 'Quán/cafe có wifi%';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: removed % generic cafe-wifi rows', n;
+
+    -- Còn lại: xoá theo tên rác (khách sạn/bar/nhà hàng/tiệm/bán lẻ…)
+    DELETE FROM locations
+     WHERE category_id = 6
+       AND created_by IS NULL
+       AND LOWER(COALESCE(name, '')) ~
+           '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay|quán bar|bar |nightclub|pub |nhà hàng|quán ăn|quán cơm|bún |phở |hải sản|bbq|quán nhậu|sumo|sửa xe|tạp hóa|tạp hoá|spa|thẩm mỹ|in nhanh|ô tô|nhà trọ|winmart|minimart|lotteria|circle k|ministop|co\.op|siêu thị|chợ|mart|thế giới di động|điện máy|fpt shop|viện|phòng khám|nha khoa|tiệm bánh|tiệm|hải sản|am thực|ẩm thực|hoa tươi|chăm sóc)';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: removed % junk-by-name rows', n;
 EXCEPTION WHEN others THEN
-    RAISE WARNING 'clean junk wifi pins: %', SQLERRM;
+    RAISE WARNING 'clean junk wifi (locations): %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM map_points
+     WHERE type_id = 6
+       AND deleted_at IS NULL
+       AND created_by IS NULL
+       AND COALESCE(description, '') LIKE 'Quán/cafe có wifi%';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: removed % generic cafe-wifi rows', n;
+
+    DELETE FROM map_points
+     WHERE type_id = 6
+       AND deleted_at IS NULL
+       AND created_by IS NULL
+       AND LOWER(COALESCE(name, '')) ~
+           '(khách sạn|hotel|hostel|nhà nghỉ|nhà khách|resort|homestay|quán bar|bar |nightclub|pub |nhà hàng|quán ăn|quán cơm|bún |phở |hải sản|bbq|quán nhậu|sumo|sửa xe|tạp hóa|tạp hoá|spa|thẩm mỹ|in nhanh|ô tô|nhà trọ|winmart|minimart|lotteria|circle k|ministop|co\.op|siêu thị|chợ|mart|thế giới di động|điện máy|fpt shop|viện|phòng khám|nha khoa|tiệm bánh|tiệm|hải sản|am thực|ẩm thực|hoa tươi|chăm sóc)';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: removed % junk-by-name rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean junk wifi (map_points): %', SQLERRM;
+END $$;
+
+-- 1K2. Dedupe `locations` trùng tên + toạ độ (§42) --------------------------
+-- Xoá dòng trùng do crawl/seed nhiều lần trước khi có UNIQUE; giữ 1 dòng
+-- (ưu tiên dòng có created_by — dữ liệu người dùng — rồi tới created_at sớm).
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM locations a USING locations b
+     WHERE a.ctid > b.ctid
+       AND LOWER(a.name) = LOWER(b.name)
+       AND ST_DWithin(a.coordinates, b.coordinates, 30)
+       AND a.created_by IS NULL;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: removed % duplicate name+coord rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe locations: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM map_points a USING map_points b
+     WHERE a.ctid > b.ctid
+       AND LOWER(a.name) = LOWER(b.name)
+       AND ST_DWithin(a.location::geometry, b.location::geometry, 30)
+       AND a.created_by IS NULL;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: removed % duplicate name+coord rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe map_points: %', SQLERRM;
+END $$;
+
+-- Dedupe chiến dịch xanh / hè trùng tiêu đề (seed chạy nhiều lần), rồi mới tạo
+-- UNIQUE index để `ON CONFLICT (title)` của crawler hoạt động.
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM green_challenges a USING green_challenges b
+     WHERE a.ctid > b.ctid AND a.title = b.title;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'green_challenges: removed % duplicate rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'dedupe green_challenges: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_green_challenges_title
+        ON green_challenges(title);
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'uq_green_challenges_title: %', SQLERRM;
 END $$;
 
 -- 1L. Tách toạ độ các chiến dịch "Toàn quốc" bị chồng (§30) -------------------
@@ -524,13 +608,28 @@ END $$;
 -- 1N. Bổ sung toạ độ còn thiếu cho chiến dịch quyên góp ----------------------
 -- `location_point` NULL khiến 7 chiến dịch không có ghim trên bản đồ.
 
+-- Toạ độ theo từng tổ chức (address trên production có thể rỗng nên KHÔNG dựa
+-- vào address; nhận diện bằng title).
 DO $$
+DECLARE pair RECORD;
 BEGIN
-    UPDATE donation_campaigns SET location_point = ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography
-     WHERE location_point IS NULL AND address IN ('Hà Nội', 'Việt Nam');
-    UPDATE donation_campaigns SET location_point = ST_SetSRID(ST_MakePoint(106.6548, 10.7727), 4326)::geography
-     WHERE location_point IS NULL AND address = 'TP. Hồ Chí Minh';
-    UPDATE donation_campaigns SET location_point = ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography
+    FOR pair IN SELECT * FROM (VALUES
+        ('Operation Smile Vietnam%',        106.6548, 10.7727),
+        ('Saigon Children%',                106.6548, 10.7727),
+        ('Chương trình Sóng và máy tính%',  105.8342, 21.0285),
+        ('Blue Dragon%',                    105.8342, 21.0285),
+        ('Quỹ Vì trẻ em Việt Nam%',         105.8342, 21.0285),
+        ('Quỹ Tấm lòng Việt%',              105.8342, 21.0285),
+        ('Quỹ Cứu trợ Trung ương%',         105.8342, 21.0285)
+    ) AS v(pattern, lng, lat)
+    LOOP
+        UPDATE donation_campaigns
+           SET location_point = ST_SetSRID(ST_MakePoint(pair.lng, pair.lat), 4326)::geography
+         WHERE title LIKE pair.pattern AND location_point IS NULL;
+    END LOOP;
+    -- Còn lại: đặt ở trung tâm Hà Nội thay vì NULL
+    UPDATE donation_campaigns
+       SET location_point = ST_SetSRID(ST_MakePoint(105.8342, 21.0285), 4326)::geography
      WHERE location_point IS NULL;
 EXCEPTION WHEN others THEN
     RAISE WARNING 'backfill donation location_point: %', SQLERRM;

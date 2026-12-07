@@ -4103,3 +4103,29 @@ còn lại (`map/stats`, `community/posts`, `library`, `mentoring`, `stem`,
 **Lưu ý:** panel "Lớp ghim" vẫn hiển thị số `locations` cho mục wifi (toàn bộ
 dòng `category_id=6`), còn `map/stats` đếm `map_points.type_id=6`; hai con số chỉ
 bằng nhau sau khi crawler chạy lại với phân loại mới (§42.2) và SQL §1K dọn rác.
+
+### 42.4 Vòng kiểm chứng sau khi chủ repo chạy SQL + đổi Rust (2026-12-07)
+
+Kiểm host sau khi user deploy: wifi **614 → 138** (giảm mạnh), green 4 / summer 5
+ghim đã tách toạ độ, donate 7 ghim, market 5 ghim. Nhưng còn **3 lỗi**:
+
+| # | Triệu chứng | Gốc rễ | Sửa |
+|---|---|---|---|
+| 1 | `map/stats` wifi = 278 nhưng `/api/wifi/locations` = 138 → panel vẫn lệch | §1K chỉ dọn `locations`, **không dọn `map_points`** (278 dòng rác riêng, description `"Quán/cafe có wifi — internet: …"`) | §1K xoá cả `map_points` theo description mặc định + regex tên rộng hơn (quán cơm/bún/phở/tiệm bánh/thế giới di động/phòng khám…) |
+| 2 | 138 wifi vẫn còn quán ăn/tiệm | regex cũ chỉ bắt khách sạn/bar/nhà hàng | mở rộng regex; đồng thời dọn theo `description LIKE 'Quán/cafe có wifi%'` (dấu hiệu crawler cũ) |
+| 3 | Toạ độ donate: cả 7 chiến dịch về Hà Nội | production có `address` rỗng nên §1N không phân biệt được | §1N neo theo **title** (Operation Smile/Saigon Children → TP.HCM; còn lại Hà Nội) |
+| 4 | `map/stats` total = 0 | `SUM()` trả `numeric`, `db::int` không đọc → 0 | cast `::BIGINT`; và stats giờ đếm **cả** `map_points` + `locations` − trùng tên (khớp số ghim vẽ) |
+| 5 | Green/summer trùng tiêu đề chặn `uq_green_challenges_title` | dedupe chạy **sau** bước tạo UNIQUE index | chuyển dedupe green/summer vào §1K2, tạo UNIQUE index sau đó |
+| 6 | `locations` trùng tên+toạ độ sau nhiều lần seed | chưa có dedupe | §1K2 thêm dedupe `locations`/`map_points` theo `name` + `ST_DWithin 30 m` (chỉ xoá dòng `created_by IS NULL`) |
+
+**Crawler:** `tavily_parse.make_donation_row` luôn đặt `location_point: None` →
+ghim quyên góp không bao giờ có. Thêm `_donation_point()` neo theo tỉnh/thành
+trong tiêu đề/mô tả (`_DONATION_ANCHORS` 11 tỉnh thành), None khi không xác định.
+
+**Kiểm chứng:** PostGIS 15 dựng đúng drift + chèn dữ liệu rác mô phỏng production
+(39 wifi lẫn rác / 2 dòng trùng ở cả hai bảng `locations`+`map_points`, 3 donate
+NULL + address rỗng, green 1 & summer 2 toạ độ trùng): chạy `seed_production.sql`
+→ **0 ERROR / 0 WARNING**, còn **4 wifi thật**, `map_points` wifi 1, resources 2→1,
+donate 7/7 có toạ độ (2 toạ độ theo tổ chức), green 4 / summer 5 toạ độ riêng.
+Chạy lại lần 2 vẫn 0 lỗi. Chạy binary Rust: `map/stats` → `wifi: 4, total: 5`
+**khớp** `featured-pins` (`wifi 4 · green 4 · summer 5 · donate 7 · market 1`).
