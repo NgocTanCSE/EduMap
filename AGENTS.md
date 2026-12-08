@@ -4673,3 +4673,67 @@ Commit `fae989e` (38 file). Không đụng backend/BFF/API surface (§20).
 - CI thật (GitHub Actions run `48150898645`): `Frontend type check + build` **success** (`npx tsc --noEmit` + `npm run build`), `Backend cargo check + test` success.
 - Deploy (run `48150898573`): success; production `/api/health` 200, `/api/map/stats` == `/api/map/pois` (parity §46), `/api/admin/analytics` 200 khi có token admin (verify trên binary + PostGIS `eduF`; host trả 401/403 vì dev-login tạo `student` — đúng thiết kế §32).
 - Freelance note: chưa verify được bằng mắt trên Vercel host (deployment protection 302 về login); runtime truth = host sau khi chủ repo mở domain.
+
+## 48. Đợt sửa lỗi P0 phát hiện khi verify host (2026-12-09)
+
+Sau `fae989e`, audit chuyên sâu + verify trên binary/PostGIS và host tìm thêm **5 lỗi P0**
+chặn hoàn toàn luồng nghiệp vụ. Commit `5b485fc`.
+
+### 48.1 Ba lỗi backend (verify: 422 → 200)
+
+| # | Lỗi | Bằng chứng | Sửa |
+|---|---|---|---|
+| 1 | `events.rs`: `CreateEventForm`/`UpdateEventForm` khai `rename_all="camelCase"` nhưng FE gửi **snake_case** (`start_date`, `banner_url`) | POST `/api/events` → **422**; PUT silent no-op (date/banner không đổi) | `#[serde(alias)]` cho 5 trường ở cả 2 DTO |
+| 2 | `events.rs DB_INSERT_EVENT`: `CAST("price" AS DOUBLE PRECISION) AS "price"` nằm trong **danh sách cột INSERT** (alias chỉ hợp lệ trong SELECT) | 500 `syntax error at or near "CAST"` | bỏ CAST ở cột |
+| 3 | `events.rs`: bind text vào `organizer_id UUID` + `tags JSONB` | 500 `column is of type uuid but expression is of type text` | `$11::uuid`, `$14::jsonb` (INSERT + UPDATE) |
+| 4 | `hackathon.rs RegisterTeamForm`: `hackathonId`/`teamName` camelCase, FE gửi `hackathon_id`/`team_name` | **422 "missing field hackathonId"** — không bao giờ đăng ký đội được | alias + `members` optional |
+| 5 | `hackathon.rs`: `leader_id = $n` so uuid/text (3 câu), `$3` bind text vào uuid | 500 `operator does not exist: uuid = text` | `::text` / `::uuid` |
+| 6 | `hackathon.rs:282` + `scholar.rs:354`: `SELECT 1` trả **INT4**, đọc `get::<i64,usize>(0)` | **panic tokio-rt-worker → 502** (đúng lớp §45.7 #2 còn sót) | `fetch_optional(...).is_some()` |
+
+### 48.2 Statement cache PgBouncer — vẫn còn rò rỉ
+
+`/api/mentoring/mentors` trả 500 `prepared statement "sqlx_s_2" already exists` **1/5 request**
+trên production dù §24 đã đổi mọi call site sang `crate::db::query(...)` (→ `persistent(false)`).
+Nguyên nhân: `persistent(false)` bỏ *tên* nhưng sqlx vẫn ghi entry vào **statement cache của
+connection** (mặc định 100). Supabase PgBouncer transaction mode luân chuyển connection vật lý
+giữa client → cache của client A gặp tên do client B tạo.
+
+Sửa: `db/pool.rs::connect` dựng `PgConnectOptions::from_str(url)` + `.statement_cache_capacity(0)`
+rồi `connect_with(options)`. Verify local: **15/15** request lặp + 32 request xen 4 endpoint
+đều 200, 0 lỗi.
+
+### 48.3 Năm lỗi frontend (dữ liệu rỗng / trắng trang)
+
+| Trang | Lỗi | Sửa |
+|---|---|---|
+| `/intl` | `getPrograms`/`getAlumni` trả `{items, meta}` nhưng trang đọc `data.data` → **cả 2 tab luôn rỗng** | chuẩn hoá trong `intl.service.ts` (`toItems`) — một nguồn duy nhất |
+| `/library` | chip danh mục hardcode tiếng Anh (`Programming`, `Design`) trong khi `learning_materials.subject` là tiếng Việt (`Kinh doanh`, `Địa lý`) → **mọi danh mục trả 0 dòng** | gom subject thật từ dữ liệu trả về |
+| `/library` | nhãn nguồn đọc `res.source` (backend không trả) → mọi sách ghi "Cục bộ" | đọc `source_url`, hiện "Nguồn chính thức"; `TYPE_LABEL` thêm 7 loại |
+| `/opportunities` | bộ lọc gửi nhãn tiếng Việt ("Cuộc thi") so với cột `type` (`competition`) → **0 dòng**; search `.toLowerCase()` trên `description` nullable → **trắng trang** | tab `{value,label}`; filter `useMemo` null-safe |
+| `/opportunities` | `opportunity.service` đọc `category`/`is_team_finding_open`/`tags` trong khi backend trả `type`/`isTeamFindingOpen` (không có tags) → category rỗng, badge tìm đồng đội không hiện, tag popup rỗng | `normalizeOpportunity()` |
+| `/opportunities/[id]` | `setOpportunity(updated)` ghi đè bằng response `{id,isTeamFindingOpen,message}` → **cả trang trắng** sau khi bật tìm đồng đội | chỉ cập nhật cờ, giữ dữ liệu cũ |
+| `/school`, `/sponsor` | `ALLOWED_ROLES` thiếu vai trò **`school`** sau gộp 12 → 6 (§37) → tài khoản trường thật bị chặn khỏi console | thêm `school` (giữ tên cũ khi DB chưa migrate) |
+| `/mentor`, `/leaderboard` | cắt danh sách theo `page` nhưng **chưa từng render Pagination** → cố vấn 7+, hạng 14+ không truy cập được | render `Pagination` |
+| `/career` | `getUserSkills()` trả `{total,items}` nhưng đọc `.length` → thẻ thống kê trống | `countOf()` |
+| `/offline-tutor` | `dangerouslySetInnerHTML` trên nội dung model trả → **XSS sink**; copy "TinyLlama 1.1B" lỗi thời (§6.5) | text thuần + copy đúng |
+| `/hs-connection` | ô "Tìm bạn bè" không state/handler → gõ không lọc | lọc theo tên |
+| `/resource-exchange` | ô Lọc Loại/Khu vực chỉ ảnh hưởng AI ranking, không lọc danh sách | lọc client |
+| `/auth/login` | `?redirect=` nhận URL ngoài → **open redirect**; nút dev-login luôn hiện; `?registered=1` không đọc | chỉ nhận path nội bộ; cờ `NEXT_PUBLIC_ENABLE_DEV_LOGIN`; hiện xác nhận |
+
+### 48.4 Kiểm chứng
+
+- `cargo check --offline` 0 error; binary trên PostGIS `eduF`:
+  `POST /api/events` snake_case **200**, `PUT` **200**, `DELETE` **200**,
+  `POST /api/hackathons/register` **200**, đăng ký lần 2 → **400** (không panic),
+  `/api/health` vẫn **200** sau panic test.
+- 15/15 request lặp `/api/mentoring/mentors` 200; 32 request xen 4 endpoint 0 lỗi.
+- Host sau deploy `5b485fc`: `/api/events` POST snake_case **200** (trước 422),
+  `/api/opportunities` trả `items` với `type`+`createdAt`, `/api/intl/programs`
+  + `/api/intl/alumni` 200, `/api/library/search` 200 với subject tiếng Việt,
+  `/api/map/stats`/`pois`/`featured-pins` 200.
+- CI `48158213931`: Frontend `tsc --noEmit` + `npm run build` success;
+  Backend `cargo check` + test success. Deploy `48158213758` success.
+- **Chưa sửa (backlog)**: `like_post` vẫn +1 vô điều kiện ở BE (chưa có bảng
+  `post_likes`; FE đã chặn lặp theo phiên); `/events/[id]` + `/opportunities/[id]`
+  không được listing link tới (listing dùng DetailPopup); `volunteer` mốc 50 giờ
+  hardcode; `leaderboard` "Top 10%" hardcode ở profile.

@@ -3,8 +3,9 @@
 //! Retries until the DB is up (startup health check); the pool is shared
 //! (`Arc`) across handlers via `State`.
 
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::PgPool;
+use std::str::FromStr;
 use std::time::Duration;
 
 #[derive(Debug, Clone)]
@@ -19,12 +20,22 @@ impl DbPool {
         let mut attempt = 0;
         let mut last = None;
 
+        // Supabase chạy PgBouncer ở **transaction mode**: connection vật lý được
+        // luân chuyển giữa các client, nên statement cache của sqlx gặp
+        // `prepared statement "sqlx_s_N" already exists` (AGENTS §24). Đặt cache
+        // = 0 ở **cấp kết nối** để mọi câu lệnh đi dưới dạng unnamed statement —
+        // `Query::persistent(false)` một mình vẫn để lại entry trong cache của
+        // connection (lỗi tái hiện 1/5 request trên `/api/mentoring/mentors`).
+        let options = PgConnectOptions::from_str(url)
+            .unwrap_or_else(|e| panic!("invalid database URL: {e}"))
+            .statement_cache_capacity(0);
+
         while attempt < 60 {
             attempt += 1;
             let result = PgPoolOptions::new()
                 .max_connections(10)
                 .acquire_timeout(Duration::from_secs(10))
-                .connect(url)
+                .connect_with(options.clone())
                 .await;
             match result {
                 Ok(pool) => {
