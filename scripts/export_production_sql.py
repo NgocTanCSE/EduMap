@@ -732,6 +732,28 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'clean award-news hackathons: %', SQLERRM;
 END $$;
+
+-- 1P. Gộp bản đăng lại của cùng một cuộc thi ------------------------------------
+-- Google News liệt kê cùng một thông báo một lần cho mỗi toà soạn, và mỗi xã
+-- phường đăng lại nguyên văn. `competition_title()` bóc hậu tố " - <toà soạn>"
+-- khi ghi dòng mới; phần này dọn các dòng cũ còn mang hậu tố, giữ bản có tiêu đề
+-- ngắn nhất (tiêu đề đã chuẩn hoá), xoá các bản trùng (§26).
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM hackathons h
+     USING hackathons keep
+     WHERE h.id <> keep.id
+       AND COALESCE(h.description, '') LIKE '%Nguồn chính thức:%'
+       AND COALESCE(keep.description, '') LIKE '%Nguồn chính thức:%'
+       AND LOWER(REGEXP_REPLACE(h.title, '\s+[-–—|]\s+[^-–—|]{2,60}$', ''))
+         = LOWER(REGEXP_REPLACE(keep.title, '\s+[-–—|]\s+[^-–—|]{2,60}$', ''))
+       AND LENGTH(keep.title) < LENGTH(h.title);
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'hackathons: merged % republished rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'merge republished hackathons: %', SQLERRM;
+END $$;
 """
 
 

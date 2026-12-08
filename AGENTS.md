@@ -4525,6 +4525,11 @@ RSS không cần key** (`crawlers/news_sources.py::GOOGLE_NEWS_FEEDS`), lọc b�
   ngoặc kép làm khoá; `competition_title()` lưu tiêu đề đã sạch vào
   `hackathons.title` (khoá upsert) nên 6 trang xã đăng lại cùng một cuộc thi chỉ
   tạo 1 dòng. Trước đây key theo URL → 6 ghim trùng.
+- **Bước 1P gộp bản đã ghi trước đó:** `competition_title()` chỉ áp cho dòng mới,
+  nên bản cũ còn hậu tố " - <toà soạn>" vẫn nằm cạnh bản sạch (2 ghim cùng cuộc
+  thi). 1P xoá dòng trùng theo tiêu đề đã bóc hậu tố, giữ bản ngắn nhất; chỉ đụng
+  dòng có marker nguồn nên không xoá curated. Verify `eduF`: 3 bản → 1, 5 curated
+  vẫn đủ 5.
 - **Bước 1O xoá nhầm cuộc thi curated:** marker `Nguồn chính thức:` cũng có trên
   5 dòng `real_vn_data.HACKATHONS`, mà danh sách cụm mời tham gia không khớp
   ("Techfest Vietnam 2026 — Hackathon & Demo Day" không có "phát động"). Bản đầu
