@@ -1,8 +1,9 @@
 "use client";
+import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
-import { MessageSquare, Heart, Share2, Search, Users, TrendingUp, Flame, ShieldAlert, FileText, X, CheckCircle2, Bookmark } from 'lucide-react';
+import { MessageSquare, Heart, Share2, Search, Users, Flame, ShieldAlert, FileText, X, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { communityService } from '../../src/services/community.service';
 import { authService } from '../../src/services/auth.service';
@@ -14,6 +15,8 @@ import { Input } from '@/components/ui/input';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 export default function CommunityPage() {
     const [posts, setPosts] = useState<any[]>([]);
+    // Đánh dấu bài đã thích trong phiên (xem ghi chú ở `handleLike`).
+    const [likedPosts, setLikedPosts] = useState<Set<string>>(() => new Set());
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(1);
     const [hasMore, setHasMore] = useState(true);
@@ -24,6 +27,8 @@ export default function CommunityPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedPost, setSelectedPost] = useState<any>(null);
     const [isCreating, setIsCreating] = useState(false);
+    // Esc đóng hộp thoại đăng bài (modal tự viết, không dùng DetailPopup).
+    useEscapeKey(isCreating, () => setIsCreating(false));
     const [newTitle, setNewTitle] = useState('');
     const [newContent, setNewContent] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -136,8 +141,15 @@ export default function CommunityPage() {
             toast.error('Bạn cần đăng nhập để thích bài viết.');
             return;
         }
+        if (likedPosts.has(postId)) {
+            // Backend chưa có bảng `post_likes`, mỗi request +1 vô điều kiện, nên
+            // bấm nhiều lần sẽ đẩy số like lên vô hạn. Chặn ở client theo phiên.
+            toast.info('Bạn đã thích bài viết này rồi.');
+            return;
+        }
         try {
             await communityService.likePost(postId);
+            setLikedPosts((prev) => new Set(prev).add(postId));
             setPosts(posts.map(p => p.id === postId ? { ...p, like_count: Number(p.like_count || 0) + 1 } : p));
         }
         catch (error) {
@@ -157,7 +169,7 @@ export default function CommunityPage() {
         }
         return '@edumap_member';
     };
-    return (<div className="min-h-dvh bg-background text-foreground w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8">
+    return (<div className="w-full bg-background px-4 py-6 text-foreground sm:px-6 sm:py-8 lg:px-8 xl:px-10">
       <HubTabBar hubId="community"/>
       <div className="w-full flex flex-col lg:flex-row gap-8 items-start">
 

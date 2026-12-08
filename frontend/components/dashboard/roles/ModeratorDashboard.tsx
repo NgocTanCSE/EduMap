@@ -120,7 +120,7 @@ export function ModeratorDashboard({ user, variant = "page" }: ModeratorDashboar
             if (postsRes.status === "fulfilled") {
                 const posts = asArray(postsRes.value);
                 nextStats.posts = posts.length;
-                nextStats.comments = posts.reduce((sum: number, raw) => {
+                nextStats.comments = posts.reduce<number>((sum, raw) => {
                     const item = (raw ?? {}) as Record<string, unknown>;
                     const count = item.comment_count;
                     return sum + (typeof count === "number" && Number.isFinite(count) ? count : 0);

@@ -88,7 +88,7 @@ export default function InternshipPage() {
                     <div className="space-y-1.5 text-xs text-muted-foreground mb-4">
                       <div className="flex items-center gap-1.5 truncate">
                         <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0"/>
-                        <span className="truncate">{job.location || 'Biên Hòa, Đồng Nai'}</span>
+                        <span className="truncate">{job.location || 'Đồng Nai'}</span>
                       </div>
                       <div className="flex items-center gap-1.5 font-semibold text-accent">
                         <DollarSign className="w-3.5 h-3.5 shrink-0"/>

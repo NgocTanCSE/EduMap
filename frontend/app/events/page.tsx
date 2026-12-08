@@ -1,6 +1,6 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, MapPin, Users, ArrowRight, Plus, ExternalLink } from 'lucide-react';
 import { eventsService, Event } from '../../src/services/events.service';
 import { toast } from "@/src/lib/toast";
@@ -38,8 +38,17 @@ export default function EventsListPage() {
             setLoading(false);
         }
     };
-    const filteredEvents = events.filter(event => event.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (event.location || '').toLowerCase().includes(searchTerm.toLowerCase()));
+    const filteredEvents = useMemo(() => {
+        const needle = searchTerm.trim().toLowerCase();
+        if (!needle)
+            return events;
+        return events.filter((event) => `${event.title} ${event.location || ""} ${event.type || ""}`.toLowerCase().includes(needle));
+    }, [events, searchTerm]);
+    // Đổi từ khoá khi đang ở trang cuối → trang đó không còn tồn tại.
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm]);
+    const totalPages = Math.max(1, Math.ceil(filteredEvents.length / pageSize));
     return (<ContentShell>
       <HubTabBar hubId="community"/>
       <SectionHeader title="Workshop & Sự kiện" subtitle="Nâng cao kiến thức và kết nối cùng cộng đồng EduMap." icon={Calendar} right={<a href="/events/create" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/85">
@@ -105,6 +114,7 @@ export default function EventsListPage() {
               </button>);
             })}
         </div>) : (<EmptyState title="Không tìm thấy sự kiện nào" description="Thử điều chỉnh từ khóa tìm kiếm của bạn."/>)}
+      {!loading && filteredEvents.length > 0 && (<Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={filteredEvents.length} pageSize={pageSize}/>)}
 
       
       {selectedEvent && (<DetailPopup open={!!selectedEvent} onClose={() => setSelectedEvent(null)} title={selectedEvent.title} subtitle={selectedEvent.location} maxWidth="2xl">

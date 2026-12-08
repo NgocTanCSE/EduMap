@@ -2,17 +2,18 @@
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Search, Network, Info, X, ExternalLink, Target, Maximize2, Minimize2, Sparkles } from "lucide-react";
+import { Loader2, Network, Info, X, ExternalLink, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import ContentShell from "@/components/ui/ContentShell";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { toast } from "@/src/lib/toast";
-import { authService } from "../../src/services/auth.service";
+ "../../src/services/auth.service";
 import { useAuth } from "@/src/contexts/AuthContext";
-import { knowledgeGraphService, KnowledgeNode, KnowledgeEdge, PartnerSuggestion, } from "../../src/services/knowledge.service";
+import { knowledgeGraphService, KnowledgeNode, KnowledgeEdge, PartnerSuggestion } from "../../src/services/knowledge.service";
 import ForceGraph from "@/components/knowledge/ForceGraph";
+import { graphNodeLabel } from "@/src/lib/labels";
 export interface KnowledgeNodeWithLinks extends KnowledgeNode {
     linked_nodes?: any[];
 }
@@ -178,7 +179,7 @@ export default function KnowledgeGraphPage() {
                 backgroundColor: `${getNodeColor(selectedNode.type)}20`,
                 color: getNodeColor(selectedNode.type),
             }}>
-                    {selectedNode.type}
+                    {graphNodeLabel(selectedNode.type)}
                   </span>
                 </div>
                 <button onClick={() => setSelectedNode(null)} className="rounded p-1 text-muted-foreground hover:bg-muted">
@@ -206,7 +207,7 @@ export default function KnowledgeGraphPage() {
                   </h4>
                   {queryResult.neighbors.map((nb: KnowledgeNode) => (<div key={nb.id} className="flex items-center justify-between rounded border px-2 py-1">
                       <span className="text-sm">{nb.name?.slice(0, 30) || nb.id.slice(0, 8)}</span>
-                      <span className="text-xs text-muted-foreground">{nb.type}</span>
+                      <span className="text-xs text-muted-foreground">{graphNodeLabel(nb.type)}</span>
                     </div>))}
                 </div>)}
             </Card>) : (<Card className="p-4">

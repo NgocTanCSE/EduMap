@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
-import { MessageSquare, Heart, Share2, MoreHorizontal, ArrowLeft, Send, AlertTriangle, Clock, User, Loader2 } from 'lucide-react';
+import { MessageSquare, Heart, Share2, ArrowLeft, Send, AlertTriangle, Clock, User, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { communityService, Post, Comment } from '../../../../src/services/community.service';
 import { authService } from '../../../../src/services/auth.service';
@@ -20,6 +20,8 @@ export default function PostDetailPage({ params }: {
     const [loading, setLoading] = useState(true);
     const [newComment, setNewComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    // Backend chưa có bảng `post_likes` (mỗi request +1) → chặn like lặp.
+    const [liked, setLiked] = useState(false);
     useEffect(() => {
         if (postId) {
             fetchPostAndComments();
@@ -47,8 +49,13 @@ export default function PostDetailPage({ params }: {
             toast.error('Vui lòng đăng nhập để thích');
             return;
         }
+        if (liked) {
+            toast.info('Bạn đã thích bài viết này rồi.');
+            return;
+        }
         try {
             await communityService.likePost(postId);
+            setLiked(true);
             if (post)
                 setPost({ ...post, like_count: Number(post.like_count) + 1 });
         }
@@ -120,7 +127,6 @@ export default function PostDetailPage({ params }: {
                         </p>
                     </div>
                 </div>
-                <button className="text-muted-foreground hover:text-foreground p-2"><MoreHorizontal size={20}/></button>
                 <BookmarkButton targetType="community_post" targetId={post.id} size="sm"/>
             </div>
 

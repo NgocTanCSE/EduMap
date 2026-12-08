@@ -9,6 +9,7 @@ import { authService } from '../../../src/services/auth.service';
 import { shareService, type IncomingBorrowRequest } from '../../../src/services/share.service';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
+import { HubTabBar } from "@/components/hubs/HubTabBar";
 type ProductRow = BusinessProduct & {
     businessName: string;
     businessVerified: boolean;
@@ -164,6 +165,8 @@ export default function ProductMarketplacePage() {
     const hasFilters = query.trim() !== '' || category !== 'all';
     return (<div className="min-h-dvh bg-background p-4 text-foreground sm:p-8">
       <div className="mx-auto w-full max-w-7xl space-y-6">
+        <HubTabBar hubId="map"/>
+
         <MarketplaceNav cartCount={cartCount}/>
 
         <div>

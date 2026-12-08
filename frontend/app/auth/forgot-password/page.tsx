@@ -6,21 +6,17 @@ import { authService } from '../../../src/services/auth.service';
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
+    const [result, setResult] = useState<{ message?: string; mail_sent?: boolean; reset_token?: string | null } | null>(null);
     const [error, setError] = useState('');
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
         setError('');
         try {
+            // Backend trả `mail_sent:false` khi container chưa cấu hình SMTP — khi đó
+            // KHÔNG được nói "đã gửi email" (§40.11). Hiện đúng thông điệp backend.
             const response = await authService.forgotPassword(email);
-            if (response) {
-                setIsSuccess(true);
-            }
-            else {
-                const data = await response.json();
-                setError(data.message || 'Có lỗi xảy ra, vui lòng thử lại sau.');
-            }
+            setResult(response ?? { message: 'Đã ghi nhận yêu cầu đặt lại mật khẩu.' });
         }
         catch (err) {
             setError('Lỗi kết nối server.');
@@ -29,17 +25,26 @@ export default function ForgotPasswordPage() {
             setIsLoading(false);
         }
     };
-    if (isSuccess) {
+    if (result) {
         return (<div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-card/50 border border-border rounded-xl p-8 text-center ">
-          <div className="w-16 h-16 bg-success/15 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className="w-8 h-8 text-success"/>
+          <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6 ${result.mail_sent ? "bg-success/15" : "bg-warning/15"}`}>
+            <CheckCircle2 className={`w-8 h-8 ${result.mail_sent ? "text-success" : "text-warning"}`}/>
           </div>
-          <h1 className="text-2xl font-bold mb-2">Kiểm tra email của bạn</h1>
-          <p className="text-muted-foreground/60 mb-8">
-            Chúng tôi đã gửi hướng dẫn đặt lại mật khẩu đến <strong>{email}</strong>.
+          <h1 className="text-2xl font-bold mb-2">{result.mail_sent ? "Kiểm tra email của bạn" : "Chưa gửi được email"}</h1>
+          <p className="text-muted-foreground/70 mb-4 leading-relaxed">
+            {result.message || (result.mail_sent
+                ? `Chúng tôi đã gửi hướng dẫn đặt lại mật khẩu đến ${email}.`
+                : "Hệ thống chưa cấu hình dịch vụ gửi email.")}
           </p>
-          <Link href="/auth">
+          {result.reset_token && (<div className="mb-8 rounded-xl border border-border bg-background p-3 text-left">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">Mã đặt lại (chế độ dev)</p>
+              <code className="mt-1 block break-all font-mono text-xs text-foreground">{result.reset_token}</code>
+              <Link href={`/auth/reset-password?token=${encodeURIComponent(result.reset_token)}`} className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
+                Mở trang đặt lại mật khẩu
+              </Link>
+            </div>)}
+          <Link href="/auth/login">
             <button className="w-full h-12 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/80 transition-all">
               Quay lại đăng nhập
             </button>
@@ -49,7 +54,7 @@ export default function ForgotPasswordPage() {
     }
     return (<div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-card/50 border border-border rounded-xl p-8 ">
-        <Link href="/auth" className="inline-flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors mb-8 text-sm group">
+        <Link href="/auth/login" className="inline-flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors mb-8 text-sm group">
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform"/>
           Quay lại
         </Link>

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+ "@/components/ui/avatar";
 import { Send, Bot, User, Loader2, BookOpen, Mic, MicOff, Trash2, Sparkles, Compass, Lightbulb, GraduationCap, Atom } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { authService } from '../../src/services/auth.service';
@@ -12,7 +12,7 @@ import { aiService } from '../../src/services/ai.service';
 import { VoiceSearchPopup } from "@/components/ui/VoiceSearchPopup";
 const SUGGESTIONS = [
     { icon: GraduationCap, text: "Tìm học bổng toàn phần du học tại Đức hoặc Nhật Bản?" },
-    { icon: Atom, text: "Phòng thí nghiệm STEM nào đang mở cửa tại Biên Hòa?" },
+    { icon: Atom, text: "Phòng thí nghiệm STEM nào đang mở cửa tại Đồng Nai?" },
     { icon: Compass, text: "Lộ trình học Kỹ sư AI & Data Science cho sinh viên năm nhất?" },
     { icon: Lightbulb, text: "Cách tìm mentor phù hợp và kết nối với doanh nghiệp thực tập?" }
 ];

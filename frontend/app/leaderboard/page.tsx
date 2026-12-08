@@ -1,9 +1,9 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
-import { Trophy, Medal, Crown, Star, TrendingUp, Users, Loader2, Target, Award } from 'lucide-react';
+import { Trophy, Medal, Crown, Users, Loader2 } from 'lucide-react';
 import { gamificationService, LeaderboardUser, UserProgress } from '../../src/services/gamification.service';
-import { authService, CurrentUser } from '../../src/services/auth.service';
+import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import Pagination from '@/components/ui/Pagination';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
@@ -127,10 +127,10 @@ export default function LeaderboardPage() {
                         <div className="w-24 h-24 rounded-full border-4 border-muted-foreground/30 overflow-hidden bg-card">
                             <img src={topThree[1].avatar_url || avatarFallback(topThree[1].full_name)} onError={onImageError(avatarFallback(topThree[1].full_name))} alt="" className="w-full h-full object-cover"/>
                         </div>
-                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-slate-400 text-foreground rounded-full p-2">
+                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-secondary text-foreground/80 rounded-full p-2">
                             <Medal className="w-5 h-5"/>
                         </div>
-                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-slate-400 text-foreground font-semibold px-3 py-1 rounded-lg text-sm">#2</div>
+                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-secondary text-foreground/80 font-semibold px-3 py-1 rounded-lg text-sm">#2</div>
                     </div>
                     <div>
                         <p className="font-bold">{topThree[1].full_name}</p>

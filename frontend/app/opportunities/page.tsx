@@ -5,11 +5,12 @@ import { opportunityService, Opportunity } from '../../src/services/opportunity.
 import { toast } from "@/src/lib/toast";
 import Thumb from '@/components/ui/Thumb';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+ '@/components/ui/button';
 import { opportunityIllustration } from '@/src/lib/illustrations';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
+import { opportunityTypeLabel } from "@/src/lib/labels";
 export default function OpportunitiesPage() {
     const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
     const [loading, setLoading] = useState(true);
@@ -68,7 +69,7 @@ export default function OpportunitiesPage() {
                       </div>
                       <div className="flex justify-between items-start mb-4">
                           <span className="px-3 py-1 bg-card border border-border rounded-full text-[10px] font-bold uppercase tracking-widest text-foreground/70">
-                              {opp.category}
+                              {opportunityTypeLabel(opp.category)}
                           </span>
                           {opp.is_team_finding_open && (<span className="flex items-center gap-1 text-[10px] font-bold text-foreground/70 bg-secondary px-2 py-1 rounded-lg border border-border">
                                   <Users className="w-3 h-3"/> TÌM ĐỒNG ĐỘI
@@ -108,7 +109,7 @@ export default function OpportunitiesPage() {
           </div>)}
 
       
-      {selectedOpp && (<DetailPopup open={!!selectedOpp} onClose={() => setSelectedOpp(null)} title={selectedOpp.title} subtitle={selectedOpp.category} maxWidth="2xl">
+      {selectedOpp && (<DetailPopup open={!!selectedOpp} onClose={() => setSelectedOpp(null)} title={selectedOpp.title} subtitle={opportunityTypeLabel(selectedOpp.category)} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <p className="text-foreground/80 leading-relaxed">
               {selectedOpp.description}

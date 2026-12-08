@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { Target, MapPin, Calendar, Users, ArrowLeft, Loader2, Share2, Compass, Tag } from 'lucide-react';
+import { MapPin, Calendar, Users, ArrowLeft, Loader2, Share2, Compass, Tag, ExternalLink } from 'lucide-react';
 import { opportunityService, Opportunity } from '../../../src/services/opportunity.service';
 import { authService } from '../../../src/services/auth.service';
 import { shareLink } from '@/src/lib/share';
@@ -9,6 +9,7 @@ import Link from 'next/link';
 import Thumb from '@/components/ui/Thumb';
 import { opportunityIllustration } from '@/src/lib/illustrations';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
+import { opportunityTypeLabel } from "@/src/lib/labels";
 export default function OpportunityDetailPage({ params }: {
     params: {
         id: string;
@@ -92,7 +93,7 @@ export default function OpportunityDetailPage({ params }: {
                 </div>
                 <div className="flex justify-between items-start mb-2">
                     <span className="px-4 py-2 rounded-full bg-secondary text-foreground/70 text-xs font-bold uppercase tracking-widest border border-border">
-                        {opportunity.category}
+                        {opportunityTypeLabel(opportunity.category)}
                     </span>
                     <div className="flex items-center gap-2">
                         <BookmarkButton targetType="opportunity" targetId={opportunity.id} size="sm"/>
@@ -124,6 +125,21 @@ export default function OpportunityDetailPage({ params }: {
             </div>
 
             <div className="space-y-6">
+                {/* CTA đăng ký: dữ liệu `url` (apply_url) đã có trong API nhưng
+                    trang chi tiết trước đây không hiển thị nên người đọc không có
+                    cách nào đăng ký cơ hội cuộc thi / quỹ tài trợ. */}
+                <div className="rounded-xl border border-border bg-card p-5 space-y-3">
+                    <h3 className="text-sm font-bold">Tham gia cơ hội này</h3>
+                    {opportunity.deadline && (<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5"/> Hạn nộp: {new Date(opportunity.deadline).toLocaleDateString('vi-VN')}
+                    </p>)}
+                    {opportunity.url ? (<a href={opportunity.url} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/85">
+                        Xem trang chính thức <ExternalLink className="h-4 w-4"/>
+                    </a>) : (<p className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-relaxed text-foreground/80">
+                        Cơ hội này chưa có liên kết đăng ký chính thức. Bạn có thể theo dõi trang của đơn vị tổ chức để cập nhật.
+                    </p>)}
+                </div>
+
                 <div className="bg-gradient-to-b from-secondary to-transparent border border-border rounded-xl p-6 text-center space-y-4">
                     <div className="w-16 h-16 bg-secondary rounded-full flex items-center justify-center mx-auto border border-border">
                         <Users className="w-8 h-8 text-foreground/70"/>

@@ -22,7 +22,7 @@ export function HubTabBar({ hubId }: HubTabBarProps) {
             const Icon = tab.icon;
             return (<Link key={tab.id} href={tab.href} scroll={false} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg transition-colors ${active
                     ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground/60 hover:bg-muted/50"}`}>
+                    : "text-muted-foreground/80 hover:bg-muted/50 hover:text-foreground"}`}>
               <Icon className="w-3.5 h-3.5"/> {tab.label}
             </Link>);
         })}

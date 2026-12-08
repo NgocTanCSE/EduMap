@@ -185,10 +185,10 @@ function WifiPanel({ viewport, result, onResult, loading, setLoading, error, set
         <span className="px-1.5 py-0.5 rounded bg-success/30 text-success">
           Miễn phí: {freeCount}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-orange-100/30 text-orange-600">
+        <span className="px-1.5 py-0.5 rounded bg-warning/15 text-warning">
           Trả tiền: {paidCount}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-blue-100/30 text-blue-600">
+        <span className="px-1.5 py-0.5 rounded bg-info/15 text-info">
           Tốc độ cao: {fastCount}
         </span>
         {verifiedCount > 0 && (<span className="px-1.5 py-0.5 rounded bg-accent/20 text-accent">
@@ -199,7 +199,7 @@ function WifiPanel({ viewport, result, onResult, loading, setLoading, error, set
       
       <div className="flex gap-2 text-[10px] text-muted-foreground/60">
         <span>• Rất nhanh: <MapPin className="w-2 h-2 inline text-success"/> 400m</span>
-        <span>• Nhanh: <MapPin className="w-2 h-2 inline text-blue-500"/> 300m</span>
+        <span>• Nhanh: <MapPin className="w-2 h-2 inline text-info"/> 300m</span>
         <span>• Ổn định: <MapPin className="w-2 h-2 inline text-warning"/> 200m</span>
       </div>
 

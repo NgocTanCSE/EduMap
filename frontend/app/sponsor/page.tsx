@@ -1,5 +1,6 @@
 "use client";
 
+import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -190,6 +191,9 @@ function SponsorConsolePageInner() {
     const [campaignErrors, setCampaignErrors] = useState<Record<string, string>>({});
     const [campaignSubmitting, setCampaignSubmitting] = useState(false);
     const [needModal, setNeedModal] = useState(false);
+    // Esc đóng modal chiến dịch / nhu cầu (form tự viết, không dùng DetailPopup).
+    useEscapeKey(campaignModal, () => setCampaignModal(false));
+    useEscapeKey(needModal, () => setNeedModal(false));
     const [needForm, setNeedForm] = useState<NeedForm>(EMPTY_NEED_FORM);
     const [needErrors, setNeedErrors] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
@@ -855,7 +859,13 @@ function SponsorConsolePageInner() {
                             </button>
                         </div>
 
-                        <div className="space-y-4">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                submitNeed();
+                            }}
+                            className="space-y-4"
+                        >
                             <div>
                                 <label htmlFor="nd-title" className="mb-1 block text-sm font-medium">Tiêu đề *</label>
                                 <input
@@ -960,20 +970,20 @@ function SponsorConsolePageInner() {
                                 />
                                 {needErrors.apply_url && <p className="mt-1 text-xs text-destructive">{needErrors.apply_url}</p>}
                             </div>
-                        </div>
 
-                        <div className="mt-6 flex gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setNeedModal(false)}
-                                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-                            >
-                                Hủy
-                            </button>
-                            <Button className="flex-1" onClick={submitNeed} loading={submitting} loadingText="Đang đăng…">
-                                Đăng nhu cầu
-                            </Button>
-                        </div>
+                            <div className="mt-6 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setNeedModal(false)}
+                                    className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+                                >
+                                    Hủy
+                                </button>
+                                <Button type="submit" className="flex-1" loading={submitting} loadingText="Đang đăng…">
+                                    Đăng nhu cầu
+                                </Button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
@@ -990,7 +1000,13 @@ function SponsorConsolePageInner() {
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
-                        <div className="space-y-3">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                submitCampaign();
+                            }}
+                            className="space-y-3"
+                        >
                             <label className="block space-y-1.5">
                                 <span className="label-form">Tên chiến dịch</span>
                                 <input value={campaignForm.title} onChange={(e) => setCampaignForm({ ...campaignForm, title: e.target.value })} className="form-input" placeholder="Ví dụ: Trao 100 suất học bổng" />
@@ -1016,13 +1032,13 @@ function SponsorConsolePageInner() {
                                 <textarea rows={4} value={campaignForm.description} onChange={(e) => setCampaignForm({ ...campaignForm, description: e.target.value })} className="form-textarea" placeholder="Mục đích, đối tượng thụ hưởng, cách sử dụng quỹ…" />
                                 {campaignErrors.description && <span className="text-[11px] text-destructive">{campaignErrors.description}</span>}
                             </label>
-                        </div>
-                        <div className="mt-5 flex justify-end gap-2">
-                            <Button variant="outline" onClick={() => setCampaignModal(false)}>Hủy</Button>
-                            <Button onClick={submitCampaign} disabled={campaignSubmitting}>
-                                {campaignSubmitting && <Loader2 className="h-4 w-4 animate-spin" />} Tạo chiến dịch
-                            </Button>
-                        </div>
+                            <div className="mt-5 flex justify-end gap-2">
+                                <Button type="button" variant="outline" onClick={() => setCampaignModal(false)}>Hủy</Button>
+                                <Button type="submit" disabled={campaignSubmitting}>
+                                    {campaignSubmitting && <Loader2 className="h-4 w-4 animate-spin" />} Tạo chiến dịch
+                                </Button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

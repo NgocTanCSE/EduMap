@@ -1,5 +1,6 @@
 "use client";
 
+import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -228,6 +229,8 @@ function TeacherConsolePageInner() {
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const [materialModal, setMaterialModal] = useState(false);
+    // Esc đóng modal đăng học liệu (form tự viết, không dùng DetailPopup).
+    useEscapeKey(materialModal, () => setMaterialModal(false));
     const [materialForm, setMaterialForm] = useState<MaterialForm>(EMPTY_MATERIAL_FORM);
     const [materialErrors, setMaterialErrors] = useState<Record<string, string>>({});
     const [submittingMaterial, setSubmittingMaterial] = useState(false);
@@ -801,7 +804,13 @@ function TeacherConsolePageInner() {
                             </button>
                         </div>
 
-                        <div className="space-y-4">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                submitMaterial();
+                            }}
+                            className="space-y-4"
+                        >
                             <div>
                                 <label htmlFor="mt-title" className="mb-1 block text-sm font-medium">Tên học liệu *</label>
                                 <input
@@ -879,20 +888,20 @@ function TeacherConsolePageInner() {
                                     placeholder="Nội dung tóm tắt, đối tượng phù hợp…"
                                 />
                             </div>
-                        </div>
 
-                        <div className="mt-6 flex gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setMaterialModal(false)}
-                                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-                            >
-                                Hủy
-                            </button>
-                            <Button className="flex-1" onClick={submitMaterial} loading={submittingMaterial} loadingText="Đang đăng…">
-                                Đăng học liệu
-                            </Button>
-                        </div>
+                            <div className="mt-6 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setMaterialModal(false)}
+                                    className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+                                >
+                                    Hủy
+                                </button>
+                                <Button type="submit" className="flex-1" loading={submittingMaterial} loadingText="Đang đăng…">
+                                    Đăng học liệu
+                                </Button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

@@ -104,7 +104,7 @@ export const FEATURES: Feature[] = [
         label: "Thử thách xanh",
         href: "/map?tool=green",
         icon: Leaf,
-        description: "Hoạt động sống xanh, chứng kiến và minh chứng tại TP. Hồ Chí Minh.",
+        description: "Thử thách sống xanh và hoạt động môi trường trong Thành phố Đồng Nai.",
         group: "map",
         keywords: ["xanh", "môi trường", "green", "carbon"],
     },

@@ -1,7 +1,7 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
-import React, { useEffect, useState } from 'react';
-import { Code, Users, Calendar, Trophy, ArrowRight, Loader2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, Trophy, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { hackathonService, Hackathon } from '../../src/services/hackathon.service';
 import { toast } from "@/src/lib/toast";
@@ -34,38 +34,20 @@ export default function HackathonListPage() {
             setLoading(false);
         }
     };
-    const filteredHackathons = hackathons.filter(h => h.title.toLowerCase().includes(searchTerm.toLowerCase()));
+    const filteredHackathons = useMemo(() => {
+        const needle = searchTerm.trim().toLowerCase();
+        if (!needle)
+            return hackathons;
+        return hackathons.filter((h) => `${h.title} ${h.description || ""}`.toLowerCase().includes(needle));
+    }, [hackathons, searchTerm]);
+    // Đổi từ khoá khi đang ở trang 3 mà kết quả chỉ còn 1 trang → bảng trắng.
+    useEffect(() => {
+        setPage(1);
+    }, [searchTerm]);
+    const totalPages = Math.max(1, Math.ceil(filteredHackathons.length / pageSize));
     return (<ContentShell>
       <HubTabBar hubId="community"/>
       <SectionHeader title="Sân chơi Hackathon" subtitle="Nơi hội tụ những ý tưởng đột phá và giải pháp công nghệ." icon={Trophy}/>
-
-      <div className="rounded-[22px] border border-border/80 bg-card p-6 md:p-8 shadow-orvel">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-foreground/70 text-xs font-bold uppercase tracking-wider border border-border">
-              <Code className="w-3 h-3"/> Mùa giải mới
-            </span>
-            <h2 className="text-xl md:text-2xl font-bold">Hackathon Mùa Hè 2026: AI & Education</h2>
-            <p className="text-sm text-foreground/55 max-w-xl">
-              Ứng dụng trí tuệ nhân tạo để giải quyết thách thức giáo dục ở các vùng sâu, xã.
-              Tổng giải thưởng lên đến 100,000,000 VNĐ.
-            </p>
-            <div className="flex gap-3 pt-2">
-              <button className="px-5 py-2 rounded-lg bg-primary text-primary-foreground font-medium">
-                Đăng ký ngay
-              </button>
-              <button className="px-5 py-2 rounded-lg border border-border font-medium">
-                Thể lệ
-              </button>
-            </div>
-          </div>
-          <div className="hidden lg:block">
-            <div className="w-24 h-24 rounded-xl bg-secondary border border-border flex items-center justify-center">
-              <Code className="w-10 h-10 text-foreground/70"/>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Tìm kiếm cuộc thi..."/>
 
@@ -109,9 +91,6 @@ export default function HackathonListPage() {
                         <Calendar className="w-4 h-4 text-muted-foreground"/>
                         {startDate.toLocaleDateString('vi-VN')} - {endDate.toLocaleDateString('vi-VN')}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-muted-foreground"/> Đăng ký theo đội (3-5 người)
-                      </div>
                       <div className="mt-auto flex items-center justify-between pt-2 text-xs font-medium text-foreground/70">
                         XEM CHI TIẾT <ArrowRight className="w-3 h-3"/>
                       </div>
@@ -120,6 +99,7 @@ export default function HackathonListPage() {
                 </Link>);
             })}
           </div>) : (<EmptyState title="Chưa có cuộc thi nào" description="Các cuộc thi sẽ xuất hiện tại đây khi có cập nhật."/>)}
+        {!loading && filteredHackathons.length > 0 && (<Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={filteredHackathons.length} pageSize={pageSize}/>)}
       </div>
     </ContentShell>);
 }

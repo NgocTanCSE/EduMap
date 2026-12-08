@@ -1,4 +1,5 @@
 "use client";
+import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import { useEffect, useState } from 'react';
 import { Target, BrainCircuit, Sparkles, DollarSign, MapPin, Clock, TrendingUp, CheckCircle, AlertCircle, Loader2, Plus, X, RefreshCw, } from 'lucide-react';
@@ -56,6 +57,9 @@ export default function ImpactMatchPage() {
     const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
     const [showNeedModal, setShowNeedModal] = useState(false);
     const [showSponsorModal, setShowSponsorModal] = useState(false);
+    // Esc đóng modal đang mở (nhu cầu hoặc nhà tài trợ).
+    useEscapeKey(showNeedModal, () => setShowNeedModal(false));
+    useEscapeKey(showSponsorModal, () => setShowSponsorModal(false));
     const [needForm, setNeedForm] = useState({ title: '', description: '', category: 'education_equipment', urgency: 'medium', cost_estimate: '', location: '', tags: '', apply_url: '' });
     const [sponsorForm, setSponsorForm] = useState({ name: '', description: '', focus_areas: '', budget_amount: '', location: '', website_url: '', contact_email: '' });
     useEffect(() => {
@@ -469,7 +473,13 @@ export default function ImpactMatchPage() {
                 <X className="w-5 h-5"/>
               </button>
             </div>
-            <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateNeed();
+              }}
+              className="space-y-4"
+            >
               <div>
                 <label className="text-sm font-medium mb-1 block">Tiêu đề *</label>
                 <input type="text" placeholder="Ví dụ: Xây thư viện STEM cho THPT Trấn Biên" value={needForm.title} onChange={e => setNeedForm({ ...needForm, title: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
@@ -515,15 +525,15 @@ export default function ImpactMatchPage() {
                 <label className="text-sm font-medium mb-1 block">URL nguồn chính thức (provenance)</label>
                 <input type="url" placeholder="https://..." value={needForm.apply_url} onChange={e => setNeedForm({ ...needForm, apply_url: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
               </div>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => setShowNeedModal(false)} className="flex-1 px-4 py-2 bg-card/50 border border-border rounded-lg text-sm font-medium hover:bg-card transition-colors">
-                Hủy
-              </button>
-              <button onClick={handleCreateNeed} className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-semibold transition-colors">
-                Tạo nhu cầu
-              </button>
-            </div>
+              <div className="flex gap-3 mt-6">
+                <button type="button" onClick={() => setShowNeedModal(false)} className="flex-1 px-4 py-2 bg-card/50 border border-border rounded-lg text-sm font-medium hover:bg-card transition-colors">
+                  Hủy
+                </button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-semibold transition-colors">
+                  Tạo nhu cầu
+                </button>
+              </div>
+            </form>
           </div>
         </div>)}
 
@@ -535,7 +545,13 @@ export default function ImpactMatchPage() {
                 <X className="w-5 h-5"/>
               </button>
             </div>
-            <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateSponsor();
+              }}
+              className="space-y-4"
+            >
               <div>
                 <label className="text-sm font-medium mb-1 block">Tên tổ chức *</label>
                 <input type="text" placeholder="Ví dụ: Bộ Giáo dục và Đào tạo" value={sponsorForm.name} onChange={e => setSponsorForm({ ...sponsorForm, name: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
@@ -554,7 +570,7 @@ export default function ImpactMatchPage() {
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Khu vực</label>
-                <input type="text" placeholder="Hà Nội" value={sponsorForm.location} onChange={e => setSponsorForm({ ...sponsorForm, location: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="Biên Hòa, Đồng Nai" value={sponsorForm.location} onChange={e => setSponsorForm({ ...sponsorForm, location: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Website</label>
@@ -564,15 +580,15 @@ export default function ImpactMatchPage() {
                 <label className="text-sm font-medium mb-1 block">Email liên hệ</label>
                 <input type="email" placeholder="contact@org.vn" value={sponsorForm.contact_email} onChange={e => setSponsorForm({ ...sponsorForm, contact_email: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
               </div>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => setShowSponsorModal(false)} className="flex-1 px-4 py-2 bg-card/50 border border-border rounded-lg text-sm font-medium hover:bg-card transition-colors">
-                Hủy
-              </button>
-              <button onClick={handleCreateSponsor} className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-semibold transition-colors">
-                Tạo hồ sơ
-              </button>
-            </div>
+              <div className="flex gap-3 mt-6">
+                <button type="button" onClick={() => setShowSponsorModal(false)} className="flex-1 px-4 py-2 bg-card/50 border border-border rounded-lg text-sm font-medium hover:bg-card transition-colors">
+                  Hủy
+                </button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-semibold transition-colors">
+                  Tạo hồ sơ
+                </button>
+              </div>
+            </form>
           </div>
         </div>)}
     </ContentShell>);

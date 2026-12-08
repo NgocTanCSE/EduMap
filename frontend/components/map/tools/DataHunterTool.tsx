@@ -1,11 +1,11 @@
 "use client";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
-import { BrainCircuit, RefreshCw, AlertCircle, Info, List, BarChartHorizontal, Target, MapPin, } from "lucide-react";
+import { BrainCircuit, RefreshCw, AlertCircle, Info, List, BarChartHorizontal, Target } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
 import { unwrapApiResponse } from "@/src/lib/api-utils";
-import { MapContainer, TileLayer, GeoJSON, Circle, useMap, } from "react-leaflet";
+import { GeoJSON, Circle, useMap } from "react-leaflet";
 import L from "leaflet";
 import HeatmapLayer from "@/components/map/HeatmapLayer";
 import type { ToolPanelProps, ToolOverlayProps } from "./types";
@@ -20,7 +20,7 @@ function priorityBadge(level: string) {
         return { bg: "bg-destructive/15", border: "border-destructive/30", text: "text-destructive", dot: "bg-destructive" };
     if (level === "medium")
         return { bg: "bg-warning/15", border: "border-warning/30", text: "text-warning", dot: "bg-warning" };
-    return { bg: "bg-blue-500/15", border: "border-blue-500/30", text: "text-blue-400", dot: "bg-blue-400" };
+    return { bg: "bg-info/15", border: "border-info/30", text: "text-info", dot: "bg-info" };
 }
 function formatPct(v: number): string {
     return `${Number(v).toFixed(1)}%`;

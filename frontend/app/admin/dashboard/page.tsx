@@ -4,6 +4,7 @@ import { adminService } from '../../../src/services/admin.service';
 import { aiService } from '../../../src/services/ai.service';
 import { Users, Activity, Shield, MapPin, BookOpen, Heart, Leaf, BrainCircuit } from 'lucide-react';
 import { authService } from '../../../src/services/auth.service';
+import { statusLabel } from "@/src/lib/labels";
 export default function AdminDashboardPage() {
     const [stats, setStats] = useState<any>(null);
     const [aiStats, setAiStats] = useState<any>(null);
@@ -119,8 +120,8 @@ export default function AdminDashboardPage() {
                           <mod.icon className="w-5 h-5 text-muted-foreground/20"/>
                           <span className="text-sm font-bold">{mod.name}</span>
                        </div>
-                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${mod.status === 'Hoạt động' ? 'text-foreground/70 bg-secondary' : 'text-foreground/70 bg-secondary'}`}>
-                          {mod.status}
+                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full text-foreground/70 bg-secondary">
+                          {statusLabel(mod.status)}
                        </span>
                     </div>))}
                </div>

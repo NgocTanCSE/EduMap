@@ -1,5 +1,6 @@
 "use client";
 
+import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -222,6 +223,9 @@ function SchoolConsolePageInner() {
 
     const [scholarshipModal, setScholarshipModal] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
     const [eventModal, setEventModal] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
+    // Esc đóng modal học bổng / sự kiện (form tự viết, không dùng DetailPopup).
+    useEscapeKey(!!scholarshipModal, () => setScholarshipModal(null));
+    useEscapeKey(!!eventModal, () => setEventModal(null));
     const [scholarshipForm, setScholarshipForm] = useState<ScholarshipForm>(EMPTY_SCHOLARSHIP_FORM);
     const [eventForm, setEventForm] = useState<EventForm>(EMPTY_EVENT_FORM);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -694,7 +698,13 @@ function SchoolConsolePageInner() {
                             </button>
                         </div>
 
-                        <div className="space-y-4">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                submitScholarship();
+                            }}
+                            className="space-y-4"
+                        >
                             <div>
                                 <label htmlFor="sch-title" className="mb-1 block text-sm font-medium">Tên học bổng *</label>
                                 <input
@@ -783,20 +793,20 @@ function SchoolConsolePageInner() {
                                     placeholder="Điều kiện, đối tượng, quyền lợi…"
                                 />
                             </div>
-                        </div>
 
-                        <div className="mt-6 flex gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setScholarshipModal(null)}
-                                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-                            >
-                                Hủy
-                            </button>
-                            <Button className="flex-1" onClick={submitScholarship} loading={submitting} loadingText="Đang lưu…">
-                                {scholarshipModal.mode === "edit" ? "Lưu thay đổi" : "Tạo học bổng"}
-                            </Button>
-                        </div>
+                            <div className="mt-6 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setScholarshipModal(null)}
+                                    className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+                                >
+                                    Hủy
+                                </button>
+                                <Button type="submit" className="flex-1" loading={submitting} loadingText="Đang lưu…">
+                                    {scholarshipModal.mode === "edit" ? "Lưu thay đổi" : "Tạo học bổng"}
+                                </Button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
@@ -821,7 +831,13 @@ function SchoolConsolePageInner() {
                             </button>
                         </div>
 
-                        <div className="space-y-4">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                submitEvent();
+                            }}
+                            className="space-y-4"
+                        >
                             <div>
                                 <label htmlFor="ev-title" className="mb-1 block text-sm font-medium">Tên sự kiện *</label>
                                 <input
@@ -909,20 +925,20 @@ function SchoolConsolePageInner() {
                                     {fieldErrors.end_date && <p className="mt-1 text-xs text-destructive">{fieldErrors.end_date}</p>}
                                 </div>
                             </div>
-                        </div>
 
-                        <div className="mt-6 flex gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setEventModal(null)}
-                                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
-                            >
-                                Hủy
-                            </button>
-                            <Button className="flex-1" onClick={submitEvent} loading={submitting} loadingText="Đang lưu…">
-                                {eventModal.mode === "edit" ? "Lưu thay đổi" : "Tạo sự kiện"}
-                            </Button>
-                        </div>
+                            <div className="mt-6 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setEventModal(null)}
+                                    className="flex-1 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+                                >
+                                    Hủy
+                                </button>
+                                <Button type="submit" className="flex-1" loading={submitting} loadingText="Đang lưu…">
+                                    {eventModal.mode === "edit" ? "Lưu thay đổi" : "Tạo sự kiện"}
+                                </Button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

@@ -1,8 +1,9 @@
 "use client";
+import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, MapPin, DollarSign, Clock, CheckCircle2, AlertTriangle, Loader2, FileText, UploadCloud, X, ExternalLink, } from 'lucide-react';
+import { GraduationCap, MapPin, DollarSign, Clock, CheckCircle2, AlertTriangle, Loader2, FileText, UploadCloud, X, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { scholarshipService, Scholarship, EligibilityResponse } from '../../src/services/scholarship.service';
 import FileUpload from '@/src/components/ui/FileUpload';
@@ -14,7 +15,7 @@ import Pagination from '@/components/ui/Pagination';
 import ContentShell from '@/components/ui/ContentShell';
 import SectionHeader from '@/components/ui/SectionHeader';
 import SearchInput from '@/components/ui/SearchInput';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import Skeleton from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import { DetailPopup } from '@/components/ui/DetailPopup';
@@ -34,6 +35,8 @@ export default function ScholarshipPage() {
         [key: string]: EligibilityResponse;
     }>({});
     const [showApplyModal, setShowApplyModal] = useState(false);
+    // Esc đóng hộp thoại nộp hồ sơ (modal tự viết, không dùng DetailPopup).
+    useEscapeKey(showApplyModal, () => setShowApplyModal(false));
     const [selectedScholarship, setSelectedScholarship] = useState<Scholarship | null>(null);
     const [selectedScholarshipDetail, setSelectedScholarshipDetail] = useState<Scholarship | null>(null);
     const [personalStatement, setPersonalStatement] = useState('');
@@ -170,13 +173,17 @@ export default function ScholarshipPage() {
             setSubmitting(false);
         }
     };
+    // Curated + crawler đều chưa công bố con số cụ thể (value_amount = 0), nên bộ
+    // lọc cũ `>= 10000` loại sạch mọi dòng và tab "Giá trị lớn" luôn rỗng. Lọc
+    // theo "đã công bố giá trị" là điều dữ liệu thực sự trả lời được (§26).
+    const hasValue = (s: Scholarship) => Number(s.value_amount) > 0;
     const filteredScholarships = scholarships.filter(s => {
         const matchesSearch = s.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
             (s.provider && s.provider.toLowerCase().includes(searchTerm.toLowerCase()));
         if (activeFilter === 'all')
             return matchesSearch;
-        if (activeFilter === 'high')
-            return matchesSearch && Number(s.value_amount) >= 10000;
+        if (activeFilter === 'value')
+            return matchesSearch && hasValue(s);
         return matchesSearch;
     });
     const paginatedScholarships = filteredScholarships.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -248,12 +255,12 @@ export default function ScholarshipPage() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Tìm tên học bổng, nhà tài trợ..."/>
+        <SearchInput value={searchTerm} onChange={(value) => { setSearchTerm(value); setCurrentPage(1); }} placeholder="Tìm tên học bổng, nhà tài trợ..."/>
         <div className="flex gap-2">
-          {['all', 'high'].map((tab) => (<button key={tab} onClick={() => setActiveFilter(tab)} className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${activeFilter === tab
+          {['all', 'value'].map((tab) => (<button key={tab} onClick={() => { setActiveFilter(tab); setCurrentPage(1); }} aria-pressed={activeFilter === tab} className={`px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border transition-all ${activeFilter === tab
                 ? 'bg-primary border-primary text-primary-foreground'
-                : 'bg-card border-border text-foreground/60 hover:bg-foreground/5'}`}>
-              {tab === 'all' ? 'Tất cả' : 'Giá trị lớn (>$10k)'}
+                : 'bg-card border-border text-foreground/70 hover:bg-muted'}`}>
+              {tab === 'all' ? 'Tất cả' : 'Đã công bố giá trị'}
             </button>))}
         </div>
       </div>
@@ -294,7 +301,9 @@ export default function ScholarshipPage() {
                   <div className="mt-4 flex flex-wrap items-center gap-2 pt-3 border-t border-border/40 text-xs">
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-bold text-accent">
                       <DollarSign className="w-3.5 h-3.5"/>
-                      {Number(item.value_amount).toLocaleString()} USD
+                      {Number(item.value_amount) > 0
+                        ? `${Number(item.value_amount).toLocaleString("vi-VN")} VNĐ`
+                        : "Theo thông báo"}`
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                       <Clock className="w-3 h-3 text-muted-foreground"/>
@@ -345,7 +354,7 @@ export default function ScholarshipPage() {
                 <span className="font-medium">Giá trị:</span>
                 <span>
                   {Number(selectedScholarshipDetail.value_amount) > 0
-                ? `${Number(selectedScholarshipDetail.value_amount).toLocaleString("vi-VN")} USD`
+                ? `${Number(selectedScholarshipDetail.value_amount).toLocaleString("vi-VN")} VNĐ`
                 : "Theo thông báo chính thức"}
                 </span>
               </div>

@@ -187,7 +187,7 @@ export default function ScholarshipDetailPage({ params }: {
               <span className="flex items-center gap-2">
                 <DollarSign className="w-4 h-4 text-accent"/>
                 {Number(scholarship.value_amount) > 0
-                  ? `${Number(scholarship.value_amount).toLocaleString('vi-VN')} USD`
+                  ? `${Number(scholarship.value_amount).toLocaleString('vi-VN')} VNĐ`
                   : 'Theo thông báo chính thức'}
               </span>
               <span className="flex items-center gap-2">
@@ -237,7 +237,7 @@ export default function ScholarshipDetailPage({ params }: {
                     <DollarSign className="w-3.5 h-3.5 text-accent"/>
                     <span>
                       {Number(scholarship.value_amount) > 0
-            ? `${Number(scholarship.value_amount).toLocaleString()} USD`
+            ? `${Number(scholarship.value_amount).toLocaleString('vi-VN')} VNĐ`
             : 'Toàn phần / theo chương trình'}
                     </span>
                   </div>

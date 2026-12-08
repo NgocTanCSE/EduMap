@@ -437,7 +437,7 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                 const scoreColor = route.safetyScore >= 80
                     ? 'bg-success/10 text-success'
                     : route.safetyScore >= 50
-                        ? 'bg-yellow-500/10 text-yellow-600'
+                        ? 'bg-warning/10 text-warning'
                         : 'bg-destructive/10 text-destructive';
                 return (<div key={idx} className={`p-3 rounded-lg border transition-all ${isSelected
                         ? 'border-primary bg-primary/5 shadow-md ring-1 ring-primary'
@@ -448,10 +448,10 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-xs text-muted-foreground">
                         </span>
-                        {isBest && (<span className="text-xs font-bold text-accent bg-accent/10 px-1.5 py-0.25 rounded">
+                        {isBest && (<span className="text-xs font-bold text-accent bg-accent/10 px-1.5 py-0.5 rounded">
                             Đề xuất
                           </span>)}
-                        {isSelected && (<span className="text-xs font-bold text-primary bg-primary/10 px-1.5 py-0.25 rounded">
+                        {isSelected && (<span className="text-xs font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                             Đã chọn
                           </span>)}
                       </div>
@@ -471,10 +471,10 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
 
                     
                     <div className="flex items-center gap-1 text-xs">
-                      <span className={`px-1 py-0.25 rounded ${route.safetyFactors.floodRisk === 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
+                      <span className={`px-1 py-0.5 rounded ${route.safetyFactors.floodRisk === 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
                         Ngập: {route.safetyFactors.floodRisk}%
                       </span>
-                      <span className={`px-1 py-0.25 rounded ${route.safetyFactors.trafficRisk <= 20 ? 'bg-success/10 text-success' : route.safetyFactors.trafficRisk <= 50 ? 'bg-yellow-500/10 text-yellow-600' : 'bg-destructive/10 text-destructive'}`}>
+                      <span className={`px-1 py-0.5 rounded ${route.safetyFactors.trafficRisk <= 20 ? 'bg-success/10 text-success' : route.safetyFactors.trafficRisk <= 50 ? 'bg-warning/10 text-warning' : 'bg-destructive/10 text-destructive'}`}>
                         Tắc: {route.safetyFactors.trafficRisk}%
                       </span>
                     </div>

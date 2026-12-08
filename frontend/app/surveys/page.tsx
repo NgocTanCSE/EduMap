@@ -50,8 +50,12 @@ export default function SurveysPage() {
                                     <div className="p-3 bg-accent/10 rounded-xl">
                                         <ClipboardList className="w-6 h-6 text-accent"/>
                                     </div>
-                                    <span className="px-3 py-1 bg-success/10 text-success text-[10px] font-bold uppercase rounded border border-success/20">
-                                        ĐANG MỞ
+                                    {/* Badge theo đúng status thật: trước đây mọi khảo sát đều
+                                        ghi "ĐANG MỞ" kể cả khi đã đóng. */}
+                                    <span className={`rounded border px-3 py-1 text-[10px] font-bold uppercase ${survey.status === "open"
+                                        ? "border-success/20 bg-success/10 text-success"
+                                        : "border-border bg-muted text-muted-foreground"}`}>
+                                        {survey.status === "open" ? "ĐANG MỞ" : survey.status === "closed" ? "ĐÃ ĐÓNG" : (survey.status || "KHÔNG RÕ")}
                                     </span>
                                 </div>
                                 <h3 className="text-xl font-bold mb-4 group-hover:text-accent transition-colors line-clamp-2 flex-1">

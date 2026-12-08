@@ -230,13 +230,13 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
                       <p className="truncate font-semibold text-foreground">{b.equipmentName}</p>
                       <p className="truncate text-[10px] text-muted-foreground">{b.labName || b.labId}</p>
                     </div>
-                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${b.status === "confirmed" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
+                    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${b.status === "confirmed" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
                       {STATUS_LABELS[b.status] || b.status}
                     </span>
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <p className="flex items-center gap-1 text-[10px] text-muted-foreground"><Clock className="h-2.5 w-2.5"/>{fmtTime(b.startTime)} → {fmtTime(b.endTime)}</p>
-                    <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[9px] font-semibold text-foreground/70">{b.receiptCode}</span>
+                    <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-foreground/70">{b.receiptCode}</span>
                   </div>
                   {b.status !== "cancelled" && (<button type="button" onClick={() => cancelBooking(b.id)} className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-md border border-destructive/40 py-1 text-[10px] font-medium text-destructive hover:bg-destructive/10">
                       <X className="h-2.5 w-2.5"/> Huỷ lịch

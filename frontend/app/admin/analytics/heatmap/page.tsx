@@ -1,121 +1,209 @@
 "use client";
-import React, { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
-import { Map as MapIcon, Layers, Info, Filter, Download } from 'lucide-react';
-import { adminService } from '../../../../src/services/admin.service';
-const MapWithNoSSR = dynamic(() => import('@/components/ui/MapComponent'), {
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { ArrowLeft, BarChart3, Loader2, MapPin, RefreshCw } from "lucide-react";
+import { adminService } from "@/src/services/admin.service";
+
+const MapWithNoSSR = dynamic(() => import("@/components/ui/MapComponent"), {
     ssr: false,
-    loading: () => <div className="h-full w-full bg-card animate-pulse rounded-xl"/>
+    loading: () => <div className="h-full w-full animate-pulse rounded-xl bg-muted" />,
 });
-export default function AdminHeatmapPage() {
-    const [stats, setStats] = useState<any>(null);
-    const [lastUpdated, setLastUpdated] = useState<string>('Vừa xong');
-    useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const data = await adminService.getStats();
-                setStats((data as any)?.data ?? data);
-                setLastUpdated(new Date().toLocaleTimeString('vi-VN'));
-            }
-            catch (error) {
-                console.error('Failed to fetch admin stats:', error);
-            }
-        };
-        fetchStats();
+
+type ContentCounts = Record<string, number>;
+type Provenance = Record<string, { sourced: number; total: number }>;
+interface AnalyticsPayload {
+    content: ContentCounts;
+    provenance: Provenance;
+    categories: Array<{ type_id: number; count: number }>;
+    roles: Array<{ role: string; count: number }>;
+    daily: Array<{ day: string | null; count: number }>;
+}
+
+const CONTENT_ROWS: Array<{ key: string; label: string; hint: string }> = [
+    { key: "users", label: "Người dùng", hint: "Tài khoản chưa xoá mềm" },
+    { key: "map_points", label: "Điểm bản đồ", hint: "Ghim giáo dục đang có" },
+    { key: "locations", label: "Địa điểm (OSM)", hint: "Nguồn OpenStreetMap" },
+    { key: "scholarships", label: "Học bổng", hint: "Chưa xoá mềm" },
+    { key: "events", label: "Sự kiện", hint: "Mọi trạng thái" },
+    { key: "campaigns", label: "Chiến dịch quyên góp", hint: "Mọi trạng thái" },
+    { key: "donations", label: "Lượt quyên góp", hint: "Đã ghi nhận" },
+    { key: "posts", label: "Bài viết cộng đồng", hint: "Mọi trạng thái" },
+    { key: "materials", label: "Học liệu", hint: "Thư viện số" },
+    { key: "internships", label: "Thực tập", hint: "Tin đang có" },
+    { key: "jobs", label: "Việc làm", hint: "Tin tuyển dụng" },
+    { key: "opportunities", label: "Cơ hội", hint: "Cuộc thi, tài trợ" },
+];
+
+const PROVENANCE_ROWS: Array<{ key: string; label: string }> = [
+    { key: "poi", label: "Điểm bản đồ" },
+    { key: "locations", label: "Địa điểm OSM" },
+    { key: "scholarships", label: "Học bổng" },
+    { key: "education_stats", label: "Chỉ số giáo dục" },
+];
+
+function formatNumber(value: number | undefined): string {
+    return typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("vi-VN") : "—";
+}
+
+export default function AdminAnalyticsHeatmapPage() {
+    const [data, setData] = useState<AnalyticsPayload | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [updatedAt, setUpdatedAt] = useState<string>("—");
+    const [metric, setMetric] = useState<"total" | "pending">("total");
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        setError(null);
+        try {
+            const payload = await adminService.getAnalytics();
+            const body = (payload as any)?.data ?? payload;
+            setData(body as AnalyticsPayload);
+            setUpdatedAt(new Date().toLocaleTimeString("vi-VN"));
+        } catch (err: any) {
+            setError(err?.message || "Không tải được số liệu phân tích.");
+        } finally {
+            setLoading(false);
+        }
     }, []);
-    return (<div className="h-screen bg-background text-foreground flex flex-col">
-      <div className="p-6 bg-card border-b border-border flex justify-between items-center z-20">
-         <div className="flex items-center gap-4">
-            <div className="p-3 bg-primary rounded-lg">
-               <MapIcon className="w-6 h-6 text-foreground"/>
-            </div>
-            <div>
-               <h1 className="text-xl font-bold">Phân tích Mật độ Địa lý</h1>
-            </div>
-         </div>
-         <div className="flex gap-4">
-            <div className="flex items-center bg-card/40 rounded-xl px-4 border border-border">
-               <span className="text-[10px] font-bold text-muted-foreground/60 uppercase mr-3">Dữ liệu hiển thị:</span>
-               <select className="bg-card border-none text-xs font-bold outline-none cursor-pointer text-primary">
-                  <option>Mật độ Sinh viên</option>
-                  <option>Lượt quyên góp</option>
-                  <option>Điểm thực tập</option>
-               </select>
-            </div>
-            <button className="p-3 rounded-xl bg-card border border-border hover:bg-card transition-all">
-               <Filter className="w-5 h-5 text-muted-foreground/60"/>
-            </button>
-            <button className="px-6 py-3 rounded-xl bg-primary hover:bg-primary/80 text-xs font-bold flex items-center gap-2 transition-all">
-               <Download className="w-4 h-4"/> Xuất dữ liệu GIS
-            </button>
-         </div>
-      </div>
 
-      <div className="flex-1 flex overflow-hidden">
-         <div className="w-80 border-r border-border p-6 space-y-8 overflow-y-auto no-scrollbar">
-            <div className="p-6 rounded-xl bg-secondary border border-border">
-               <h3 className="text-sm font-bold mb-4 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-primary/70"/>
-                  Vùng hoạt động mạnh
-               </h3>
-               <div className="space-y-4">
-                  {[
-            { name: 'Tổng người dùng', count: stats?.total_users || '...', color: 'bg-primary' },
-            { name: 'Tổng điểm bản đồ', count: stats?.total_map_points || '...', color: 'bg-primary' },
-            { name: 'Chờ phê duyệt', count: stats?.pending_approval_points || '...', color: 'bg-primary/80' },
-        ].map(region => (<div key={region.name} className="flex justify-between items-center">
-                       <span className="text-xs text-muted-foreground/60">{region.name}</span>
-                       <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold">{region.count}</span>
-                          <div className={`w-2 h-2 rounded-full ${region.color}`}/>
-                       </div>
-                    </div>))}
-               </div>
-            </div>
+    useEffect(() => {
+        load();
+    }, [load]);
 
-            <div className="p-6 rounded-xl bg-card border border-border">
-               <h3 className="text-sm font-bold mb-2">Chỉ số giáo dục (AI)</h3>
-               <div className="space-y-2">
-                  <div className="flex justify-between text-[11px]">
-                     <span className="text-muted-foreground/60">Tỷ lệ nhập học:</span>
-                     <span className="text-primary font-bold">{stats?.education_metrics?.enrollment_rate || '96.4%'}</span>
-                  </div>
-                  <div className="flex justify-between text-[11px]">
-                     <span className="text-muted-foreground/60">Tỉ lệ SV/GV:</span>
-                     <span className="text-primary font-bold">{stats?.education_metrics?.student_teacher_ratio || '18.5'}</span>
-                  </div>
-               </div>
-            </div>
+    const mapTotal = useMemo(() => data?.content?.map_points ?? null, [data]);
+    const emptyStats = useMemo(
+        () => (data?.provenance?.education_stats?.total ?? 0) === 0,
+        [data],
+    );
 
-            <div className="p-6 rounded-xl bg-card border border-border">
-               <h3 className="text-sm font-bold mb-2">Chú giải Heatmap</h3>
-               <div className="h-2 w-full bg-primary transition-all rounded-full mb-4"/>
-               <div className="flex justify-between text-[10px] text-muted-foreground/60 uppercase font-bold">
-                  <span>Thấp</span>
-                  <span>Trung bình</span>
-                  <span>Cao</span>
-               </div>
-            </div>
+    return (
+        <div className="flex min-h-dvh flex-col bg-background text-foreground">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-4 sm:px-6">
+                <div className="flex min-w-0 items-center gap-3">
+                    <Link
+                        href="/admin/analytics"
+                        aria-label="Quay lại thống kê"
+                        className="rounded-lg border border-border p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                        <ArrowLeft className="h-4 w-4" />
+                    </Link>
+                    <div className="min-w-0">
+                        <h1 className="truncate text-lg font-bold">Bản đồ mật độ</h1>
+                        <p className="truncate text-xs text-muted-foreground">
+                            Ghim thật trong tỉnh · cập nhật {updatedAt}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <label htmlFor="metric" className="text-xs font-medium text-muted-foreground">
+                        Hiển thị
+                    </label>
+                    <select
+                        id="metric"
+                        value={metric}
+                        onChange={(e) => setMetric(e.target.value as "total" | "pending")}
+                        className="form-select form-select-compact h-9"
+                    >
+                        <option value="total">Tổng điểm đang có</option>
+                        <option value="pending">Chờ phê duyệt</option>
+                    </select>
+                    <button
+                        type="button"
+                        onClick={load}
+                        disabled={loading}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold transition-colors hover:bg-muted disabled:opacity-60"
+                    >
+                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                        Tải lại
+                    </button>
+                </div>
+            </header>
 
-            <div className="p-6 rounded-xl bg-secondary border border-border">
-               <p className="text-[10px] text-primary font-bold mb-2 flex items-center gap-1">
-                  <Info className="w-3 h-3"/> THÔNG TIN
-               </p>
-               <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
-                  Bản đồ này tổng hợp dữ liệu thực tế từ hệ thống để xác định các khu vực hoạt động mạnh.
-               </p>
-            </div>
-         </div>
+            <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                <aside className="w-full shrink-0 space-y-4 border-b border-border p-4 lg:w-80 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+                    <div className="card-surface p-4">
+                        <h2 className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                            <BarChart3 className="h-3.5 w-3.5" />
+                            {metric === "total" ? "Quy mô dữ liệu" : "Chờ phê duyệt"}
+                        </h2>
+                        <div className="space-y-2">
+                            {CONTENT_ROWS.map((row) => (
+                                <div key={row.key} className="flex items-baseline justify-between gap-2">
+                                    <span className="min-w-0 truncate text-xs text-foreground/80">{row.label}</span>
+                                    <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
+                                        {metric === "total" ? formatNumber(data?.content?.[row.key]) : "—"}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                        <p className="mt-3 border-t border-border pt-2 text-[11px] leading-relaxed text-muted-foreground">
+                            Đếm trực tiếp từ bảng dữ liệu. Không có số liệu mô phỏng.
+                        </p>
+                    </div>
 
-         <div className="flex-1 relative">
-            <div className="absolute inset-0">
-               <MapWithNoSSR />
+                    <div className="card-surface p-4">
+                        <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                            Độ phủ nguồn
+                        </h2>
+                        <div className="space-y-3">
+                            {PROVENANCE_ROWS.map((row) => {
+                                const item = data?.provenance?.[row.key];
+                                const total = item?.total ?? 0;
+                                const sourced = item?.sourced ?? 0;
+                                const pct = total > 0 ? Math.round((sourced / total) * 100) : 0;
+                                return (
+                                    <div key={row.key}>
+                                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                                            <span className="min-w-0 truncate text-foreground/80">{row.label}</span>
+                                            <span className="shrink-0 tabular-nums text-muted-foreground">
+                                                {formatNumber(sourced)}/{formatNumber(total)}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                            <div
+                                                className={pct >= 50 ? "h-full bg-primary" : "h-full bg-warning"}
+                                                style={{ width: `${pct}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        {emptyStats && (
+                            <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2 text-[11px] leading-relaxed text-foreground/80">
+                                Chỉ số giáo dục chưa có nguồn chính thức nên không hiển thị.
+                            </p>
+                        )}
+                    </div>
+                </aside>
+
+                <section className="relative min-h-[320px] flex-1">
+                    <div className="absolute inset-0">
+                        <MapWithNoSSR />
+                    </div>
+                    {error && (
+                        <div role="alert" className="absolute left-4 top-4 z-10 max-w-xs rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive backdrop-blur">
+                            {error}
+                        </div>
+                    )}
+                    {loading && !data && (
+                        <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                        </div>
+                    )}
+                    <div className="absolute bottom-4 left-4 z-10 rounded-xl border border-border bg-card/95 px-3 py-2 backdrop-blur">
+                        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground/80">
+                            <MapPin className="h-3 w-3 text-primary" />
+                            {mapTotal === null ? "Đang tải…" : `${formatNumber(mapTotal)} điểm trên bản đồ`}
+                        </p>
+                        <Link href="/admin/analytics" className="mt-1 inline-block text-[11px] font-semibold text-primary hover:underline">
+                            Xem bảng thống kê đầy đủ
+                        </Link>
+                    </div>
+                </section>
             </div>
-            <div className="absolute top-6 right-6 p-4 rounded-lg bg-card border border-border z-10">
-               <p className="text-[10px] text-muted-foreground/60 font-bold uppercase mb-1">Cập nhật lúc</p>
-               <p className="text-xs font-mono font-bold text-primary">{lastUpdated}</p>
-            </div>
-         </div>
-      </div>
-    </div>);
+        </div>
+    );
 }

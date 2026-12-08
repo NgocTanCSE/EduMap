@@ -27,6 +27,22 @@ export default function DonationDetailPage({ params }: {
         campaignTitle: string;
     } | null>(null);
     const isLoggedIn = authService.isLoggedIn();
+    // Nút "Chia sẻ" trước đây là nút chết: dùng Web Share API, fallback copy link.
+    const shareCampaign = async () => {
+        const url = typeof window === "undefined" ? "" : window.location.href;
+        const title = campaign?.title || "Chiến dịch quyên góp EduMap";
+        try {
+            if (typeof navigator !== "undefined" && navigator.share) {
+                await navigator.share({ title, url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+            toast.success("Đã sao chép liên kết chiến dịch.");
+        }
+        catch {
+            // Huỷ hộp chia sẻ không phải lỗi.
+        }
+    };
     useEffect(() => {
         if (campaignId) {
             fetchData();
@@ -299,13 +315,13 @@ export default function DonationDetailPage({ params }: {
                 <span className="font-medium">{formattedEndDate}</span>
               </div>
               <div className="flex gap-2">
-                <button className="flex-1 py-3 rounded-xl bg-card border border-border text-xs font-bold flex items-center justify-center gap-2 hover:bg-foreground/5 transition-colors">
+                <button onClick={shareCampaign} className="flex-1 py-3 rounded-xl bg-card border border-border text-xs font-bold flex items-center justify-center gap-2 hover:bg-muted transition-colors">
                   <Share2 className="w-4 h-4"/> Chia sẻ
                 </button>
                 <BookmarkButton targetType="donate_campaign" targetId={campaign.id} size="sm"/>
-                <button className="w-12 h-12 rounded-xl bg-card border border-border flex items-center justify-center">
+                <a href="#binh-luan" aria-label="Xem bình luận và cập nhật chiến dịch" title="Bình luận" className="w-12 h-12 rounded-xl bg-card border border-border flex items-center justify-center hover:bg-muted transition-colors">
                   <MessageCircle className="w-4 h-4"/>
-                </button>
+                </a>
               </div>
             </div>
           </Card>

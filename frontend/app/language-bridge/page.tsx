@@ -1,12 +1,12 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { ChevronLeft, BookOpen, Globe, Volume2, Play, Pause, Square, Send, Sparkles, AlertCircle, RefreshCw, Download, ExternalLink, Languages, FileText, Info, Check, X, Copy, RotateCcw, VolumeX } from 'lucide-react';
+import { BookOpen, Globe, Volume2, Play, Pause, Square, Sparkles, RefreshCw, Download, Languages, FileText, Info, Check, Copy } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
 import { logger } from '@/src/lib/logger';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { useRequireAuth } from '@/src/lib/require-auth';
-import { languageBridgeService, Difficulty, SimplifyResult, TranslateResult, TTSResult, } from '../../src/services/language-bridge.service';
+import { languageBridgeService, Difficulty, SimplifyResult, TranslateResult, TTSResult } from '../../src/services/language-bridge.service';
 const DIFFICULTY_OPTIONS: {
     value: Difficulty;
     label: string;
@@ -230,7 +230,7 @@ export default function LanguageBridgePage() {
     }, [ttsResult, ttsLang]);
     if (!user)
         return null;
-    return (<div className="min-h-dvh w-full bg-background text-foreground px-3 sm:px-6 lg:px-8 xl:px-10 py-5 sm:py-8 space-y-6">
+    return (<div className="w-full space-y-6 bg-background px-4 py-6 text-foreground sm:px-6 sm:py-8 lg:px-8 xl:px-10">
       <HubTabBar hubId="ai"/>
       <audio ref={audioRef} onEnded={() => setIsPlaying(false)} className="hidden"/>
 
@@ -439,7 +439,9 @@ export default function LanguageBridgePage() {
                     </div>)}
 
                   <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
-                    <span className="flex items-center gap-1"><Check className="w-3.5 h-3.5 text-accent"/> Cấp độ: {simplifyResult.difficulty}</span>
+                    <span className="flex items-center gap-1"><Check className="w-3.5 h-3.5 text-accent"/> Cấp độ:{" "}
+                      {DIFFICULTY_OPTIONS.find((opt) => opt.value === simplifyResult.difficulty)?.label || simplifyResult.difficulty}
+                    </span>
                     <button onClick={() => {
                     setText(simplifyResult.simplified);
                     setMode('tts');

@@ -17,29 +17,29 @@ export const viewport: Viewport = {
     initialScale: 1,
 };
 export const metadata: Metadata = {
-    title: "EduMap - Bản đồ Giáo dục Thông minh Biên Hòa",
-    description: "Khám phá không gian học tập, cơ hội thực tập, học bổng và cộng đồng giáo dục tại Biên Hòa, Đồng Nai.",
+    title: "EduMap - Bản đồ Giáo dục Thông minh Đồng Nai",
+    description: "Khám phá không gian học tập, cơ hội thực tập, học bổng và cộng đồng giáo dục tại Thành phố Đồng Nai.",
     manifest: "/manifest.json",
-    keywords: ["EduMap", "Biên Hòa", "Đồng Nai", "Bản đồ giáo dục", "Học bổng", "Thực tập", "STEM", "Wifi miễn phí"],
+    keywords: ["EduMap", "Đồng Nai", "Bản đồ giáo dục", "Học bổng", "Thực tập", "STEM", "Wifi miễn phí"],
     authors: [{ name: "EduMap Team" }],
     openGraph: {
         type: "website",
         locale: "vi_VN",
         url: "https://edumap.vn",
         title: "EduMap - Bản đồ Giáo dục Thông minh",
-        description: "Kết nối tri thức, kiến tạo tương lai tại Biên Hòa",
+        description: "Kết nối tri thức, kiến tạo tương lai tại Đồng Nai",
         siteName: "EduMap",
         images: [{
                 url: "/og-image.png",
                 width: 1200,
                 height: 630,
-                alt: "EduMap Biên Hòa"
+                alt: "EduMap Đồng Nai"
             }]
     },
     twitter: {
         card: "summary_large_image",
         title: "EduMap - Bản đồ Giáo dục Thông minh",
-        description: "Khám phá không gian học tập tại Biên Hòa",
+        description: "Khám phá không gian học tập tại Đồng Nai",
         images: ["/og-image.png"],
     },
     icons: {

@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/src/lib/utils";
 interface DetailPopupProps {
@@ -24,25 +24,50 @@ const MAX_WIDTH_CLASS = {
     "7xl": "max-w-7xl",
 } as const;
 export function DetailPopup({ open, onClose, title, subtitle, children, contentClassName, maxWidth = "2xl", }: DetailPopupProps) {
+    const panelRef = useRef<HTMLDivElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         if (!open)
             return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape")
+            if (e.key === "Escape") {
                 onClose();
+                return;
+            }
+            // Giữ focus trong panel: Tab từ phần tử cuối quay về đầu thay vì
+            // nhảy ra nội dung phía sau lớp phủ (§A11Y).
+            if (e.key !== "Tab" || !panelRef.current)
+                return;
+            const focusable = panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+            if (focusable.length === 0)
+                return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            }
+            else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
         };
         document.addEventListener("keydown", onKey);
-        const prev = document.body.style.overflow;
+        const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
+        const previouslyFocused = document.activeElement as HTMLElement | null;
+        // Đưa focus vào panel để trình đọc màn hình đọc tiêu đề thay vì nội dung nền.
+        closeRef.current?.focus();
         return () => {
             document.removeEventListener("keydown", onKey);
-            document.body.style.overflow = prev;
+            document.body.style.overflow = prevOverflow;
+            previouslyFocused?.focus?.();
         };
     }, [open, onClose]);
     if (!open)
         return null;
-    return (<div className="fixed inset-0 z-overlay flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
-      <div className={cn("fixed inset-y-0 right-0 z-drawer w-full bg-card border-l border-border shadow-2xl transform transition-transform duration-300 ease-out flex flex-col", MAX_WIDTH_CLASS[maxWidth], maxWidth === "2xl" ? "max-w-[40rem]" : "")} onClick={(e) => e.stopPropagation()} style={{
+    return (<div className="fixed inset-0 z-overlay flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose} role="presentation">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : "Chi tiết"} className={cn("fixed inset-y-0 right-0 z-drawer w-full bg-card border-l border-border shadow-2xl transform transition-transform duration-300 ease-out flex flex-col", MAX_WIDTH_CLASS[maxWidth], maxWidth === "2xl" ? "max-w-[40rem]" : "")} onClick={(e) => e.stopPropagation()} style={{
             width: "min(100% - 2rem, var(--popup-w, 640px))",
             maxWidth: "var(--popup-w, 640px)",
         }}>
@@ -55,12 +80,12 @@ export function DetailPopup({ open, onClose, title, subtitle, children, contentC
                 {subtitle}
               </div>)}
           </div>
-          <button onClick={onClose} className="ml-3 p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors shrink-0" aria-label="Đóng">
+          <button ref={closeRef} onClick={onClose} className="ml-3 shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label="Đóng">
             <X className="w-5 h-5"/>
           </button>
         </div>
 
-        <div className={cn("flex-1 overflow-y-auto scrollbar-hide p-6 space-y-4", contentClassName)}>
+        <div className={cn("flex-1 overflow-y-auto scrollbar-thin p-6 space-y-4", contentClassName)}>
           {children}
         </div>
       </div>

@@ -15,6 +15,7 @@ import Skeleton from '@/components/ui/skeleton';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import { Badge } from '@/components/ui/badge';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
+import { opportunityTypeLabel } from "@/src/lib/labels";
 interface UserProfileLite {
     id: string;
     full_name: string;
@@ -125,7 +126,7 @@ function OpportunityCard({ item }: {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 text-xs mt-1">
-          <Badge variant="secondary">{item.type}</Badge>
+          <Badge variant="secondary">{opportunityTypeLabel(item.type)}</Badge>
           <ConfidenceBadge confidence={item.confidence} level={item.confidence_level}/>
           <DeadlinePill deadline={item.deadline}/>
           {eligible ? (<Badge className="bg-accent/15 text-accent border-accent/30">

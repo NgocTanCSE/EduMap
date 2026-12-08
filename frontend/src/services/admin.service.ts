@@ -118,6 +118,12 @@ export const adminService = {
             throw new Error('Failed to create role');
         return response.json();
     },
+    getAnalytics: async () => {
+        const response = await fetch(`${API_URL}/admin/analytics`, { headers: getHeaders() });
+        if (!response.ok)
+            throw new Error('Không tải được số liệu phân tích');
+        return response.json();
+    },
     getDataQualityReport: async (params?: {
         category?: string;
         limit?: number;

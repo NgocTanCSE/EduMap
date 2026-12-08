@@ -106,7 +106,7 @@ export function BottomNav({ className }: { className?: string }) {
             const active = isActive(pathname, href, idx, items);
             return (<Link key={`${href}-${idx}`} href={href} aria-label={label} aria-current={active ? "page" : undefined} className={cn("flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2 transition-colors duration-150 active:scale-[0.96]", active ? "text-primary" : "text-muted-foreground hover:text-foreground")}>
               <Icon className={cn("h-5 w-5", active && "stroke-[2.2]")} aria-hidden="true"/>
-              <span className="max-w-full truncate px-0.5 text-[10px] font-medium leading-none">{label}</span>
+              <span className="max-w-full truncate px-0.5 text-[11px] font-medium leading-tight">{label}</span>
             </Link>);
         })}
       </div>

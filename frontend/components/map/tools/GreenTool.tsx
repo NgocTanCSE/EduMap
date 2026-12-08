@@ -119,7 +119,7 @@ export function GreenPanel({ viewport, result, onResult, loading, setLoading, er
       {filtered.length > 0 ? (<div className="space-y-1">
           {visibleItems.map((c) => (<div key={c.id} className="text-xs p-2 rounded-lg border border-border hover:bg-muted/30">
               <div className="flex items-center gap-1.5 font-medium text-foreground">
-                {c.status === "active" ? (<Clock className="w-3 h-3 text-orange-500"/>) : (<BarChart3 className="w-3 h-3 text-blue-500"/>)}
+                {c.status === "active" ? (<Clock className="w-3 h-3 text-warning"/>) : (<BarChart3 className="w-3 h-3 text-info"/>)}
                 {c.title}
               </div>
               {c.carbon_saved_kg > 0 && (<p className="text-muted-foreground/60 mt-0.5">

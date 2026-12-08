@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, Video, VideoOff, PhoneOff, Settings, Users, MessageCircle, Maximize2, Share2, Monitor, MonitorOff } from 'lucide-react';
+import { toast } from "@/src/lib/toast";
 interface PeerConnection {
     connection: RTCPeerConnection;
     stream: MediaStream;
@@ -112,6 +113,22 @@ export default function VideoCallPage() {
             console.error('Error sharing screen:', error);
         }
     };
+    // Nút "Chia sẻ" trước đây là nút chết. Dùng Web Share API khi trình duyệt hỗ
+    // trợ, nếu không thì copy liên kết; đều phản hồi rõ cho người dùng.
+    const shareCall = async () => {
+        const url = typeof window === "undefined" ? "" : window.location.href;
+        try {
+            if (typeof navigator !== "undefined" && navigator.share) {
+                await navigator.share({ title: "Buổi tư vấn EduMap", url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+            toast.success("Đã sao chép liên kết cuộc gọi.");
+        }
+        catch {
+            // Người dùng huỷ hộp chia sẻ cũng vào đây — không cần báo lỗi.
+        }
+    };
     const endCall = () => {
         cleanupResources();
         setIsConnected(false);
@@ -220,7 +237,7 @@ export default function VideoCallPage() {
             <MessageCircle className="w-6 h-6"/>
           </button>
 
-          <button className="p-4 rounded-lg bg-card border border-border text-foreground hover:bg-card transition-all">
+          <button onClick={shareCall} aria-label="Chia sẻ liên kết cuộc gọi" title="Chia sẻ liên kết" className="p-4 rounded-lg bg-card border border-border text-foreground hover:bg-muted transition-all">
             <Share2 className="w-6 h-6"/>
           </button>
 
@@ -230,7 +247,7 @@ export default function VideoCallPage() {
         </div>
 
         <div className="flex items-center gap-4">
-          <button className="p-4 rounded-lg bg-card border border-border text-muted-foreground/60 hover:text-foreground transition-all">
+          <button onClick={() => setShowChat(!showChat)} aria-label="Bảng trò chuyện và tuỳ chọn" title="Trò chuyện & tuỳ chọn" aria-pressed={showChat} className="p-4 rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-all">
             <Settings className="w-6 h-6"/>
           </button>
         </div>

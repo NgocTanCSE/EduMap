@@ -6,6 +6,7 @@ import { AuthRequiredError, businessService, type BusinessServiceItem, } from '.
 import { authService } from '../../../src/services/auth.service';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
+import { HubTabBar } from "@/components/hubs/HubTabBar";
 type ServiceRow = BusinessServiceItem & {
     businessName: string;
     businessVerified: boolean;
@@ -113,6 +114,8 @@ export default function ServiceMarketplacePage() {
     const hasFilters = query.trim() !== '' || category !== 'all';
     return (<div className="min-h-dvh bg-background p-4 text-foreground sm:p-8">
       <div className="mx-auto w-full max-w-7xl space-y-6">
+        <HubTabBar hubId="map"/>
+
         <MarketplaceNav cartCount={cartCount}/>
 
         <div>

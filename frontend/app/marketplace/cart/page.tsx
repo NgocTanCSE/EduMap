@@ -7,6 +7,7 @@ import { marketplaceIllustration, onImageError } from '@/src/lib/illustrations';
 import { AuthRequiredError, businessService, type CartItem, type CheckoutResult, type PaymentMethod, } from '../../../src/services/business.service';
 import { authService } from '../../../src/services/auth.service';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
+import { HubTabBar } from "@/components/hubs/HubTabBar";
 type OrderInfo = CheckoutResult & {
     paymentStatus: string;
 };
@@ -175,6 +176,8 @@ export default function CartPage() {
     }
     return (<div className="min-h-dvh bg-background p-4 text-foreground sm:p-8">
       <div className="mx-auto w-full max-w-7xl space-y-6">
+        <HubTabBar hubId="map"/>
+
         <MarketplaceNav cartCount={cartCount}/>
 
         <div className="flex items-center gap-4">
