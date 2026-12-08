@@ -19,7 +19,7 @@ MAX_PER_FEED = int(os.getenv("NEWS_MAX_PER_FEED", "80"))
 MAX_TOTAL = int(os.getenv("NEWS_MAX_TOTAL", "400"))
 OG_IMAGE_BUDGET = int(os.getenv("NEWS_OG_IMAGE_BUDGET", "40"))
 MAX_SCHOLARSHIPS = int(os.getenv("NEWS_MAX_SCHOLARSHIPS", "120"))
-MAX_GNEWS_QUERIES = int(os.getenv("NEWS_GNEWS_QUERIES", "13"))
+MAX_GNEWS_QUERIES = int(os.getenv("NEWS_GNEWS_QUERIES", str(len(GOOGLE_NEWS_FEEDS))))
 MAX_GNEWS_PER_QUERY = int(os.getenv("NEWS_GNEWS_PER_QUERY", "60"))
 # Tin cũ hơn mốc này không được đưa vào bảng job/hackathon: người dùng mở bản đồ
 # cần cơ hội còn hiệu lực, không phải thông báo tuyển dụng của năm ngoái.
@@ -236,7 +236,12 @@ def crawl():
                     events[item["url"]] = _event_row(item)
                     kept += 1
                 else:
-                    if bucket == "competition":
+                    # Cuộc thi chỉ thành ghim khi neo được vào địa danh trong
+                    # tỉnh (backend dùng cùng quy tắc trên title+description);
+                    # tin toàn quốc vẫn vào bảng `posts` nhưng không lên bản đồ.
+                    if bucket == "competition" and province_place(
+                        f"{item['title']} {item.get('summary') or ''}"
+                    ):
                         hackathons[item["url"]] = _hackathon_row(item)
                     posts[item["url"]] = _post_row(item, bucket)
                     kept += 1

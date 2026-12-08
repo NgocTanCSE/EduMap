@@ -1,7 +1,6 @@
 "use client";
 import { Marker, Tooltip, useMap } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
-import { Star, Atom, Leaf, GraduationCap, Wifi, Heart, ShoppingCart, type LucideIcon, } from "lucide-react";
 import { createPinIcon, createClusterIcon, type PinBadge } from "./PinTheme";
 export interface FeaturedPin {
     id: string;
@@ -56,17 +55,6 @@ function defaultBadge(pin: FeaturedPin): PinBadge | undefined {
             return undefined;
     }
 }
-function categoryLegendIcon(category: string): LucideIcon {
-    switch (category) {
-        case "stem": return Atom as LucideIcon;
-        case "green": return Leaf as LucideIcon;
-        case "summer": return GraduationCap as LucideIcon;
-        case "wifi": return Wifi as LucideIcon;
-        case "donate": return Heart as LucideIcon;
-        case "market": return ShoppingCart as LucideIcon;
-        default: return Star as LucideIcon;
-    }
-}
 export function FeaturedPinsLayer({ pins, visible = true, visibleCategories, hiddenCategories, onPinClick, getBadge, showTooltips = true, }: FeaturedPinsLayerProps) {
     const map = useMap();
     const badgeResolver = getBadge || defaultBadge;
@@ -110,4 +98,3 @@ export function FeaturedPinsLayer({ pins, visible = true, visibleCategories, hid
     </MarkerClusterGroup>);
 }
 export type { PinBadge };
-const _ = categoryLegendIcon;

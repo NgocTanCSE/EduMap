@@ -184,63 +184,12 @@ const DB_SELECT_SHARED_ITEMS: &str = r#"
     WHERE lat IS NOT NULL AND lng IS NOT NULL AND status = 'available'
 "#;
 
-/// Đếm theo đúng nguồn mà bản đồ vẽ: `map_points` + `locations` (bảng crawl
-/// OSM), trừ phần trùng tên + gần nhau.
-///
-/// `locations` phải suy `type_id` từ `category_id` **hoặc** `description` thô —
-/// phần lớn dòng OSM crawl có `category_id IS NULL` và chỉ mang loại trong
-/// `description` (`school`, `wifi_park`, …) đúng như `os_location_category`.
-/// Chỉ đếm `category_id` khiến `total` về 0 dù bản đồ vẫn vẽ hàng trăm ghim.
-const DB_SELECT_CATEGORIES_COUNTS: &str = r#"
-    WITH mp AS (
-        SELECT type_id, COUNT(*) AS c
-        FROM map_points WHERE deleted_at IS NULL GROUP BY type_id
-    ), lo_raw AS (
-        SELECT CASE
-            WHEN l.category_id IS NOT NULL THEN l.category_id
-            WHEN d.d IN ('school','language_school','driving_school','college','kindergarten') THEN 2
-            WHEN d.d = 'university' THEN 1
-            WHEN d.d = 'library' THEN 3
-            WHEN d.d IN ('bookstore','books') THEN 4
-            WHEN d.d IN ('cafe','coffee') THEN 8
-            WHEN d.d IN ('restaurant','fast_food','food_court') THEN 9
-            WHEN d.d IN ('park','garden','playground') THEN 7
-            WHEN d.d IN ('marketplace','supermarket','market') THEN 10
-            WHEN d.d IN ('convenience','mall') THEN 11
-            WHEN d.d IN ('lab','laboratory') THEN 5
-            WHEN d.d LIKE 'wifi%' THEN 6
-            ELSE NULL
-        END AS type_id
-        FROM locations l
-        CROSS JOIN LATERAL (SELECT LOWER(TRIM(COALESCE(l.description,''))) AS d) AS d
-    ), lo AS (
-        SELECT type_id, COUNT(*) AS c
-        FROM lo_raw WHERE type_id IS NOT NULL GROUP BY type_id
-    ), dup AS (
-        SELECT m.type_id, COUNT(*) AS c
-        FROM map_points m
-        JOIN locations l ON LOWER(l.name) = LOWER(m.name)
-                        AND ST_DWithin(l.coordinates, m.location::geography, 200)
-        WHERE m.deleted_at IS NULL
-        GROUP BY m.type_id
-    )
-    SELECT
-        ((SELECT COALESCE(SUM(c),0) FROM mp)
-          + (SELECT COALESCE(SUM(c),0) FROM lo)
-          - (SELECT COALESCE(SUM(c),0) FROM dup))::BIGINT AS total,
-(        COALESCE((SELECT c FROM mp WHERE type_id=1),0)  + COALESCE((SELECT c FROM lo WHERE type_id=1),0)  - COALESCE((SELECT c FROM dup WHERE type_id=1),0))::BIGINT AS universities,
-(        COALESCE((SELECT c FROM mp WHERE type_id=2),0)  + COALESCE((SELECT c FROM lo WHERE type_id=2),0)  - COALESCE((SELECT c FROM dup WHERE type_id=2),0))::BIGINT AS schools,
-(        COALESCE((SELECT c FROM mp WHERE type_id=3),0)  + COALESCE((SELECT c FROM lo WHERE type_id=3),0)  - COALESCE((SELECT c FROM dup WHERE type_id=3),0))::BIGINT AS libraries,
-(        COALESCE((SELECT c FROM mp WHERE type_id=4),0)  + COALESCE((SELECT c FROM lo WHERE type_id=4),0)  - COALESCE((SELECT c FROM dup WHERE type_id=4),0))::BIGINT AS bookstores,
-(        COALESCE((SELECT c FROM mp WHERE type_id=5),0)  + COALESCE((SELECT c FROM lo WHERE type_id=5),0)  - COALESCE((SELECT c FROM dup WHERE type_id=5),0))::BIGINT AS labs,
-(        COALESCE((SELECT c FROM mp WHERE type_id=6),0)  + COALESCE((SELECT c FROM lo WHERE type_id=6),0)  - COALESCE((SELECT c FROM dup WHERE type_id=6),0))::BIGINT AS wifi,
-(        COALESCE((SELECT c FROM mp WHERE type_id=7),0)  + COALESCE((SELECT c FROM lo WHERE type_id=7),0)  - COALESCE((SELECT c FROM dup WHERE type_id=7),0))::BIGINT AS green,
-(        COALESCE((SELECT c FROM mp WHERE type_id=8),0)  + COALESCE((SELECT c FROM lo WHERE type_id=8),0)  - COALESCE((SELECT c FROM dup WHERE type_id=8),0))::BIGINT AS cafes,
-(        COALESCE((SELECT c FROM mp WHERE type_id=9),0)  + COALESCE((SELECT c FROM lo WHERE type_id=9),0)  - COALESCE((SELECT c FROM dup WHERE type_id=9),0))::BIGINT AS restaurants,
-(        COALESCE((SELECT c FROM mp WHERE type_id=10),0) + COALESCE((SELECT c FROM lo WHERE type_id=10),0) - (COALESCE((SELECT c FROM dup WHERE type_id=10),0))::BIGINT)::BIGINT AS markets,
-(        COALESCE((SELECT c FROM mp WHERE type_id=11),0) + COALESCE((SELECT c FROM lo WHERE type_id=11),0) - (COALESCE((SELECT c FROM dup WHERE type_id=11),0))::BIGINT)::BIGINT AS convenience,
-         (SELECT COUNT(*) FROM jobs WHERE status = 'active')::BIGINT AS jobs,
-         (SELECT COUNT(*) FROM hackathons)::BIGINT AS hackathons
+/// Counts for the two **nationwide** feeds whose rows only become map pins when
+/// they name a place inside the province. They are reported separately from the
+/// POI categories (which are counted from the actual `/map/pois` rows).
+const DB_SELECT_EXTRA_COUNTS: &str = r#"
+    SELECT (SELECT COUNT(*) FROM jobs WHERE status = 'active')::BIGINT AS jobs,
+           (SELECT COUNT(*) FROM hackathons)::BIGINT AS hackathons
 "#;
 
 const DB_INSERT_POI: &str = r#"
@@ -625,6 +574,28 @@ async fn list_pois(
     category: Option<String>,
     bounds: BaylonBounds,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
+    let unique = collect_pois(&pool, category, bounds).await;
+    Ok(Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
+        "total": unique.len(),
+        "items": unique,
+    }))))
+}
+
+/// The single POI pipeline shared by `/map/pois`, `/map/locations`, the resource
+/// optimisation **and** `/map/stats`. Keeping one implementation is what makes
+/// `stats.categories[x]` equal the number of `x` pins the map actually draws.
+///
+/// An earlier `/map/stats` ran a second, independent SQL aggregate that tried to
+/// reproduce the union + 200 m dedupe with a `dup` CTE. It drifted badly
+/// (school 415 vs 833, university 13 vs 28) because the SQL counted the same
+/// `map_points` row once per near-by `locations` match, so the subtraction
+/// removed rows twice. Counting the produced rows cannot drift: the numbers are
+/// the rows themselves.
+async fn collect_pois(
+    pool: &DbPool,
+    category: Option<String>,
+    bounds: BaylonBounds,
+) -> Vec<serde_json::Value> {
     let category = category.filter(|s| s.trim().is_ascii() && !matches!(s.as_str(), "all" | "All" | "Tất cả"));
     let mut rows: Vec<serde_json::Value> = Vec::new();
 
@@ -723,15 +694,11 @@ async fn list_pois(
     });
 
     // Server-side dedupe (merging near-duplicate POIs).
-    let unique = deduplicate_pois(rows);
-
-    Ok(Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
-        "total": unique.len(),
-        "items": unique,
-    }))))
+    deduplicate_pois(rows)
 }
 
-/// Get ALL POIs (map_points + locations) — used by the resource optimisation.
+/// Get ALL POIs (map_points + locations) — used by the resource optimisation,
+/// the survey planner and `/map/stats`.
 async fn list_all_pois(pool: DbPool) -> Vec<serde_json::Value> {
     let full = BaylonBounds {
         min_lat: Some(-90.0),
@@ -739,17 +706,7 @@ async fn list_all_pois(pool: DbPool) -> Vec<serde_json::Value> {
         min_lng: Some(-180.0),
         max_lng: Some(180.0),
     };
-    let r = list_pois(pool, None, full).await;
-    match r {
-        Ok(body) => body
-            .0
-            .data
-            .get("items")
-            .and_then(|v| v.as_array())
-            .map(|v| v.to_vec())
-            .unwrap_or_default(),
-        Err(_) => Vec::new(),
-    }
+    collect_pois(&pool, None, full).await
 }
 
 impl From<&PoiBoundsQuery> for BaylonBounds {
@@ -1226,37 +1183,82 @@ pub async fn get_featured_pins(
 // ---------------------------------------------------------------------------
 
 /// `GET /map/stats` — the map statistics (category counts).
+///
+/// Counts are derived from the **same** rows `/map/pois` returns, so
+/// `stats.categories[x]` always equals the number of `x` pins on the map. The
+/// old implementation ran an independent SQL aggregate with a `dup` CTE that
+/// double-subtracted (school 415 vs 833) — never bring that back.
 pub async fn get_stats(
     State(pool): State<DbPool>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
-    let row = crate::db::query(DB_SELECT_CATEGORIES_COUNTS)
+    let pois = list_all_pois(pool.clone()).await;
+
+    let mut counts: std::collections::HashMap<&'static str, i64> =
+        std::collections::HashMap::new();
+    for poi in &pois {
+        if let Some(category) = poi.get("category").and_then(|v| v.as_str()) {
+            // Every produced row is a pin the map draws, so it must be counted —
+            // including a `map_points.type_id` outside 1..=11 (rendered with the
+            // default pin theme). Bucket those under `other` so `total` can never
+            // disagree with the number of items `/map/pois` returns.
+            let key = match category {
+                "university" => "university",
+                "school" => "school",
+                "library" => "library",
+                "bookstore" => "bookstore",
+                "lab" => "lab",
+                "wifi" => "wifi",
+                "green" => "green",
+                "cafe" => "cafe",
+                "restaurant" => "restaurant",
+                "market" => "market",
+                "convenience" => "convenience",
+                _ => "other",
+            };
+            *counts.entry(key).or_insert(0) += 1;
+        }
+    }
+    let cat = |key: &str| -> i64 { counts.get(key).copied().unwrap_or(0) };
+    let total: i64 = counts.values().sum();
+
+    // job/hackathon are **nationwide** feeds (not province POIs). Only the rows
+    // that name a place inside the province produce a pin, and those pins are
+    // served by `/map/featured-pins`, not by `/map/pois`, so they are reported
+    // under `extra` and never added to `total`.
+    //
+    // A missing/drifted table must not take the whole endpoint down (production
+    // schema has drifted before, §41): fall back to zero and log.
+    let extra = match crate::db::query(DB_SELECT_EXTRA_COUNTS)
         .fetch_one(pool.db())
         .await
-        .map_err(AppError::from)?;
-
-    let stats = crate::db::int(&row, "total");
-    // job/hackathon là tin **toàn quốc**, không phải POI trong tỉnh: chỉ một phần
-    // được ghim lên bản đồ (những tin nhắc địa danh trong tỉnh), nên đếm riêng
-    // và KHÔNG cộng vào `total` (total = số ghim thật trên bản đồ).
-    let categories = serde_json::json!({
-        "university": crate::db::int(&row, "universities"),
-        "school": crate::db::int(&row, "schools"),
-        "library": crate::db::int(&row, "libraries"),
-        "bookstore": crate::db::int(&row, "bookstores"),
-        "lab": crate::db::int(&row, "labs"),
-        "wifi": crate::db::int(&row, "wifi"),
-        "green": crate::db::int(&row, "green"),
-        "cafe": crate::db::int(&row, "cafes"),
-        "restaurant": crate::db::int(&row, "restaurants"),
-        "market": crate::db::int(&row, "markets"),
-        "convenience": crate::db::int(&row, "convenience"),
-        "job": crate::db::int(&row, "jobs"),
-        "hackathon": crate::db::int(&row, "hackathons"),
-    });
+    {
+        Ok(row) => serde_json::json!({
+            "job": crate::db::int(&row, "jobs"),
+            "hackathon": crate::db::int(&row, "hackathons"),
+        }),
+        Err(e) => {
+            tracing::warn!("map stats: extra counts unavailable: {}", e);
+            serde_json::json!({ "job": 0, "hackathon": 0 })
+        }
+    };
 
     Ok(Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
-        "total": stats,
-        "categories": categories,
+        "total": total,
+        "categories": {
+            "university": cat("university"),
+            "school": cat("school"),
+            "library": cat("library"),
+            "bookstore": cat("bookstore"),
+            "lab": cat("lab"),
+            "wifi": cat("wifi"),
+            "green": cat("green"),
+            "cafe": cat("cafe"),
+            "restaurant": cat("restaurant"),
+            "market": cat("market"),
+            "convenience": cat("convenience"),
+            "other": cat("other"),
+        },
+        "extra": extra,
     }))))
 }
 

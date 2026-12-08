@@ -96,7 +96,18 @@ GOOGLE_NEWS_FEEDS: List[str] = [
     "tuyển dụng Long Thành",
     "tuyển dụng lao động Bình Dương",
     "tuyển dụng viên chức Bà Rịa Vũng Tàu",
-    "phát động cuộc thi Đồng Nai",
+    # Cuộc thi — query theo địa bàn tỉnh (Đồng Nai + Bình Dương + BR–VT).
+    # Google News trả cả tin ngoài tỉnh, `crawl()` chỉ giữ tin neo được địa danh.
+    "site:dongnai.gov.vn cuộc thi",
+    "cuộc thi Đồng Nai",
+    "hội thi Đồng Nai",
+    "cuộc thi khoa học kỹ thuật Đồng Nai",
+    "robotics Đồng Nai",
+    "cuộc thi STEM Đồng Nai",
+    "khởi nghiệp Đồng Nai",
+    "cuộc thi Bình Dương",
+    "cuộc thi Vũng Tàu",
+    # Cuộc thi toàn quốc — vẫn hữu ích cho bảng `posts`, không lên bản đồ.
     "hackathon Việt Nam 2026",
     "khởi động cuộc thi khởi nghiệp",
 ]
@@ -138,6 +149,30 @@ COMPETITION_CALL_PHRASES = (
     "đăng ký dự thi", "nhận bài thi", "bắt đầu nhận", "tổ chức cuộc thi",
     "sân chơi", "tranh tài", "dự thi", "tham gia cuộc thi",
     "tham gia hội thi", "tham dự cuộc thi", "đang mở", "nhận đăng ký",
+)
+
+# Tín hiệu "cuộc thi đang diễn ra" chỉ dùng cho tin **đã neo được vào địa danh
+# trong tỉnh** — "Sôi nổi cuộc thi Robotics và Ngày hội STEM thành phố Đồng Nai"
+# là cuộc thi thật của tỉnh nhưng không có động từ mời tham gia nào ở trên.
+# Tin toàn quốc vẫn phải qua COMPETITION_CALL_PHRASES (chặt hơn).
+#
+# Cố ý KHÔNG có "thu hút" / "quy tụ": đó là cụm của tin **tường thuật**
+# ("Tuần thi thứ hai … thu hút 58.786 người tham gia"), không phải tin mời dự thi.
+COMPETITION_LOCAL_SIGNALS = COMPETITION_CALL_PHRASES + (
+    "sôi nổi", "sôi động", "khai mạc", "tổ chức",
+)
+
+# Cuộc thi không thuộc giáo dục — chỉ cần danh từ + tín hiệu là đủ để lọt, nên
+# phải chặn riêng: thi hát, thi ảnh, thiết kế Giáng sinh, viết thư UPU…
+COMPETITION_NON_EDU_PHRASES = (
+    "giọng hát", "ca hát", "thi hát", "hát hay", "âm nhạc", "nhạc trịnh",
+    "nhiếp ảnh", "thi ảnh", "ảnh đẹp", "giáng sinh", "viết thư upu", "upu",
+    "hoa hậu", "người đẹp", "sắc đẹp", "thời trang", "khiêu vũ", "nấu ăn",
+    "vẽ tranh", "hội họa", "văn nghệ", "thể thao", "bóng đá", "marathon",
+    # Kỳ thi lấy kết quả (tốt nghiệp, tuyển sinh, đánh giá năng lực) và kỳ thi
+    # tuyển dụng không phải cuộc thi mời đăng ký — không ghim lên bản đồ.
+    "tốt nghiệp", "tuyển sinh", "đánh giá năng lực", "điểm chuẩn",
+    "tuyển dụng", "công chức", "viên chức",
 )
 
 SPONSORSHIP_KEYWORDS = (
@@ -199,6 +234,8 @@ COMPETITION_AWARD_PHRASES = (
     "tôn vinh", "toàn cảnh", "nhìn lại", "vì sao", "hành trình", "câu hỏi",
     "đề thi", "nữ sinh", "nam sinh", "cô giáo", "cô gái", "chàng trai",
     "giáo sư", "nữ tiến sĩ", "ca sĩ", "siêu mẫu", "đường lên đỉnh", "đội thi",
+    # Tin **tường thuật/tổng kết** một cuộc thi đã chạy, không phải tin mời dự thi.
+    "tuần thi", "tổng kết", "kết quả", "bế mạc", "trao thưởng",
 )
 
 # Địa danh thuộc "Thành phố Đồng Nai" (Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu).
@@ -467,7 +504,11 @@ def classify(title: str, summary: str = "") -> Optional[str]:
       returns many market reports; pinning those would put a "việc làm" pin on
       an article that has no vacancy at all (§26).
     * `competition` needs a call phrase ("phát động", "khởi động", …) and no
-      award phrase ("đoạt giải", "trao giải", …).
+      award phrase ("đoạt giải", "trao giải", …). Two tiers: a headline that
+      names a place inside the province only needs a competition noun + a
+      "đang diễn ra" signal (the pin lands on the map, so local news is worth
+      keeping); a nationwide headline is kept only when the subject is a
+      technology/academic competition, because it cannot be pinned anyway.
 
     Order matters: a scholarship headline often mentions the awarding
     competition, so scholarships are checked first.
@@ -481,17 +522,30 @@ def classify(title: str, summary: str = "") -> Optional[str]:
     competition_kw = any(k in head for k in COMPETITION_KEYWORDS) or bool(
         COMPETITION_AI_RE.search(head)
     )
-    if competition_kw:
+    # Cuộc thi địa phương là điểm ghim hợp lệ ngay cả khi tiêu đề không nêu
+    # công nghệ — học sinh trong tỉnh vẫn cần thấy "Hội thi … cấp tỉnh".
+    local_place = province_place(title or "")
+    if competition_kw or local_place:
         # Award coverage is news, not an open competition.
-        if any(k in head for k in COMPETITION_AWARD_PHRASES):
-            return None
+        blocked = (
+            any(k in head for k in COMPETITION_AWARD_PHRASES)
+            # Thi hát / thi ảnh / thiết kế Giáng sinh / viết thư UPU… không phải
+            # cuộc thi của bản đồ giáo dục.
+            or any(k in head for k in COMPETITION_NON_EDU_PHRASES)
+        )
         # Phải có danh từ cuộc thi: "khởi động dự án xây trường" / "phát động
         # ủng hộ quỹ" có call phrase nhưng không phải cuộc thi.
-        if not any(k in head for k in COMPETITION_NOUNS):
+        if not blocked and any(k in head for k in COMPETITION_NOUNS):
+            if local_place and any(k in head for k in COMPETITION_LOCAL_SIGNALS):
+                return "competition"
+            # Tin toàn quốc: chỉ nhận khi chủ đề là công nghệ/học thuật và có
+            # cụm mời tham gia rõ ràng.
+            if competition_kw and any(k in head for k in COMPETITION_CALL_PHRASES):
+                return "competition"
+        if competition_kw:
+            # Có từ khoá công nghệ nhưng không phải cuộc thi đang mở → tin
+            # tường thuật, không ghim (giữ nguyên luật cũ).
             return None
-        if not any(k in head for k in COMPETITION_CALL_PHRASES):
-            return None
-        return "competition"
     if any(k in head for k in SPONSORSHIP_KEYWORDS):
         return "sponsorship"
     if any(k in head for k in INTERNSHIP_KEYWORDS):

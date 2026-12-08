@@ -1,4 +1,5 @@
-import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Coffee, UtensilsCrossed, Store, MapPin, Shield, Target, Construction, Briefcase, Trophy, type LucideIcon, } from "lucide-react";
+import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Coffee, UtensilsCrossed, Store, MapPin, Shield, Target, Construction, Briefcase, Trophy, CloudRain, type LucideIcon, } from "lucide-react";
+// §44: legend dẫn xuất từ PIN_THEMES — chỉ một nguồn icon/màu cho ghim và chú giải.
 export type PinShape = "poi" | "featured" | "analysis";
 export type PinSize = "sm" | "md" | "lg";
 export type BadgeType = "verified" | "new" | "progress" | "amount" | "none";
@@ -22,10 +23,17 @@ export const PIN_THEMES: Record<string, PinThemeDef> = {
     donate: { color: "text-red-500", icon: Heart, shape: "featured", size: "md", badgeSlot: true },
     job: { color: "text-teal-600", icon: Briefcase, shape: "featured", size: "md", badgeSlot: true },
     hackathon: { color: "text-violet-500", icon: Trophy, shape: "featured", size: "md", badgeSlot: true },
+    // Hai lớp phân tích vẽ bằng overlay riêng (không phải POI), dùng cho dòng
+    // "Lớp ghim" trên `/map` — trước đây khai riêng trong `LAYER_ICONS`.
+    climate: { color: "text-destructive", icon: CloudRain, shape: "analysis", size: "md" },
+    "learning-space": { color: "text-accent", icon: BookOpen, shape: "analysis", size: "md" },
     // Mỗi loại một icon + màu riêng — trước đây cafe/restaurant cùng HomeIcon và
     // library/lab/market cùng text-primary nên ghim trông lộn xộn (§44).
     university: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
     school: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
+    // "Cơ sở giáo dục" là lớp gộp của trường/đại học; dòng "Lớp ghim" tra khoá
+    // này nên phải có theme riêng, nếu không sẽ rơi về ghim xám `_default`.
+    poi: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
     library: { color: "text-primary", icon: BookOpen, shape: "poi", size: "md" },
     bookstore: { color: "text-destructive", icon: BookOpen, shape: "poi", size: "md" },
     lab: { color: "text-purple-500", icon: Atom, shape: "poi", size: "md" },
@@ -54,32 +62,40 @@ export interface PinLegendItem {
     color: string;
     shape: PinShape;
 }
+function legendItem(category: string, label: string, themeKey?: string): PinLegendItem {
+    const t = getPinTheme(themeKey || category);
+    return { category, label, icon: t.icon, color: t.color, shape: t.shape };
+}
+// Chỉ khai nhãn tiếng Việt + thứ tự; icon/màu/shape lấy từ PIN_THEMES (§44).
 export const PIN_LEGEND: PinLegendItem[] = [
-    { category: "stem", label: "Phòng thí nghiệm STEM", icon: Atom, color: "text-destructive", shape: "featured" },
-    { category: "green", label: "Thử thách sống xanh", icon: Leaf, color: "text-green-600", shape: "featured" },
-    { category: "summer", label: "Chiến dịch mùa hè", icon: GraduationCap, color: "text-orange-500", shape: "featured" },
-    { category: "wifi", label: "Trạm Wifi", icon: Wifi, color: "text-amber-400", shape: "featured" },
-    { category: "donate", label: "Quyên góp", icon: Heart, color: "text-red-500", shape: "featured" },
-    { category: "market", label: "Chợ & trao đổi", icon: ShoppingCart, color: "text-primary", shape: "featured" },
-    { category: "job", label: "Việc làm", icon: Briefcase, color: "text-teal-600", shape: "featured" },
-    { category: "hackathon", label: "Hackathon / Cuộc thi", icon: Trophy, color: "text-violet-500", shape: "featured" },
+    legendItem("stem", "Phòng thí nghiệm STEM"),
+    legendItem("green", "Thử thách sống xanh"),
+    legendItem("summer", "Chiến dịch mùa hè"),
+    legendItem("wifi", "Trạm Wifi"),
+    legendItem("donate", "Quyên góp"),
+    legendItem("market", "Chợ & trao đổi"),
+    legendItem("job", "Việc làm"),
+    legendItem("hackathon", "Hackathon / Cuộc thi"),
 ];
 export const POI_LEGEND: PinLegendItem[] = [
-    { category: "university", label: "Đại học / Cao đẳng", icon: GraduationCap, color: "text-accent", shape: "poi" },
-    { category: "school", label: "Trường học", icon: GraduationCap, color: "text-accent", shape: "poi" },
-    { category: "library", label: "Thư viện", icon: BookOpen, color: "text-primary", shape: "poi" },
-    { category: "bookstore", label: "Nhà sách", icon: BookOpen, color: "text-destructive", shape: "poi" },
-    { category: "lab", label: "Phòng Lab", icon: Atom, color: "text-purple-500", shape: "poi" },
-    { category: "green", label: "Không gian xanh", icon: Leaf, color: "text-green-600", shape: "poi" },
-    { category: "cafe", label: "Quán cà phê / Nơi học", icon: Coffee, color: "text-orange-500", shape: "poi" },
-    { category: "restaurant", label: "Nhà hàng", icon: UtensilsCrossed, color: "text-rose-500", shape: "poi" },
-    { category: "market", label: "Chợ / Siêu thị", icon: ShoppingCart, color: "text-teal-600", shape: "poi" },
-    { category: "convenience", label: "Cửa hàng tiện lợi", icon: Store, color: "text-indigo-500", shape: "poi" },
+    legendItem("university", "Đại học / Cao đẳng"),
+    legendItem("school", "Trường học"),
+    legendItem("library", "Thư viện"),
+    legendItem("bookstore", "Nhà sách"),
+    legendItem("lab", "Phòng Lab"),
+    // "green"/"market" xuất hiện ở cả 2 mục: lớp ghim chức năng (ngôi sao) và
+    // loại địa điểm (giọt nước). Dùng khoá alias để mỗi mục giữ đúng hình/màu
+    // riêng thay vì kéo theo hình của lớp featured.
+    legendItem("green", "Không gian xanh", "green_poi"),
+    legendItem("cafe", "Quán cà phê / Nơi học"),
+    legendItem("restaurant", "Nhà hàng"),
+    legendItem("market", "Chợ / Siêu thị", "market_poi"),
+    legendItem("convenience", "Cửa hàng tiện lợi"),
 ];
 export const ANALYSIS_LEGEND: PinLegendItem[] = [
-    { category: "survey", label: "Điểm khảo sát", icon: Target, color: "text-purple-500", shape: "analysis" },
-    { category: "route_origin", label: "Điểm xuất phát", icon: MapPin, color: "text-blue-500", shape: "analysis" },
-    { category: "route_dest", label: "Điểm đến", icon: MapPin, color: "text-red-500", shape: "analysis" },
-    { category: "hazard", label: "Vùng nguy hiểm", icon: Shield, color: "text-destructive", shape: "analysis" },
-    { category: "gap", label: "Khoảng trống", icon: Construction, color: "text-muted-foreground", shape: "analysis" },
+    legendItem("survey", "Điểm khảo sát"),
+    legendItem("route_origin", "Điểm xuất phát"),
+    legendItem("route_dest", "Điểm đến"),
+    legendItem("hazard", "Vùng nguy hiểm"),
+    legendItem("gap", "Khoảng trống"),
 ];

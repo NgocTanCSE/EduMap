@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import MapMenu, { type MapMenuItem } from "@/components/map/MapMenu";
-import { Search, MapPin, Map as MapIcon, X, Layers, Save, Info, Maximize, Minimize, GraduationCap, BookOpen, Wifi, Atom, Leaf, Mic, MicOff, Navigation, Home as HomeIcon, Sun, Heart, ShoppingCart, CloudRain, } from "lucide-react";
+import { Search, MapPin, Map as MapIcon, X, Layers, Save, Info, Maximize, Minimize, GraduationCap, Mic, MicOff, Navigation, Home as HomeIcon, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { authService } from "../../src/services/auth.service";
@@ -64,23 +64,10 @@ interface Location {
 import type { FeaturedPin } from "@/components/map/FeaturedPinsLayer";
 const FEATURED_LAYER_IDS = ["wifi", "green", "stem", "summer", "donate", "market", "job", "hackathon"];
 const PIN_LAYER_IDS = ["climate", "learning-space"];
-const LAYER_ICONS: Record<string, {
-    Icon: React.ComponentType<{
-        className?: string;
-    }>;
-    color: string;
-}> = {
-    poi: { Icon: GraduationCap, color: "text-accent" },
-    library: { Icon: BookOpen, color: "text-primary" },
-    wifi: { Icon: Wifi, color: "text-warning" },
-    green: { Icon: Leaf, color: "text-success" },
-    stem: { Icon: Atom, color: "text-destructive" },
-    summer: { Icon: Sun, color: "text-orange-500" },
-    donate: { Icon: Heart, color: "text-destructive" },
-    market: { Icon: ShoppingCart, color: "text-primary" },
-    "learning-space": { Icon: BookOpen, color: "text-accent" },
-    climate: { Icon: CloudRain, color: "text-destructive" },
-};
+// Icon/màu của mọi lớp lấy từ `pin-themes.ts` (nguồn duy nhất, §44) — trước đây
+// bảng LAYER_ICONS khai lại và đã trôi khỏi theme (wifi vàng nhạt vs amber-400,
+// green success vs green-600, summer dùng Sun vs GraduationCap) nên ghim trên
+// bản đồ và dòng "Lớp ghim" hiển thị hai kiểu khác nhau.
 const LAYER_OPTIONS: Array<{
     id: string;
     label: string;
@@ -806,9 +793,8 @@ export default function MapPage() {
                 <div className="space-y-0.5">
                   {LAYER_OPTIONS.map((layer) => {
                     const theme = getPinTheme(layer.id);
-                    const layerIcon = LAYER_ICONS[layer.id];
-                    const Icon = layerIcon ? layerIcon.Icon : theme.icon;
-                    const iconColor = layerIcon ? layerIcon.color : theme.color;
+                    const Icon = theme.icon;
+                    const iconColor = theme.color;
                     const on = isLayerOn(layer.id);
                     const isPoi = layer.id === "poi";
                     return (<div key={layer.id} className="rounded-lg transition-colors hover:bg-muted/30">

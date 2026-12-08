@@ -4455,3 +4455,111 @@ mà `cargo check` không bắt được:
 | `PATCH /admin/users/{id} {"role":"teacher"}` | 200, role đổi; role sai → 400 |
 
 `cargo check` 0 error (21 warning có sẵn) · `py_compile` OK · 23 file TSX parse OK.
+
+## 46. Lớp ghim Thư viện / Việc làm / Hackathon + `/api/map/stats` khớp `/api/map/pois` (2026-12-08)
+
+Hai commit + một đợt chưa push. Mục tiêu: bản đồ có đủ lớp người dùng cần (học tập,
+việc làm, cuộc thi), chú giải ghim không còn lệch icon/màu so với ghim thật, và
+"Thống kê khu vực" không còn đếm thiếu so với số ghim đang vẽ.
+
+### 46.1 Commit `391d8ca` — thêm lớp, bỏ công cụ "Phân tích AI" (chỉ FE)
+
+- **Bỏ "Phân tích AI" khỏi `/map`:** mục rail, `AiPanel`, `runAiAnalysis`,
+  `geoJsonData`, `HubGeoJsonLayer` đều bị xoá ở frontend; **không** xoá route
+  `/api/map/ai-analysis`, BFF hay mock (CONSTRAINTS §20: surface giữ reservable).
+- **Tách lớp "Thư viện":** `library` là lớp riêng (trước đây gộp trong "Cơ sở giáo
+  dục"), nên thư viện trong tỉnh bật/tắt được độc lập với trường/đại học.
+- **Thêm lớp "Việc làm" + "Hackathon":** `FeaturedPinsLayer` vẽ 2 loại này từ
+  `/api/map/featured-pins`. Backend `map.rs` trả pin `job`/`hackathon` bằng cách neo
+  **địa danh trong tỉnh**:
+  - job: chỉ đọc `jobs.location` rồi `jobs.title` — **không bao giờ** đọc
+    `description` (mô tả dài dòng nhắc "Đồng Nai" trong điều kiện ứng tuyển đã tạo
+    ghim sai).
+  - hackathon: `title + description` (tin cuộc thi thường nêu địa bàn trong mô tả).
+  - Ghim trùng toạ độ được rải bằng `spiral_offset` (~200 m mỗi bước, khoá theo cặp
+    toạ độ) nên 5 tin cùng neo "Biên Hòa" không chồng thành 1 chấm.
+- **Thẻ "Thống kê khu vực" không còn gọi `/api/map/stats`:** nó đếm trực tiếp từ
+  `locations` đang vẽ (số pin thật trên bản đồ).
+- **`?category=` của `/api/map/pois` khớp danh sách POI đầy đủ:** khớp
+  `locations.category_id` **hoặc** `description` thô (dòng crawl OSM chỉ mang loại
+  trong `description`); bỏ `LIKE '%wifi%'` (trước đây kéo cả 300+ quán cà phê vào
+  lớp wifi).
+
+### 46.2 Commit `9077a72` — crawler chỉ ghim tin mời nộp hồ sơ/dự thi
+
+`TAVILY_API_KEY` vẫn 401 nên nhóm crawler Tavily trả 0 dòng. Thay bằng **Google News
+RSS không cần key** (`crawlers/news_sources.py::GOOGLE_NEWS_FEEDS`), lọc bằng
+`classify()`:
+
+- **Chỉ nhận tin "đang mời"**: học bổng/tuyển dụng/cuộc thi phải có cụm mời
+  ("nhận hồ sơ", "tuyển dụng", "phát động", …) và **không** có cụm tường thuật
+  ("đoạt giải", "trao giải", "tuần thi", "tổng kết", "bế mạc", "trao thưởng").
+- **Word-boundary cho `ai`:** `COMPETITION_AI_RE` dùng `\bai\b` — trước đây `"ai"`
+  khớp giữa từ ("Hải", "vai", "mai") nên gần như mọi tin lọt vào nhánh cuộc thi.
+- **Cửa sổ mới:** `when:60d` trên query + `NEWS_FRESH_DAYS=120` khi ghi bảng
+  `jobs`/`hackathons` — bản đồ cần cơ hội còn hiệu lực, không phải tin năm ngoái.
+  Mô tả ghim có ngày đăng thật.
+- **Dọn rác hằng đêm:** `scripts/export_production_sql.py` sinh thêm bước **1O**
+  trong `cleanup_production.sql`, xoá `jobs`/`hackathons` mang dấu hiệu tường thuật
+  (giữ dòng seed có nguồn). Chạy sau Overpass/OpenLibrary trong `crawl-nightly.yml`.
+- Kết quả production sau deploy + crawl `48048155229`: **26 ghim việc làm + 1 ghim
+  hackathon** (trước dọn: 89 job + 26 hackathon, phần lớn là tin đã chạy/tường thuật).
+
+### 46.3 Đợt chưa push — `/api/map/stats` suy từ chính `/api/map/pois`
+
+Đo production: `pois` **1106** nhưng `stats.total` **669**; lệch ở `school 833/415`,
+`university 28/13`, `library 21/16`, `wifi 19/20`, và `job 0/96`, `hackathon 0/17`.
+Dữ liệu POI **không** bị dedupe quá tay (1106 POI chỉ có 62 nhóm trùng tên, 60 nhóm
+cách nhau >250 m — "Trường Tiểu học Kim Đồng" ×4 ở 34–75 km là 4 trường thật), nên
+lỗi nằm ở công thức SQL của stats: CTE `dup` trừ phần trùng theo tên, nhưng một dòng
+`map_points` khớp nhiều dòng `locations` gần nó nên bị trừ 2 lần.
+
+Đã sửa trong `backend/src/modules/map.rs`:
+
+- `list_pois` tách thành `collect_pois(pool, category, bounds)` — **một** pipeline
+  duy nhất (union `map_points` + `locations` → lọc tên bịa → lọc đa giác Đồng Nai →
+  `deduplicate_pois` 200 m).
+- `list_pois`, `list_all_pois` (resource optimisation, survey planner) và `get_stats`
+  đều gọi `collect_pois`. `get_stats` **đếm chính các dòng vừa sinh** → bằng nhau
+  tuyệt đối, không thể lệch. `type_id` lạ rơi vào khoá `other` nên `total` luôn khớp
+  số item trả về.
+- Xoá `DB_SELECT_CATEGORIES_COUNTS` (CTE `dup`). Thay bằng
+  `DB_SELECT_EXTRA_COUNTS` chỉ đếm `jobs WHERE status='active'` và `hackathons`.
+- `job`/`hackathon` **rời khỏi `stats.categories`** sang object `extra`: chúng là
+  nguồn toàn quốc, chỉ một phần thành ghim (do `/api/map/featured-pins` trả), còn
+  `/api/map/pois` luôn trả 0 cho 2 loại này — để chung `categories` là tự mâu thuẫn.
+  Chỉ `SchoolDashboard` đọc endpoint này và chỉ dùng `total`, nên đổi shape an toàn.
+- Nếu bảng `jobs`/`hackathons` biến mất (production đã từng drift, §41) thì `extra`
+  trả `{0,0}` + `tracing::warn!` thay vì 500 cả endpoint.
+
+Kiểm chứng local (PostGIS container `eduF`, seed 1106 POI thật × 2 bảng + 1 dòng
+`type_id NULL`): **12/12 category khớp tuyệt đối**, `items = stats.total = 1107`,
+`extra = {job, hackathon}`; thời gian `stats` 0.13–0.35 s (lần đầu 2.2 s trên
+1 vCPU). Đổi tên bảng `hackathons` → `stats` vẫn 200 với `extra {0,0}`.
+
+### 46.4 Chú giải ghim dẫn xuất từ `PIN_THEMES`
+
+Trước đây icon/màu bị khai **3 lần** (marker, `MapComponent`, `page.tsx`), lệch
+nhau: cafe và nhà hàng cùng `HomeIcon`, thư viện/lab/chợ cùng `text-primary`.
+
+- `pin-themes.ts` là nguồn duy nhất; thêm `legendItem(category, label, themeKey?)`
+  nên `PIN_LEGEND`/`POI_LEGEND`/`ANALYSIS_LEGEND` chỉ còn khai **nhãn tiếng Việt +
+  thứ tự**.
+- Alias `green_poi`/`market_poi` giữ đúng hình/màu cũ cho mục POI (cùng category
+  xuất hiện ở cả lớp featured và danh sách POI nhưng khác shape).
+- Thêm theme `poi` (lớp gộp "Cơ sở giáo dục" — trước rơi về ghim xám `_default`),
+  `library`, `climate`, `learning-space`; xoá `LAYER_ICONS` khỏi `app/map/page.tsx`
+  (dòng "Lớp ghim" lấy `getPinTheme(layer.id)`) và `categoryLegendIcon` khỏi
+  `FeaturedPinsLayer.tsx`.
+- `pin-themes.ts` **không** import leaflet (khác `PinTheme.tsx`), nên file SSR
+  (`app/map/page.tsx`, `FeaturedPinCard.tsx`) vẫn import từ đây — §28.1.
+
+### 46.5 Kiểm chứng (local, không runtime)
+
+- `RUSTUP_TOOLCHAIN=1.96.0 cargo check --offline` → **0 error** (chỉ warning có sẵn).
+- `cargo build` + chạy binary trên PostGIS `eduF`: parity PASS (bảng ở §46.3).
+- `python3 -m py_compile crawlers/news_crawler.py crawlers/news_sources.py` OK.
+- 13/13 ca kiểm thử `classify()` (địa phương có tín hiệu → `competition`; "tuần
+  thi/tổng kết/giọng hát/UPU/điểm chuẩn" → `None`; tuyển dụng viên chức → `job`).
+- Parse 3 file TS/TSX đã sửa OK; 0 import lucide thừa.
+- Runtime truth = host sau khi user deploy + dispatch `crawl-nightly`.
