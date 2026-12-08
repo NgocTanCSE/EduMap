@@ -4504,6 +4504,22 @@ RSS không cần key** (`crawlers/news_sources.py::GOOGLE_NEWS_FEEDS`), lọc b�
   (giữ dòng seed có nguồn). Chạy sau Overpass/OpenLibrary trong `crawl-nightly.yml`.
 - Kết quả production sau deploy + crawl `48048155229`: **26 ghim việc làm + 1 ghim
   hackathon** (trước dọn: 89 job + 26 hackathon, phần lớn là tin đã chạy/tường thuật).
+- **Siết tiếp sau khi đọc 26 ghim job thật trên host:** 3 tiêu đề còn lại là tin
+  **thị trường** chứ không có vị trí nào để ứng tuyển ("Các doanh nghiệp tại Đồng
+  Nai tăng tuyển dụng lao động…", "Nhiều doanh nghiệp ở Bình Dương tiếp tục tuyển
+  dụng lao động sau lễ", "…cần tuyển khoảng 38.000 lao động"). `JOB_NEWS_PHRASES`
+  thêm `các/nhiều doanh nghiệp`, `trên địa bàn`, `tăng/giảm tuyển dụng`,
+  `nhu cầu tuyển`, `cần khoảng`, `thiếu hụt`, `sau lễ/tết`, `bức tranh`,
+  `điểm sáng`, `dự báo`, `xu hướng` → 22 ghim job. `COMPETITION_AWARD_PHRASES`
+  thêm `tranh tài` (động từ tường thuật: "2.000 học sinh tranh tài tại…"),
+  `ngày hội sáng tạo`, `bổ ích`, `hấp dẫn`, `vẽ tranh`, `nấu ăn`, `hội họa`,
+  `văn nghệ`, `thời trang`; `COMPETITION_CALL_PHRASES` bỏ `tranh tài`.
+- **Bước 1O xoá nhầm cuộc thi curated:** marker `Nguồn chính thức:` cũng có trên
+  5 dòng `real_vn_data.HACKATHONS`, mà danh sách cụm mời tham gia không khớp
+  ("Techfest Vietnam 2026 — Hackathon & Demo Day" không có "phát động"). Bản đầu
+  chỉ miễn trừ 2 tiêu đề viết tay → 3 cuộc thi thật bị xoá đêm đầu tiên. Nay
+  `main()` sinh `NOT IN (…)` từ chính `D.HACKATHONS`, và list call-phrase trong SQL
+  đã đồng bộ với Python (bỏ `tranh tài`).
 
 ### 46.3 Đợt chưa push — `/api/map/stats` suy từ chính `/api/map/pois`
 
@@ -4529,13 +4545,21 @@ lỗi nằm ở công thức SQL của stats: CTE `dup` trừ phần trùng theo
   nguồn toàn quốc, chỉ một phần thành ghim (do `/api/map/featured-pins` trả), còn
   `/api/map/pois` luôn trả 0 cho 2 loại này — để chung `categories` là tự mâu thuẫn.
   Chỉ `SchoolDashboard` đọc endpoint này và chỉ dùng `total`, nên đổi shape an toàn.
-- Nếu bảng `jobs`/`hackathons` biến mất (production đã từng drift, §41) thì `extra`
+- `extra` cũng tính từ chính các pin: `collect_news_pins(pool, bounds)` được tách
+  khỏi `get_featured_pins` và `get_stats` đếm các `FeaturedPin` nó trả về. Lý do:
+  bản đầu dùng `SELECT COUNT(*) FROM jobs` → `extra.job = 96` trong khi bản đồ chỉ
+  vẽ **26** ghim (70 tin không nêu địa danh trong tỉnh) — cùng lớp lệch với
+  `stats.categories`. Hai nơi dùng chung một hàm thì không thể lệch.
+- Bảng `jobs`/`hackathons` biến mất (production đã từng drift, §41) thì `extra`
   trả `{0,0}` + `tracing::warn!` thay vì 500 cả endpoint.
 
 Kiểm chứng local (PostGIS container `eduF`, seed 1106 POI thật × 2 bảng + 1 dòng
-`type_id NULL`): **12/12 category khớp tuyệt đối**, `items = stats.total = 1107`,
-`extra = {job, hackathon}`; thời gian `stats` 0.13–0.35 s (lần đầu 2.2 s trên
-1 vCPU). Đổi tên bảng `hackathons` → `stats` vẫn 200 với `extra {0,0}`.
+`type_id NULL`, kèm 96 job — chỉ 26 neo được địa danh — và 17 hackathon): **12/12
+category khớp tuyệt đối**, `items = stats.total = 1106`, `extra.job = 26 = số ghim
+job`, `extra.hackathon = 1`; thời gian `stats` 0.13–0.35 s (lần đầu 2.2 s trên
+1 vCPU). Đổi tên bảng `hackathons` → `stats` vẫn 200. Chạy
+`cleanup_production.sql` trên DB mô phỏng: 96 job → **22**, 22 hackathon → **16**
+(xoá 6 tin tường thuật, giữ đủ 5 dòng curated).
 
 ### 46.4 Chú giải ghim dẫn xuất từ `PIN_THEMES`
 
@@ -4559,7 +4583,13 @@ nhau: cafe và nhà hàng cùng `HomeIcon`, thư viện/lab/chợ cùng `text-pr
 - `RUSTUP_TOOLCHAIN=1.96.0 cargo check --offline` → **0 error** (chỉ warning có sẵn).
 - `cargo build` + chạy binary trên PostGIS `eduF`: parity PASS (bảng ở §46.3).
 - `python3 -m py_compile crawlers/news_crawler.py crawlers/news_sources.py` OK.
-- 13/13 ca kiểm thử `classify()` (địa phương có tín hiệu → `competition`; "tuần
-  thi/tổng kết/giọng hát/UPU/điểm chuẩn" → `None`; tuyển dụng viên chức → `job`).
+- 23/23 ca kiểm thử `classify()` (địa phương có tín hiệu → `competition`; "tuần
+  thi/tổng kết/giọng hát/UPU/điểm chuẩn/tranh tài/vẽ tranh" → `None`; "các doanh
+  nghiệp … tăng tuyển dụng" → `None`; thông báo tuyển dụng → `job`).
+- Verify production sau deploy `db20135`: `pois` **1106** = `stats.total` **1106**,
+  **12/12 category khớp** (school 833, cafe 93, green 90, university 28, library 21,
+  wifi 19, restaurant 10, bookstore 5, lab 5, convenience 2, market 0, other 0);
+  `featured-pins` 73 ghim (stem 6 · green 4 · summer 5 · wifi 20 · donate 7 ·
+  market 4 · job 26 · hackathon 1).
 - Parse 3 file TS/TSX đã sửa OK; 0 import lucide thừa.
 - Runtime truth = host sau khi user deploy + dispatch `crawl-nightly`.

@@ -184,14 +184,6 @@ const DB_SELECT_SHARED_ITEMS: &str = r#"
     WHERE lat IS NOT NULL AND lng IS NOT NULL AND status = 'available'
 "#;
 
-/// Counts for the two **nationwide** feeds whose rows only become map pins when
-/// they name a place inside the province. They are reported separately from the
-/// POI categories (which are counted from the actual `/map/pois` rows).
-const DB_SELECT_EXTRA_COUNTS: &str = r#"
-    SELECT (SELECT COUNT(*) FROM jobs WHERE status = 'active')::BIGINT AS jobs,
-           (SELECT COUNT(*) FROM hackathons)::BIGINT AS hackathons
-"#;
-
 const DB_INSERT_POI: &str = r#"
     INSERT INTO map_points (name, description, address, type_id,
                             status, location, created_by, created_at, updated_at)
@@ -1044,6 +1036,22 @@ pub async fn get_featured_pins(
         });
     }
 
+    // 7 + 8. job listings and hackathons — see `collect_news_pins`.
+    pins.extend(collect_news_pins(&pool, bounds).await?);
+
+    Ok(Json(ApiResponse::<Vec<FeaturedPin>>::ok(pins)))
+}
+
+/// Job + hackathon pins — the two **nationwide** feeds whose rows only become a
+/// pin when they name a place inside the province. Split out of
+/// `get_featured_pins` so `/map/stats` can count the very same rows: a stats
+/// number that is computed by a second SQL query drifts from what the map
+/// draws (job 96 counted vs 26 drawn), exactly like `stats.categories` did.
+async fn collect_news_pins(
+    pool: &DbPool,
+    bounds: BaylonBounds,
+) -> Result<Vec<FeaturedPin>, AppError> {
+    let mut pins: Vec<FeaturedPin> = Vec::new();
     // 7. job listings — bảng `jobs` không có toạ độ, nên neo theo địa danh.
     // CHỈ đọc `location` rồi `title`: `description` bị loại có chủ ý (một tin ở
     // Hà Nội có thể nhắc "chi nhánh Đồng Nai" trong mô tả → ghim sẽ nằm sai
@@ -1175,7 +1183,7 @@ pub async fn get_featured_pins(
         });
     }
 
-    Ok(Json(ApiResponse::<Vec<FeaturedPin>>::ok(pins)))
+    Ok(pins)
 }
 
 // ---------------------------------------------------------------------------
@@ -1221,23 +1229,34 @@ pub async fn get_stats(
     let cat = |key: &str| -> i64 { counts.get(key).copied().unwrap_or(0) };
     let total: i64 = counts.values().sum();
 
-    // job/hackathon are **nationwide** feeds (not province POIs). Only the rows
-    // that name a place inside the province produce a pin, and those pins are
-    // served by `/map/featured-pins`, not by `/map/pois`, so they are reported
-    // under `extra` and never added to `total`.
-    //
-    // A missing/drifted table must not take the whole endpoint down (production
-    // schema has drifted before, §41): fall back to zero and log.
-    let extra = match crate::db::query(DB_SELECT_EXTRA_COUNTS)
-        .fetch_one(pool.db())
-        .await
-    {
-        Ok(row) => serde_json::json!({
-            "job": crate::db::int(&row, "jobs"),
-            "hackathon": crate::db::int(&row, "hackathons"),
-        }),
+    // job/hackathon are **nationwide** feeds (not province POIs), served by
+    // `/map/featured-pins`, so they are reported under `extra` and never added to
+    // `total`. Counting them here must reuse `collect_news_pins` — the same
+    // anchor + spiral code the map draws with. A plain `SELECT COUNT(*) FROM jobs`
+    // said 96 while only 26 pins were drawn (the other 70 name no place in the
+    // province), which is the same drift class as `stats.categories` had.
+    let full = BaylonBounds {
+        min_lat: Some(-90.0),
+        max_lat: Some(90.0),
+        min_lng: Some(-180.0),
+        max_lng: Some(180.0),
+    };
+    let extra = match collect_news_pins(&pool, full).await {
+        Ok(news_pins) => {
+            let mut jobs = 0i64;
+            let mut hackathons = 0i64;
+            for pin in &news_pins {
+                match pin.category.as_str() {
+                    "job" => jobs += 1,
+                    "hackathon" => hackathons += 1,
+                    _ => {}
+                }
+            }
+            serde_json::json!({ "job": jobs, "hackathon": hackathons })
+        }
+        // A drifted table must not take the whole endpoint down (§41).
         Err(e) => {
-            tracing::warn!("map stats: extra counts unavailable: {}", e);
+            tracing::warn!("map stats: news pin counts unavailable: {}", e);
             serde_json::json!({ "job": 0, "hackathon": 0 })
         }
     };

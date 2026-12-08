@@ -1,6 +1,6 @@
 -- ============================================================================
 -- EduMap — DỌN DỮ LIỆU RÁC trên production (chạy hằng đêm)
--- Sinh tự động 2026-12-08 bởi scripts/export_production_sql.py
+-- Sinh tự động 2026-12-09 bởi scripts/export_production_sql.py
 -- Chạy: psql "$SUPABASE_URL" -f backend/src/database/migrations/cleanup_production.sql
 -- Idempotent, không xoá dữ liệu người dùng tạo (created_by IS NOT NULL).
 -- ============================================================================
@@ -264,7 +264,7 @@ BEGIN
     DELETE FROM jobs
      WHERE COALESCE(description, '') LIKE '%Nguồn chính thức:%'
        AND (
-            LOWER(title) ~ '(nhu cầu|thị trường|đối thoại|tư vấn|giải quyết việc làm|khảo sát|sôi động|sôi nổi|khởi sắc|kết nối việc làm|ngày hội việc làm|sàn giao dịch|cơ hội việc làm|thực trạng|nhìn lại|bài học|bài toán|biên chế|quy định|hướng dẫn|chính sách|lừa đảo|hối lộ|khởi kiện|án phạt|bảo hiểm thất nghiệp|xuất khẩu lao động|kiểm kê|đề thi|được quyền|vì sao|dự kiến|tăng cường|tăng cao|biến mất|tạo việc làm|tăng tốc|thuê giáo viên)'
+            LOWER(title) ~ '(nhu cầu|thị trường|đối thoại|tư vấn|giải quyết việc làm|khảo sát|sôi động|sôi nổi|khởi sắc|kết nối việc làm|ngày hội việc làm|sàn giao dịch|cơ hội việc làm|thực trạng|nhìn lại|bài học|bài toán|biên chế|quy định|hướng dẫn|chính sách|lừa đảo|hối lộ|khởi kiện|án phạt|bảo hiểm thất nghiệp|xuất khẩu lao động|kiểm kê|đề thi|được quyền|vì sao|dự kiến|tăng cường|tăng cao|biến mất|tạo việc làm|tăng tốc|thuê giáo viên|các doanh nghiệp|nhiều doanh nghiệp|doanh nghiệp trên địa bàn|trên địa bàn|tăng tuyển dụng|giảm tuyển dụng|tuyển dụng tăng|nhu cầu tuyển|nhu cầu lao động|cần khoảng|thiếu hụt|thiếu lao động|sau lễ|sau tết|bức tranh|điểm sáng|dự báo|xu hướng)'
             OR LOWER(title) !~ '(thông báo tuyển dụng|tuyển dụng viên chức|tuyển dụng lao động|tuyển dụng nhân sự|tuyển dụng nhân lực|tuyển dụng nhân viên|tuyển dụng giáo viên|tuyển dụng giảng viên|tuyển dụng cán bộ|tuyển dụng công chức|tuyển nhân viên|tuyển giáo viên|tuyển lao động|tuyển gấp|cần tuyển|đang tuyển|chiêu mộ|mời ứng tuyển|nhận hồ sơ)'
        );
     GET DIAGNOSTICS n = ROW_COUNT;
@@ -279,13 +279,14 @@ BEGIN
     DELETE FROM hackathons
      WHERE COALESCE(description, '') LIKE '%Nguồn chính thức:%'
        AND (
-            LOWER(title) ~ '(đoạt giải|giành giải|trao giải|vinh danh|đạt giải|giải nhất|giải nhì|giải ba|giải tư|huy chương|vô địch|quán quân|chung kết|lộ diện|chân dung|gặp gỡ|thắng kiện|xuất sắc|thí sinh|công bố|hé lộ|dấu ấn|tôn vinh|toàn cảnh|nhìn lại|vì sao|hành trình|câu hỏi|đề thi|nữ sinh|nam sinh|cô giáo|cô gái|chàng trai|giáo sư|nữ tiến sĩ|ca sĩ|siêu mẫu|đường lên đỉnh|đội thi)'
-            OR LOWER(title) !~ '(phát động|khởi động|khởi tranh|mời tham gia|mở đơn|đăng ký dự thi|nhận bài thi|bắt đầu nhận|tổ chức cuộc thi|sân chơi|tranh tài|dự thi)'
+            LOWER(title) ~ '(đoạt giải|giành giải|trao giải|vinh danh|đạt giải|giải nhất|giải nhì|giải ba|giải tư|huy chương|vô địch|quán quân|chung kết|lộ diện|chân dung|gặp gỡ|thắng kiện|xuất sắc|thí sinh|công bố|hé lộ|dấu ấn|tôn vinh|toàn cảnh|nhìn lại|vì sao|hành trình|câu hỏi|đề thi|nữ sinh|nam sinh|cô giáo|cô gái|chàng trai|giáo sư|nữ tiến sĩ|ca sĩ|siêu mẫu|đường lên đỉnh|đội thi|tuần thi|tổng kết|kết quả|bế mạc|trao thưởng|giọng hát|ca hát|thi hát|hát hay|âm nhạc|nhiếp ảnh|thi ảnh|ảnh đẹp|giáng sinh|viết thư upu|hoa hậu|người đẹp|sắc đẹp|thời trang|khiêu vũ|nấu ăn|vẽ tranh|hội họa|văn nghệ|thể thao|bóng đá|marathon|tốt nghiệp|tuyển sinh|đánh giá năng lực|điểm chuẩn|tuyển dụng|công chức|viên chức|tranh tài|ngày hội sáng tạo|bổ ích|hấp dẫn)'
+            OR LOWER(title) !~ '(phát động|khởi động|khởi tranh|mời tham gia|mở đơn|đăng ký dự thi|nhận bài thi|bắt đầu nhận|tổ chức cuộc thi|sân chơi|dự thi)'
        )
-       -- Giữ 5 cuộc thi curated trong `real_vn_data.py` (không có marker nguồn,
-       -- nhưng vẫn kiểm tra cho chắc nếu ai đó thêm marker).
-       AND LOWER(title) NOT LIKE '%solution challenge%'
-       AND LOWER(title) NOT LIKE '%innovation challenge%';
+       -- Giữ các cuộc thi curated trong `real_vn_data.HACKATHONS`: chúng cũng
+       -- mang marker `Nguồn chính thức:` (do seed thêm) và tiêu đề không có cụm
+       -- "phát động"/"mở đơn", nên nếu chỉ dựa vào 2 điều kiện trên thì cleanup
+       -- xoá luôn cuộc thi thật. Danh sách dưới đây sinh từ chính seed.
+       AND LOWER(title) NOT IN ('techfest vietnam 2026 — hackathon & demo day', 'gdg devfest vietnam 2026 hackathon', 'google solution challenge 2027', 'vietnam innovation challenge 2027', 'asean data science explorers 2027');
     GET DIAGNOSTICS n = ROW_COUNT;
     RAISE NOTICE 'hackathons: removed % award-news rows', n;
 EXCEPTION WHEN others THEN

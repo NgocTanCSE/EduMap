@@ -147,7 +147,7 @@ COMPETITION_NOUNS = (
 COMPETITION_CALL_PHRASES = (
     "phát động", "khởi động", "khởi tranh", "mời tham gia", "mở đơn",
     "đăng ký dự thi", "nhận bài thi", "bắt đầu nhận", "tổ chức cuộc thi",
-    "sân chơi", "tranh tài", "dự thi", "tham gia cuộc thi",
+    "sân chơi", "dự thi", "tham gia cuộc thi",
     "tham gia hội thi", "tham dự cuộc thi", "đang mở", "nhận đăng ký",
 )
 
@@ -224,6 +224,15 @@ JOB_NEWS_PHRASES = (
     "bảo hiểm thất nghiệp", "xuất khẩu lao động", "kiểm kê", "đề thi",
     "được quyền", "vì sao", "dự kiến", "tăng cường", "tăng cao",
     "biến mất", "tạo việc làm", "tăng tốc", "thuê giáo viên", "đua",
+    # Tin **thị trường lao động** (tổng hợp, không phải một tin mời nộp hồ sơ):
+    # chủ ngữ là "các/nhiều doanh nghiệp", động từ là "tăng/giảm tuyển dụng",
+    # kèm con số tổng của cả tỉnh. Ghim chúng lên bản đồ sẽ đặt một "việc làm"
+    # vào giữa Biên Hòa trong khi bài báo không có vị trí nào để ứng tuyển (§26).
+    "các doanh nghiệp", "nhiều doanh nghiệp", "doanh nghiệp trên địa bàn",
+    "trên địa bàn", "tăng tuyển dụng", "giảm tuyển dụng",
+    "tuyển dụng tăng", "nhu cầu tuyển", "nhu cầu lao động",
+    "cần khoảng", "thiếu hụt", "thiếu lao động", "sau lễ", "sau tết",
+    "bức tranh", "điểm sáng", "dự báo", "xu hướng",
 )
 
 COMPETITION_AWARD_PHRASES = (
@@ -236,6 +245,15 @@ COMPETITION_AWARD_PHRASES = (
     "giáo sư", "nữ tiến sĩ", "ca sĩ", "siêu mẫu", "đường lên đỉnh", "đội thi",
     # Tin **tường thuật/tổng kết** một cuộc thi đã chạy, không phải tin mời dự thi.
     "tuần thi", "tổng kết", "kết quả", "bế mạc", "trao thưởng",
+    # Tường thuật ngày hội: "Hơn 2.000 học sinh, sinh viên tranh tài tại Ngày hội
+    # Sáng tạo trẻ 2026" — mô tả cuộc thi đã diễn ra, không mời đăng ký.
+    # "tranh tài" là động từ **tường thuật** ("2.000 học sinh tranh tài tại …"),
+    # không phải lời mời đăng ký; "bổ ích"/"hấp dẫn" cũng chỉ có trong bài review.
+    "tranh tài", "ngày hội sáng tạo", "bổ ích", "hấp dẫn",
+    # Cuộc thi mỹ thuật/ẩm thực/văn nghệ vẫn lọt qua "phát động" — chặn ở đây
+    # thay vì phải liệt kê từng môn (COMPETITION_NON_EDU_PHRASES chỉ loại từ
+    # khoá môn học, "vẽ tranh"/"nấu ăn" ở dạng "cuộc thi vẽ tranh …").
+    "vẽ tranh", "nấu ăn", "hội họa", "văn nghệ", "thời trang",
 )
 
 # Địa danh thuộc "Thành phố Đồng Nai" (Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu).
