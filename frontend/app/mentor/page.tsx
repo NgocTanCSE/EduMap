@@ -180,7 +180,10 @@ export default function MentorPage() {
             </div>)}
         </div>)}
 
-      
+      {/* Danh sách bị cắt theo `page` nhưng trước đây không render Pagination →
+          cố vấn từ thứ 7 trở đi không thể truy cập (import Pagination là dead). */}
+      {!loading && filteredMentors.length > pageSize && (<Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(filteredMentors.length / pageSize))} onPageChange={setPage} totalItems={filteredMentors.length} pageSize={pageSize}/>)}
+
       {selectedMentor && (<DetailPopup open={!!selectedMentor} onClose={() => setSelectedMentor(null)} title={selectedMentor.user?.full_name || selectedMentor.name || "Cố vấn"} subtitle={selectedMentor.specialties?.[0] || selectedMentor.bio || ""} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-4">

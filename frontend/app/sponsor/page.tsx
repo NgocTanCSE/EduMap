@@ -58,7 +58,9 @@ type NeedForm = {
     apply_url: string;
 };
 
-const ALLOWED_ROLES = ["sponsor", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"];
+// `school` là vai trò sau khi gộp (AGENTS §37); tên cũ giữ để tương thích DB
+// chưa chạy migration.
+const ALLOWED_ROLES = ["sponsor", "school", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"];
 
 const NEED_CATEGORIES = [
     { value: "education_equipment", label: "Thiết bị giáo dục" },

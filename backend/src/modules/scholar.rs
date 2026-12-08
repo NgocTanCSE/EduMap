@@ -343,7 +343,8 @@ pub async fn apply_scholarship(
         return Err(AppError::BadRequest("Học bổng này đã đóng.".to_string()));
     }
 
-    let existing: Option<i64> = crate::db::query(
+    // `SELECT 1` trả INT4 → `get::<i64>` panic (AGENTS §45.7 #2). Dùng `is_some()`.
+    let existing = crate::db::query(
         "SELECT 1 FROM scholarship_applications WHERE scholarship_id::text = $1 AND student_id::text = $2",
     )
     .bind(&id)
@@ -351,9 +352,9 @@ pub async fn apply_scholarship(
     .fetch_optional(pool.db())
     .await
     .map_err(AppError::from)?
-    .map(|row| row.get::<i64, usize>(0));
+    .is_some();
 
-    if existing.is_some() {
+    if existing {
         return Err(AppError::Conflict("Bạn đã nộp đơn cho học bổng này rồi.".to_string()));
     }
 

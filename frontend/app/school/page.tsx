@@ -62,7 +62,12 @@ type EventForm = {
     capacity: string;
 };
 
+// `school` là vai trò sau khi gộp 12 → 6 (AGENTS §37, migration
+// `consolidate_user_roles.sql`). Thiếu nó thì tài khoản trường thật bị chặn khỏi
+// trang này ("Bạn không có quyền truy cập"). Giữ các tên cũ để DB chưa chạy
+// migration vẫn hoạt động.
 const ALLOWED_ROLES = [
+    "school",
     "school_rep",
     "university_rep",
     "business_partner",

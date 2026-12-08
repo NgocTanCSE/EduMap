@@ -24,6 +24,14 @@ export interface AlumniNetwork {
     status: string;
     created_at: string;
 }
+/** Backend có endpoint trả mảng trần, endpoint trả `{ items, meta }` — chuẩn hoá. */
+function toItems<T = unknown>(payload: any): T[] {
+    if (Array.isArray(payload))
+        return payload as T[];
+    if (Array.isArray(payload?.items))
+        return payload.items as T[];
+    return [];
+}
 class IntlService {
     private readonly API_URL = '/api/intl';
     async getPrograms(type?: string): Promise<InternationalProgram[]> {
@@ -32,7 +40,9 @@ class IntlService {
             const response = await fetchWithRetry(url);
             if (!response.ok)
                 throw new Error('Không thể tải danh sách chương trình quốc tế');
-            return unwrapApiResponse<any>(await response.json());
+            // Backend trả `{ items, meta }` — trả nguyên object làm trang đọc
+            // `data.data` ra undefined và tab Chương trình luôn rỗng.
+            return toItems(unwrapApiResponse<any>(await response.json())) as InternationalProgram[];
         }
         catch (error) {
             console.error("IntlService.getPrograms Error:", error);
@@ -44,7 +54,7 @@ class IntlService {
             const response = await fetchWithRetry(`${this.API_URL}/alumni`);
             if (!response.ok)
                 throw new Error('Không thể tải mạng lưới cựu sinh viên');
-            return unwrapApiResponse<any>(await response.json());
+            return toItems(unwrapApiResponse<any>(await response.json())) as AlumniNetwork[];
         }
         catch (error) {
             console.error("IntlService.getAlumni Error:", error);
@@ -59,7 +69,7 @@ class IntlService {
             const response = await fetchWithRetry(url);
             if (!response.ok)
                 throw new Error('Không thể tìm kiếm lưu học sinh lân cận');
-            return unwrapApiResponse<any>(await response.json());
+            return toItems(unwrapApiResponse<any>(await response.json())) as AlumniNetwork[];
         }
         catch (error) {
             console.error("IntlService.getAlumniNearby Error:", error);

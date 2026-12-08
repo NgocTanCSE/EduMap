@@ -54,8 +54,14 @@ export default function OpportunityDetailPage({ params }: {
         try {
             setToggling(true);
             const updated = await opportunityService.toggleTeamFinding(oppId);
-            setOpportunity(updated);
-            toast.success(updated.is_team_finding_open ? 'Đã BẬT tìm đồng đội' : 'Đã TẮT tìm đồng đội');
+            // Response của endpoint này chỉ có `{id, isTeamFindingOpen, message}` —
+            // gán nguyên object vào state làm title/description/category biến mất
+            // và cả trang chi tiết trắng trơn. Giữ dữ liệu cũ, chỉ cập nhật cờ.
+            const nextOpen = (updated as any)?.is_team_finding_open
+                ?? (updated as any)?.isTeamFindingOpen
+                ?? !opportunity?.is_team_finding_open;
+            setOpportunity((prev) => (prev ? { ...prev, is_team_finding_open: Boolean(nextOpen) } : prev));
+            toast.success(nextOpen ? 'Đã BẬT tìm đồng đội' : 'Đã TẮT tìm đồng đội');
         }
         catch (error: any) {
             toast.error(error.message);

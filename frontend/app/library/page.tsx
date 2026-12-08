@@ -15,10 +15,20 @@ const TYPE_LABEL: Record<string, string> = {
     pdf: 'PDF',
     book: 'Sách',
     article: 'Bài viết',
+    document: 'Tài liệu',
+    slide: 'Slide',
+    exercise: 'Bài tập',
+    exam: 'Đề thi',
+    ebook: 'E-book',
+    course: 'Khoá học',
+    reference: 'Tham khảo',
 };
 export default function LibraryPage() {
     const [resources, setResources] = useState<any[]>([]);
-    const [categories] = useState<string[]>(["Tất cả", "Programming", "Soft Skills", "Science", "Design"]);
+    // Chip danh mục phải là **subject thật** (`learning_materials.subject` là tiếng
+    // Việt: "Kinh doanh", "Địa lý", …). Chip tiếng Anh hardcode trước đây gửi
+    // `subject=Programming` và backend trả 0 dòng cho mọi danh mục.
+    const [categories, setCategories] = useState<string[]>(["Tất cả"]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [activeTab, setActiveTab] = useState("Tất cả");
@@ -46,6 +56,10 @@ export default function LibraryPage() {
                 setResources(prev => [...prev, ...(Array.isArray(resourcesData) ? resourcesData : [])]);
             }
             const items = Array.isArray(resourcesData) ? resourcesData : [];
+            if (pageNum === 1) {
+                const subjects = Array.from(new Set(items.map((it: any) => String(it.subject || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"));
+                setCategories(["Tất cả", ...subjects]);
+            }
             const allFallback = items.length > 0 && items.every((it: any) => it.source === 'local-sqlite');
             setIsFallback(allFallback);
             setTotalResults(meta.total ?? items.length);
@@ -126,7 +140,11 @@ export default function LibraryPage() {
                     {TYPE_LABEL[res.type] || res.type || 'Tài liệu'}
                   </span>
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[10px] font-semibold text-foreground/60">
-                    {res.source === 'open-library' ? (<><Library className="h-3 w-3"/> OpenLibrary</>) : (<><Database className="h-3 w-3"/> Cục bộ</>)}
+                    {res.source === 'open-library' || /openlibrary\.org/.test(String(res.source_url || ""))
+                        ? (<><Library className="h-3 w-3"/> OpenLibrary</>)
+                        : res.source_url
+                            ? (<><ExternalLink className="h-3 w-3"/> Nguồn chính thức</>)
+                            : (<><Database className="h-3 w-3"/> EduMap</>)}
                   </span>
                 </div>
 
@@ -143,7 +161,7 @@ export default function LibraryPage() {
 
                   <div className="card-footer">
                     <span className="text-xs text-foreground/50">
-                      {res.view_count ?? 0} lượt xem
+                      {typeof res.view_count === "number" ? `${res.view_count} lượt xem` : "Chưa có lượt xem"}
                     </span>
                     <div className="flex items-center gap-1">
                       {res.file_url ? (<>

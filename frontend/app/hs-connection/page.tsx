@@ -9,6 +9,8 @@ export default function HSConnectionPage() {
     const [network, setNetwork] = useState<NetworkResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState<string | null>(null);
+    // Ô "Tìm bạn bè" trước đây không có state/handler nên gõ không lọc gì.
+    const [friendQuery, setFriendQuery] = useState("");
     useEffect(() => {
         fetchNetwork();
     }, []);
@@ -108,23 +110,23 @@ export default function HSConnectionPage() {
                         <div className="bg-card border border-border rounded-xl p-6">
                             <div className="flex justify-between items-center mb-6">
                                 <h2 className="text-lg font-bold flex items-center gap-2">
-                                    <Users className="w-5 h-5 text-muted-foreground"/> Bạn bè ({network?.friends?.length || 0})
+                                    <Users className="w-5 h-5 text-muted-foreground"/> Bạn bè ({friendQuery.trim() ? (network?.friends || []).filter((f) => f.full_name?.toLowerCase().includes(friendQuery.trim().toLowerCase())).length : (network?.friends?.length || 0)})
                                 </h2>
                                 <div className="relative">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/60"/>
-                                    <input type="text" placeholder="Tìm bạn bè..." className="bg-card border border-border rounded-xl py-2 pl-9 pr-4 text-sm focus:border-foreground/30 outline-none"/>
+                                    <input type="search" value={friendQuery} onChange={(e) => setFriendQuery(e.target.value)} aria-label="Tìm bạn bè theo tên" placeholder="Tìm bạn bè..." className="bg-card border border-border rounded-xl py-2 pl-9 pr-4 text-sm focus:border-foreground/30 outline-none"/>
                                 </div>
                             </div>
 
                             {network?.friends && network.friends.length > 0 ? (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {network.friends.map(friend => (<div key={friend.id} className="flex items-center gap-4 p-4 rounded-[18px] bg-card border border-border/80 hover:border-foreground/20 shadow-xs hover:shadow-orvel transition-all cursor-pointer group">
+                                    {network.friends.filter((friend) => friend.full_name?.toLowerCase().includes(friendQuery.trim().toLowerCase())).map(friend => (<div key={friend.id} className="flex items-center gap-4 p-4 rounded-[18px] bg-card border border-border/80 hover:border-foreground/20 shadow-xs hover:shadow-orvel transition-all cursor-pointer group">
                                             <div className="relative">
                                                 <img src={friend.avatar_url || avatarFallback(friend.full_name)} onError={onImageError(avatarFallback(friend.full_name))} alt="" className="w-12 h-12 rounded-full border border-border"/>
                                                 <div className="absolute bottom-0 right-0 w-3 h-3 bg-success rounded-full border-2 border-background"></div>
                                             </div>
                                             <div className="flex-1">
                                                 <p className="font-bold text-sm group-hover:text-foreground/70 transition-colors">{friend.full_name}</p>
-                                                <p className="text-xs text-muted-foreground/60">Level {friend.level} • {friend.points.toLocaleString()} XP</p>
+                                                <p className="text-xs text-muted-foreground/70">Cấp độ {friend.level} • {friend.points.toLocaleString()} XP</p>
                                             </div>
                                         </div>))}
                                 </div>) : (<div className="text-center py-12 text-muted-foreground/60">
@@ -145,7 +147,7 @@ export default function HSConnectionPage() {
                                                 <img src={suggest.avatar_url || avatarFallback(suggest.full_name)} onError={onImageError(avatarFallback(suggest.full_name))} alt="" className="w-16 h-16 rounded-full border-2 border-border group-hover:border-foreground/30 transition-colors"/>
                                                 <div>
                                                     <p className="font-bold text-sm">{suggest.full_name}</p>
-                                                    <p className="text-[10px] text-muted-foreground/60 uppercase tracking-widest mt-1">Level {suggest.level}</p>
+                                                    <p className="text-[10px] text-muted-foreground/70 uppercase tracking-widest mt-1">Cấp độ {suggest.level}</p>
                                                 </div>
                                                 <p className="text-xs text-muted-foreground/60 line-clamp-2 min-h-[32px] italic">
                                                     "{suggest.bio || 'Đang tích cực hoạt động trên EduMap'}"

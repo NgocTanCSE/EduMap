@@ -16,6 +16,37 @@ export interface Opportunity {
     is_team_finding_open: boolean;
     tags: string[];
     created_at: string;
+    organization?: string | null;
+    requirements?: string | null;
+    benefits?: string | null;
+    status?: string | null;
+}
+
+/**
+ * Backend trả `type` / `isTeamFindingOpen` / `createdAt` / `fieldTags`, nhưng
+ * interface và mọi trang đọc `category` / `is_team_finding_open` / `created_at`
+ * / `tags`. Không chuẩn hoá thì danh sách Cơ hội hiện category rỗng, badge tìm
+ * đồng đội không bao giờ hiện, và bộ lọc gửi nhãn tiếng Việt ("Cuộc thi") so với
+ * giá trị DB (`competition`) nên luôn trả 0 dòng — chỉ một nguồn duy nhất ở đây.
+ */
+function normalizeOpportunity(raw: any): Opportunity {
+    const tags = raw?.tags ?? raw?.fieldTags ?? raw?.field_tags;
+    return {
+        ...raw,
+        id: String(raw?.id ?? ""),
+        title: raw?.title ?? "",
+        category: raw?.category ?? raw?.type ?? "other",
+        description: raw?.description ?? "",
+        url: raw?.url ?? raw?.apply_url ?? raw?.applyUrl ?? null,
+        address: raw?.address ?? null,
+        deadline: raw?.deadline ?? null,
+        is_team_finding_open: Boolean(
+            raw?.is_team_finding_open ?? raw?.isTeamFindingOpen ?? false,
+        ),
+        tags: Array.isArray(tags) ? tags.map(String) : [],
+        created_at: raw?.created_at ?? raw?.createdAt ?? "",
+        status: raw?.status ?? null,
+    };
 }
 class OpportunityService {
     private readonly API_URL = '/api/opportunities';
@@ -32,8 +63,9 @@ class OpportunityService {
             if (!response.ok)
                 throw new Error('Không thể tải danh sách cơ hội');
             const data = await response.json();
-            const items = unwrapApiResponse(data);
-            return Array.isArray(items) ? items : [];
+            const payload = unwrapApiResponse<any>(data);
+            const items = Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
+            return items.map(normalizeOpportunity);
         }
         catch (error) {
             console.error(error);
@@ -46,7 +78,7 @@ class OpportunityService {
             if (!response.ok)
                 throw new Error('Không thể tải chi tiết cơ hội');
             const data = await response.json();
-            return unwrapApiResponse(data);
+            return normalizeOpportunity(unwrapApiResponse(data));
         }
         catch (error) {
             throw error;
@@ -66,7 +98,7 @@ class OpportunityService {
             if (!response.ok)
                 throw new Error('Cập nhật trạng thái thất bại');
             const data = await response.json();
-            return unwrapApiResponse(data);
+            return normalizeOpportunity(unwrapApiResponse(data));
         }
         catch (error) {
             throw error;

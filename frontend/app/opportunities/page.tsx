@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Target, Search, MapPin, Calendar, Users, ArrowRight, Loader2, Compass } from 'lucide-react';
 import { opportunityService, Opportunity } from '../../src/services/opportunity.service';
 import { toast } from "@/src/lib/toast";
@@ -33,8 +33,16 @@ export default function OpportunitiesPage() {
             setLoading(false);
         }
     };
-    const filteredData = opportunities.filter(opp => opp.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        opp.description.toLowerCase().includes(searchTerm.toLowerCase()));
+    // `description` là nullable (opt_text ở backend) — `.toLowerCase()` trên null
+    // làm cả trang Cơ hội trắng khi một dòng không có mô tả.
+    const filteredData = useMemo(() => {
+        const needle = searchTerm.trim().toLowerCase();
+        if (!needle)
+            return opportunities;
+        return opportunities.filter((opp) => `${opp.title || ""} ${opp.description || ""} ${opp.organization || ""}`
+            .toLowerCase()
+            .includes(needle));
+    }, [opportunities, searchTerm]);
     return (<div className="min-h-dvh bg-background text-foreground">
       <HubTabBar hubId="career" />
       <div className="page-shell">
@@ -50,8 +58,10 @@ export default function OpportunitiesPage() {
 
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-card border border-border p-4 rounded-xl">
           <div className="flex overflow-x-auto w-full md:w-auto gap-2 pb-2 md:pb-0 scrollbar-hide">
-              {['', 'Cuộc thi', 'Khóa học', 'Hoạt động'].map(cat => (<button key={cat} onClick={() => setActiveCategory(cat)} className={`px-6 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${activeCategory === cat ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground/60 hover:text-foreground hover:bg-muted border border-border'}`}>
-                      {cat || 'Tất cả'}
+              {/* Truyền **mã** DB (`competition`) chứ không phải nhãn tiếng Việt: trước
+                  đây filter gửi "Cuộc thi" và backend so `type = 'Cuộc thi'` → 0 dòng. */}
+              {[{ value: '', label: 'Tất cả' }, { value: 'competition', label: 'Cuộc thi' }, { value: 'course', label: 'Khóa học' }, { value: 'event', label: 'Hoạt động' }].map((tab) => (<button key={tab.value} onClick={() => setActiveCategory(tab.value)} aria-pressed={activeCategory === tab.value} className={`px-6 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${activeCategory === tab.value ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground/70 hover:text-foreground hover:bg-muted border border-border'}`}>
+                      {tab.label}
                   </button>))}
           </div>
 
@@ -135,8 +145,7 @@ export default function OpportunitiesPage() {
                   <span className="text-foreground font-bold">Đang mở</span>
                 </div>)}
               {selectedOpp.tags && selectedOpp.tags.length > 0 && (<div className="flex flex-wrap gap-1 mt-2">
-                  {selectedOpp.tags.map((tag, i) => (<span key={i} className="text-[10px] bg-card/20 text-muted-foreground/60 px-2 py-1 rounded border border-border">
-                    </span>))}
+                  {selectedOpp.tags.map((tag, i) => (<span key={i} className="px-3 py-1 bg-card border border-border rounded-lg text-xs text-muted-foreground/70">#{tag}</span>))}
                 </div>)}
               {selectedOpp.url && (<div className="pt-2 border-t border-border">
                   <a href={selectedOpp.url} target="_blank" rel="noopener noreferrer" className="text-foreground/70 hover:text-foreground hover:underline inline-flex items-center gap-1 text-xs font-medium">

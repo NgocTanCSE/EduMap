@@ -508,6 +508,14 @@ export default function ResourceExchangePage() {
         </div>
       </div>);
     };
+    // Ô lọc Loại/Khu vực trước đây chỉ ảnh hưởng lời gọi AI xếp hạng, không lọc
+    // danh sách hiển thị. Lọc ngay trên client để hai ô đó có tác dụng thật.
+    const filteredResources = resources.filter((r) => {
+        const typeOk = !typeFilter || String(r.type || "") === typeFilter;
+        const regionOk = !regionFilter.trim() ||
+            `${r.location || ""} ${r.title || ""}`.toLowerCase().includes(regionFilter.trim().toLowerCase());
+        return typeOk && regionOk;
+    });
     return (<ContentShell>
       <HubTabBar hubId="contribute"/>
       <SectionHeader title="Resource Exchange AI — Kết nối cung ↔ cầu nguồn lực" subtitle="AI ghép nối sách, máy thiết bị và giờ tình nguyện dư thừa với nơi cần hỗ trợ trên toàn Việt Nam, kèm kế hoạch vận chuyển tối ưu." icon={Package} right={<div className="flex items-center gap-3">
@@ -557,14 +565,14 @@ export default function ResourceExchangePage() {
                 <input type="text" placeholder="Ví dụ: Đồng Nai, Biên Hòa..." value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className="w-full h-10 px-3.5 py-2 bg-background border border-border rounded-xl text-xs sm:text-sm focus:border-primary outline-none"/>
               </div>
             </div>
-            <Button onClick={fetchData} variant="outline" className="h-10 rounded-xl text-xs font-bold shrink-0">
-              <Loader2 className="w-3.5 h-3.5 mr-1.5"/> Làm mới dữ liệu
+            <Button onClick={fetchData} variant="outline" disabled={loading} className="h-10 shrink-0 rounded-xl text-xs font-bold">
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}/> Làm mới dữ liệu
             </Button>
           </div>
           {loading ? (<div className="space-y-4">
               {[1, 2, 3].map((i) => (<Card key={i} className="border-border h-40 animate-pulse"/>))}
             </div>) : resources.length > 0 ? (<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {resources.map((r) => (<ResourceCard key={r.id} resource={r}/>))}
+              {filteredResources.map((r) => (<ResourceCard key={r.id} resource={r}/>))}
             </div>) : (<EmptyState title="Chưa có nguồn lực" description="Hãy đăng nguồn lực đầu tiên để bắt đầu chia sẻ." icon={<Package className="w-8 h-8 text-foreground/30"/>}/>)}
         </div>)}
 

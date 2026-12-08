@@ -62,13 +62,13 @@ const DB_VALID_MEMBER_EMAILS: &str = r#"
 
 const DB_EXISTING_TEAM_LEADER: &str = r#"
     SELECT 1 FROM "hackathon_teams"
-    WHERE "hackathon_id"::text = $1 AND "leader_id" = $2
+    WHERE "hackathon_id"::text = $1 AND "leader_id"::text = $2
 "#;
 
 const DB_REGISTER_TEAM: &str = r#"
     INSERT INTO "hackathon_teams"
         ("team_name", "hackathon_id", "leader_id", "members", "status", "created_at")
-    VALUES ($1,$2::uuid,$3,$4,'registered',NOW())
+    VALUES ($1,$2::uuid,$3::uuid,$4,'registered',NOW())
     RETURNING CAST("id" AS TEXT) AS "id", "team_name", "hackathon_id", "leader_id", "members", "status",
             CAST("created_at" AS TEXT) AS "created_at"
 "#;
@@ -78,7 +78,7 @@ const DB_TEAM_BY_ID_AND_LEADER: &str = r#"
            "repo_url", "demo_video", "score", "feedback", "status",
            CAST("created_at" AS TEXT) AS "created_at"
     FROM "hackathon_teams"
-    WHERE "id"::text = $1 AND "leader_id" = $2
+    WHERE "id"::text = $1 AND "leader_id"::text = $2
 "#;
 
 const DB_TEAM_BY_ID: &str = r#"
@@ -92,7 +92,7 @@ const DB_TEAM_BY_ID: &str = r#"
 const DB_SUBMIT_TEAM: &str = r#"
     UPDATE "hackathon_teams"
     SET "repo_url" = $1, "demo_video" = $2, "status" = 'submitted'
-    WHERE "id"::text = $3 AND "leader_id" = $4
+    WHERE "id"::text = $3 AND "leader_id"::text = $4
     RETURNING CAST("id" AS TEXT) AS "id", "team_name", "repo_url", "demo_video",
             CAST("created_at" AS TEXT) AS "submitted_at", "status"
 "#;
@@ -140,18 +140,28 @@ fn team_to_json(row: &sqlx::postgres::PgRow) -> Value {
 // Request forms
 // ---------------------------------------------------------------------------
 
+/// `POST /api/hackathons/register` — đăng ký đội thi.
+///
+/// `rename_all = "camelCase"` + alias snake_case: FE gửi `hackathon_id` /
+/// `team_name` (`hackathon.service.ts`), nên chỉ khai camelCase làm mọi lần đăng
+/// ký đội trả **422 "missing field hackathonId"** — đã verify trên host mirror.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisterTeamForm {
+    #[serde(alias = "hackathon_id")]
     hackathon_id: String,
+    #[serde(alias = "team_name")]
     team_name: String,
+    #[serde(default)]
     members: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubmitProjectForm {
+    #[serde(alias = "repo_url", default)]
     repo_url: String,
+    #[serde(alias = "demo_video", default)]
     demo_video: String,
 }
 
@@ -263,15 +273,17 @@ pub async fn register_team(
         )));
     }
 
-    let existing: Option<i64> = crate::db::query(DB_EXISTING_TEAM_LEADER)
+    // `SELECT 1` trả INT4: đọc bằng `get::<i64>` panic (mismatched types INT8 vs
+    // INT4 → 502, AGENTS §45.7 #2). Chỉ cần biết có dòng hay không.
+    let existing = crate::db::query(DB_EXISTING_TEAM_LEADER)
         .bind(&body.hackathon_id)
         .bind(&user.id)
         .fetch_optional(pool.db())
         .await
         .map_err(AppError::from)?
-        .map(|row| row.get::<i64, usize>(0));
+        .is_some();
 
-    if existing.is_some() {
+    if existing {
         return Err(AppError::BadRequest(
             "Bạn đã là trưởng nhóm của một đội thi trong cuộc thi này rồi.".to_string(),
         ));

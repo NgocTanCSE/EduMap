@@ -136,22 +136,35 @@ fn build_qr_data_url(code: &str) -> Result<String, AppError> {
 // Request forms
 // ---------------------------------------------------------------------------
 
+/// `POST /api/events` — tạo sự kiện.
+///
+/// `rename_all = "camelCase"` + alias snake_case: FE (school console và
+/// `/events/create`) gửi **snake_case** (`start_date`, `banner_url`, …), nên chỉ
+/// khai camelCase làm mọi request tạo sự kiện trả **422** (đã verify trên host
+/// mirror: payload snake_case → 422, camelCase → 200). Nhận cả hai dạng để FE cũ
+/// lẫn mới đều tạo được.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateEventForm {
     title: String,
     description: String,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", alias = "type")]
     r#type: Option<String>,
     longitude: Option<f64>,
     latitude: Option<f64>,
     address: Option<String>,
+    #[serde(alias = "start_date")]
     start_date: String,
+    #[serde(alias = "end_date")]
     end_date: String,
     capacity: Option<i64>,
+    #[serde(alias = "banner_url")]
     banner_url: Option<String>,
+    #[serde(alias = "organizer_id")]
     organizer_id: Option<String>,
+    #[serde(alias = "is_online")]
     is_online: Option<bool>,
+    #[serde(alias = "meeting_url")]
     meeting_url: Option<String>,
     price: Option<f64>,
     tags: Option<Value>,
@@ -169,22 +182,30 @@ struct SelectCoordinates {
     longitude: Option<f64>,
 }
 
+/// `PUT /api/events/{id}` — cập nhật sự kiện (cùng lý do alias với
+/// `CreateEventForm`: FE gửi snake_case).
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateEventForm {
     title: Option<String>,
     description: Option<String>,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", alias = "type")]
     r#type: Option<String>,
     longitude: Option<f64>,
     latitude: Option<f64>,
     address: Option<String>,
+    #[serde(alias = "start_date")]
     start_date: Option<String>,
+    #[serde(alias = "end_date")]
     end_date: Option<String>,
     capacity: Option<i64>,
+    #[serde(alias = "banner_url")]
     banner_url: Option<String>,
+    #[serde(alias = "organizer_id")]
     organizer_id: Option<String>,
+    #[serde(alias = "is_online")]
     is_online: Option<bool>,
+    #[serde(alias = "meeting_url")]
     meeting_url: Option<String>,
     price: Option<f64>,
     tags: Option<Value>,
@@ -236,10 +257,10 @@ const DB_INSERT_EVENT: &str = r#"
     INSERT INTO "events"
         ("title", "description", "type", "location_point", "address",
          "start_date", "end_date", "capacity", "banner_url",
-         "organizer_id", "status", CAST("price" AS DOUBLE PRECISION) AS "price", "tags", "is_online",
+         "organizer_id", "status", "price", "tags", "is_online",
          "meeting_url", "created_at", "updated_at")
     VALUES ($1, $2, $3, ST_SetSRID(ST_MakePoint($4, $5), 4326), $6,
-            $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+            $7, $8, $9, $10, $11::uuid, $12, $13, $14::jsonb, $15, $16,
             NOW(), NOW())
     RETURNING CAST("id" AS TEXT) AS "id"
 "#;
@@ -255,10 +276,10 @@ const DB_UPDATE_EVENT: &str = r#"
         "end_date" = COALESCE($8, "end_date"),
         "capacity" = COALESCE($9, "capacity"),
         "banner_url" = COALESCE($10, "banner_url"),
-        "organizer_id" = COALESCE($11, "organizer_id"),
+        "organizer_id" = COALESCE($11::uuid, "organizer_id"),
         "status" = COALESCE($12, "status"),
         "price" = COALESCE($13, "price"),
-        "tags" = COALESCE($14, "tags"),
+        "tags" = COALESCE($14::jsonb, "tags"),
         "is_online" = COALESCE($15, "is_online"),
         "meeting_url" = COALESCE($16, "meeting_url"),
         "updated_at" = NOW()

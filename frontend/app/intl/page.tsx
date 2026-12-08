@@ -42,7 +42,7 @@ export default function IntlPage() {
         try {
             setProgramsLoading(true);
             const data = await intlService.getPrograms();
-            setPrograms((data as any).data || (Array.isArray(data) ? data : []) || []);
+            setPrograms(Array.isArray(data) ? data : []);
         }
         catch (error: any) {
             toast.error(error.message || 'Không thể tải danh sách chương trình');
@@ -55,7 +55,7 @@ export default function IntlPage() {
         try {
             setAlumniLoading(true);
             const data = await intlService.getAlumni();
-            setAlumni((data as any).data || (Array.isArray(data) ? data : []) || []);
+            setAlumni(Array.isArray(data) ? data : []);
         }
         catch (error: any) {
             toast.error(error.message || 'Không thể tải mạng lưới cựu sinh viên');
@@ -231,7 +231,7 @@ export default function IntlPage() {
 
                                     <div>
                                         <div className="flex gap-1.5 mb-4 flex-wrap">
-                                            {program.benefits?.slice(0, 2).map((b, i) => (<span key={i} className="px-2 py-0.5 bg-secondary text-foreground/70 text-[10px] font-medium rounded border border-border truncate max-w-[140px]">
+                                            {program.benefits?.slice(0, 2).map((b, i) => (<span key={i} className="px-2 py-0.5 bg-secondary text-foreground/70 text-[10px] font-medium rounded border border-border line-clamp-1 max-w-[180px]">
                                                     {b}
                                                 </span>))}
                                             {program.benefits && program.benefits.length > 2 && (<span className="px-1.5 py-0.5 bg-muted text-muted-foreground text-[10px] rounded">

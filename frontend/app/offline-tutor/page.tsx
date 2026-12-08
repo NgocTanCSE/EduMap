@@ -221,16 +221,16 @@ export default function OfflineTutorPage() {
                 Trợ lý ngoại tuyến
               </h1>
               <p className="text-sm text-foreground/55">
-                Gia sư AI cục bộ — không cần internet (TinyLlama 1.1B Chat)
+                Học tiếp khi mạng yếu — trả lời bằng kho tri thức đã lưu và mô hình từ xa
               </p>
             </div>
             {modelStatus && (<div className="text-right text-xs text-foreground/55">
                 {isModelReady ? (<span className="inline-flex items-center gap-1.5 text-accent">
-                    <CheckCircle2 className="h-3.5 w-3.5"/> Mô hình đã sẵn sàng
+                    <CheckCircle2 className="h-3.5 w-3.5"/> Sẵn sàng
                   </span>) : isModelFailed ? (<span className="inline-flex items-center gap-1.5 text-warning">
                     <AlertTriangle className="h-3.5 w-3.5"/> Đang dùng bản sao chép mẫu
                   </span>) : (<span className="inline-flex items-center gap-1.5 text-foreground/40">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin"/> Đang tải mô hình…
+                    <Loader2 className="h-3.5 w-3.5 animate-spin"/> Đang kiểm tra dịch vụ…
                   </span>)}
               </div>)}
           </div>
@@ -277,7 +277,7 @@ export default function OfflineTutorPage() {
                             {msg.questions.map((q, i) => renderQuestionCard(q, i))}
                           </div>) : msg.nextStep ? (<div className="whitespace-pre-wrap">
                             {msg.content}
-                          </div>) : msg.content ? (<div className="whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: msg.content }}/>) : (<span className="text-foreground/40">Đang xử lý...</span>)}
+                          </div>) : msg.content ? (<div className="whitespace-pre-wrap">{msg.content}</div>) : (<span className="text-foreground/40">Đang xử lý...</span>)}
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -347,7 +347,7 @@ export default function OfflineTutorPage() {
           {isLoading && (<div className="mt-2 flex items-center gap-2 text-xs text-foreground/55">
               <Loader2 className="h-3.5 w-3.5 animate-spin"/>
               <span>
-                {isModelReady ? 'AI đang suy ngẫn...' : 'Đang sử dụng bản sao mẫu...'}
+                {isModelReady ? 'AI đang suy nghĩ...' : 'Đang sử dụng bản sao mẫu...'}
               </span>
             </div>)}
         </div>

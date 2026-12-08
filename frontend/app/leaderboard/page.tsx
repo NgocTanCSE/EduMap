@@ -203,6 +203,11 @@ export default function LeaderboardPage() {
                         </div>
                     </div>))}
             </div>)}
+            {/* Bảng chi tiết cắt theo `page` nhưng chưa render Pagination → hạng 14+
+                không truy cập được (import là dead code). */}
+            {others.length > pageSize && (<div className="px-4 pb-4">
+                <Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(others.length / pageSize))} onPageChange={setPage} totalItems={others.length} pageSize={pageSize}/>
+              </div>)}
         </div>
 
         

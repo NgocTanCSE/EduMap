@@ -10,7 +10,10 @@ import { EduMapLogo, EduMapWordmark } from '@/components/ui/Logo';
 function GoogleLoginContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const redirectUrl = searchParams.get('redirect') || '/map';
+    const rawRedirect = searchParams.get('redirect') || '/map';
+    // Chặn open-redirect: chỉ nhận đường dẫn nội bộ (bắt đầu bằng "/" nhưng không
+    // phải "//" hay "/\\"), nếu không rơi về /map.
+    const redirectUrl = /^\/(?![/\\])/.test(rawRedirect) ? rawRedirect : '/map';
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [email, setEmail] = useState('');
@@ -186,14 +189,14 @@ function GoogleLoginContent() {
         }
     };
     if (checking) {
-        return (<div className="min-h-screen w-full flex items-center justify-center bg-background">
+        return (<div className="flex min-h-dvh w-full items-center justify-center bg-background">
         <div className="flex items-center gap-3 text-muted-foreground">
           <Loader2 className="w-6 h-6 animate-spin text-muted-foreground"/>
           <span>Đang kiểm tra trạng thái đăng nhập…</span>
         </div>
       </div>);
     }
-    return (<div className="min-h-screen w-full flex items-center justify-center bg-background px-4 py-12">
+    return (<div className="flex min-h-dvh w-full items-center justify-center bg-background px-4 py-12">
       <div className="absolute top-[-15%] left-[20%] w-[400px] h-[400px] bg-primary/5 rounded-full blur-[120px] pointer-events-none"/>
       <div className="absolute bottom-[-15%] right-[20%] w-[400px] h-[400px] bg-primary/5 rounded-full blur-[120px] pointer-events-none"/>
 
@@ -209,6 +212,14 @@ function GoogleLoginContent() {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
               Đăng nhập EduMap
             </h1>
+            {/* Trang đăng ký chuyển sang đây với ?registered=1 nhưng trang này chưa
+                từng đọc → người dùng không thấy xác nhận nào. */}
+            {searchParams.get('registered') === '1' && (<p role="status" className="mx-auto mb-2 max-w-md rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-foreground/80">
+                Đăng ký thành công. Hãy đăng nhập bằng email và mật khẩu vừa tạo.
+              </p>)}
+            {searchParams.get('reset') === '1' && (<p role="status" className="mx-auto mb-2 max-w-md rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-foreground/80">
+                Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.
+              </p>)}
             <p className="text-sm text-muted-foreground">
               Dùng email và mật khẩu, hoặc tiếp tục với Google.
             </p>
@@ -296,12 +307,15 @@ function GoogleLoginContent() {
                 </button>
               </div>)}
 
-            <div className="border-t border-border pt-4 mt-2">
-              <button type="button" onClick={handleDevLogin} disabled={loading} className="w-full flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-3 px-4 rounded-xl text-sm transition-all shadow-sm active:scale-[0.98] disabled:opacity-50">
+            {/* Nút dev chỉ hiện khi cờ công khai bật (NEXT_PUBLIC_ENABLE_DEV_LOGIN).
+                Trước đây luôn render → trên host bật dev-login, bất kỳ khách nào
+                cũng đăng nhập được vào tài khoản dev (§32.1 #2). */}
+            {process.env.NEXT_PUBLIC_ENABLE_DEV_LOGIN === 'true' && (<div className="border-t border-border pt-4 mt-2">
+              <button type="button" onClick={handleDevLogin} disabled={loading} className="w-full flex items-center justify-center gap-2 border border-border bg-card hover:bg-muted text-foreground font-semibold py-3 px-4 rounded-xl text-sm transition-all active:scale-[0.98] disabled:opacity-50">
                 {loading ? (<Loader2 className="w-4 h-4 animate-spin"/>) : (<ArrowRight className="w-4 h-4"/>)}
-                <span>Đăng nhập nhanh (dev)</span>
+                <span>Đăng nhập nhanh (chỉ khi phát triển)</span>
               </button>
-            </div>
+            </div>)}
           </div>
 
         </div>

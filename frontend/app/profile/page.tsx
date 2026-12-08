@@ -301,10 +301,11 @@ export default function ProfilePage() {
                 <div className="space-y-2">
                   {leaderboard.map((u, idx) => (<div key={u.id} className={`flex items-center gap-3 p-2.5 rounded-xl text-xs border ${u.id === user.id ? 'bg-secondary border-border font-bold' : 'bg-muted/30 border-border/60'}`}>
                       <span className={`w-5 text-center font-bold ${idx === 0 ? 'text-accent' : idx === 1 ? 'text-foreground' : 'text-muted-foreground'}`}>
+                        {idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-foreground font-medium">{u.full_name}</p>
-                        <p className="text-[10px] text-muted-foreground">Level {u.level}</p>
+                        <p className="text-[10px] text-muted-foreground">Cấp độ {u.level}</p>
                       </div>
                       <span className="font-semibold text-foreground shrink-0">{u.points} XP</span>
                     </div>))}

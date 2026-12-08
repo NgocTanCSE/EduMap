@@ -26,16 +26,26 @@ function CareerDashboard() {
         try {
             setLoading(true);
             const [skills, careers, apps, jobData, suggestData] = await Promise.all([
-                careerService.getUserSkills().catch(() => []),
-                careerService.getUserCareers().catch(() => []),
-                careerService.getUserApplications().catch(() => []),
+                careerService.getUserSkills().catch(() => null),
+                careerService.getUserCareers().catch(() => null),
+                careerService.getUserApplications().catch(() => null),
                 careerService.searchJobs({ limit: 3 }).catch(() => ({ jobs: [] })),
                 careerService.getCareerSuggestions().catch(() => ({ top_suggestions: [] }))
             ]);
+            // Ba endpoint này trả `{ total, items }` (career.rs:973), không phải
+            // mảng — `skills.length` là `undefined` nên thẻ thống kê trống trơn.
+            const countOf = (payload: any): number => {
+                if (Array.isArray(payload))
+                    return payload.length;
+                const items = payload?.items;
+                if (Array.isArray(items))
+                    return items.length;
+                return typeof payload?.total === "number" ? payload.total : 0;
+            };
             setStats({
-                skillsCount: skills.length,
-                aspirationsCount: careers.length,
-                applicationsCount: apps.length
+                skillsCount: countOf(skills),
+                aspirationsCount: countOf(careers),
+                applicationsCount: countOf(apps)
             });
             setJobs(jobData.jobs || []);
             setSuggestions(suggestData.top_suggestions || []);
