@@ -706,7 +706,20 @@ BEGIN
     DELETE FROM hackathons
      WHERE COALESCE(description, '') LIKE '%Nguồn chính thức:%'
        AND (
-            LOWER(title) ~ '(đoạt giải|giành giải|trao giải|vinh danh|đạt giải|giải nhất|giải nhì|giải ba|giải tư|huy chương|vô địch|quán quân|chung kết|lộ diện|chân dung|gặp gỡ|thắng kiện|xuất sắc|thí sinh|công bố|hé lộ|dấu ấn|tôn vinh|toàn cảnh|nhìn lại|vì sao|hành trình|câu hỏi|đề thi|nữ sinh|nam sinh|cô giáo|cô gái|chàng trai|giáo sư|nữ tiến sĩ|ca sĩ|siêu mẫu|đường lên đỉnh|đội thi|tuần thi|tổng kết|kết quả|bế mạc|trao thưởng|giọng hát|ca hát|thi hát|hát hay|âm nhạc|nhiếp ảnh|thi ảnh|ảnh đẹp|giáng sinh|viết thư upu|hoa hậu|người đẹp|sắc đẹp|thời trang|khiêu vũ|nấu ăn|vẽ tranh|hội họa|văn nghệ|thể thao|bóng đá|marathon|tốt nghiệp|tuyển sinh|đánh giá năng lực|điểm chuẩn|tuyển dụng|công chức|viên chức|tranh tài|ngày hội sáng tạo|bổ ích|hấp dẫn)'
+            -- 1. Tin tường thuật / cuộc thi ngoài giáo dục: loại thẳng.
+            LOWER(title) ~ '(đoạt giải|giành giải|trao giải|vinh danh|đạt giải|giải nhất|giải nhì|giải ba|giải tư|huy chương|vô địch|quán quân|chung kết|lộ diện|chân dung|gặp gỡ|thắng kiện|xuất sắc|thí sinh|công bố|hé lộ|dấu ấn|tôn vinh|toàn cảnh|nhìn lại|vì sao|hành trình|câu hỏi|đề thi|nữ sinh|nam sinh|cô giáo|cô gái|chàng trai|giáo sư|nữ tiến sĩ|ca sĩ|siêu mẫu|đường lên đỉnh|đội thi|tuần thi|tổng kết|kết quả|bế mạc|trao thưởng|giọng hát|ca hát|thi hát|hát hay|âm nhạc|nhiếp ảnh|thi ảnh|ảnh đẹp|giáng sinh|viết thư upu|hoa hậu|người đẹp|sắc đẹp|thời trang|khiêu vũ|nấu ăn|vẽ tranh|hội họa|văn nghệ|thể thao|bóng đá|marathon|tốt nghiệp|tuyển sinh|đánh giá năng lực|điểm chuẩn|tuyển dụng|công chức|viên chức|tranh tài|ngày hội sáng tạo|bổ ích|hấp dẫn|sáng tác|văn học|lý luận chính trị)'
+            -- 2. Thi trắc nghiệm tìm hiểu pháp luật/nghị quyết/công vụ: loại, trừ
+            --    khi tiêu đề nêu một cuộc thi kỹ thuật thật.
+            OR (
+                LOWER(title) ~ '(cuộc thi trực tuyến|thi trực tuyến|tìm hiểu pháp luật|tìm hiểu nghị quyết|nghị quyết|công vụ|kỹ năng số|công dân số|tiêu chuẩn hóa|năng suất chất lượng|đối ngoại nhân dân|vươn mình|tìm hiểu về)'
+                AND LOWER(title) !~ '(hackathon|lập trình|robotics|robot|stem|trí tuệ nhân tạo|data science|khoa học kỹ thuật)'
+            )
+            -- 3. "50 đội tham gia …" — con số + động từ tham gia = bài tường thuật.
+            OR (
+                LOWER(title) ~ '\d[\d.,]*\s*(đội|thí sinh|học sinh|sinh viên|bài thi|tác phẩm|trường)\s+(tham gia|tranh tài|dự thi|góp mặt)'
+                AND LOWER(title) !~ '(hackathon|lập trình|robotics|robot|stem|trí tuệ nhân tạo|data science|khoa học kỹ thuật)'
+            )
+            -- 4. Không có cụm mời tham gia nào → không phải tin mời dự thi.
             OR LOWER(title) !~ '(phát động|khởi động|khởi tranh|mời tham gia|mở đơn|đăng ký dự thi|nhận bài thi|bắt đầu nhận|tổ chức cuộc thi|sân chơi|dự thi)'
        )
        -- Giữ các cuộc thi curated trong `real_vn_data.HACKATHONS`: chúng cũng

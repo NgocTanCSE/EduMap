@@ -4514,6 +4514,17 @@ RSS không cần key** (`crawlers/news_sources.py::GOOGLE_NEWS_FEEDS`), lọc b�
   thêm `tranh tài` (động từ tường thuật: "2.000 học sinh tranh tài tại…"),
   `ngày hội sáng tạo`, `bổ ích`, `hấp dẫn`, `vẽ tranh`, `nấu ăn`, `hội họa`,
   `văn nghệ`, `thời trang`; `COMPETITION_CALL_PHRASES` bỏ `tranh tài`.
+- **Chặn thể loại "cuộc thi trực tuyến tìm hiểu":** sau khi crawl đêm, 15 ghim
+  hackathon gần hết là quiz trắc nghiệm tìm hiểu pháp luật/nghị quyết/công vụ/
+  tiêu chuẩn hóa — không có dự án nào để tham gia, và mỗi xã phường đăng lại cùng
+  một cuộc thi. Thêm `COMPETITION_QUIZ_PHRASES` (bị chặn trừ khi tiêu đề nêu một
+  cuộc thi kỹ thuật thật qua `COMPETITION_TECH_STRONG`), `COMPETITION_REPORT_RE`
+  (số + "tham gia/tranh tài" = tường thuật), và `sáng tác`/`văn học`/
+  `lý luận chính trị` vào `COMPETITION_AWARD_PHRASES`.
+- **Gộp bản đăng lại:** `competition_key()` bóc hậu tố toà soạn, lấy tên trong
+  ngoặc kép làm khoá; `competition_title()` lưu tiêu đề đã sạch vào
+  `hackathons.title` (khoá upsert) nên 6 trang xã đăng lại cùng một cuộc thi chỉ
+  tạo 1 dòng. Trước đây key theo URL → 6 ghim trùng.
 - **Bước 1O xoá nhầm cuộc thi curated:** marker `Nguồn chính thức:` cũng có trên
   5 dòng `real_vn_data.HACKATHONS`, mà danh sách cụm mời tham gia không khớp
   ("Techfest Vietnam 2026 — Hackathon & Demo Day" không có "phát động"). Bản đầu
@@ -4559,7 +4570,8 @@ category khớp tuyệt đối**, `items = stats.total = 1106`, `extra.job = 26 
 job`, `extra.hackathon = 1`; thời gian `stats` 0.13–0.35 s (lần đầu 2.2 s trên
 1 vCPU). Đổi tên bảng `hackathons` → `stats` vẫn 200. Chạy
 `cleanup_production.sql` trên DB mô phỏng: 96 job → **22**, 22 hackathon → **16**
-(xoá 6 tin tường thuật, giữ đủ 5 dòng curated).
+(xoá 6 tin tường thuật, giữ đủ 5 dòng curated); thêm 2 tin quiz/tường thuật → xoá
+đúng 2, 5 curated còn nguyên.
 
 ### 46.4 Chú giải ghim dẫn xuất từ `PIN_THEMES`
 

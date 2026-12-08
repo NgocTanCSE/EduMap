@@ -254,6 +254,37 @@ COMPETITION_AWARD_PHRASES = (
     # thay vì phải liệt kê từng môn (COMPETITION_NON_EDU_PHRASES chỉ loại từ
     # khoá môn học, "vẽ tranh"/"nấu ăn" ở dạng "cuộc thi vẽ tranh …").
     "vẽ tranh", "nấu ăn", "hội họa", "văn nghệ", "thời trang",
+    # Sáng tác văn học/nghệ thuật và thi lý luận chính trị: cuộc thi của người
+    # lớn/ngành, học sinh không có gì để đăng ký học (§26).
+    "sáng tác", "văn học", "lý luận chính trị",
+)
+
+# "50 đội tham gia Cuộc thi …", "2.000 học sinh tranh tài tại …": con số + động từ
+# tham gia là dấu hiệu **bài tường thuật** một cuộc thi đã chạy, không phải lời
+# mời đăng ký. Bắt theo mẫu thay vì liệt kê từng cụm.
+COMPETITION_REPORT_RE = re.compile(
+    r"\d[\d.,]*\s*(?:đội|thí sinh|học sinh|sinh viên|bài thi|tác phẩm|trường)\s+"
+    r"(?:tham gia|tranh tài|dự thi|góp mặt)",
+    re.IGNORECASE,
+)
+
+# "Cuộc thi trực tuyến" trong văn bản hành chính VN gần như luôn là **thi trắc
+# nghiệm tìm hiểu** (pháp luật, nghị quyết, công vụ, tiêu chuẩn hóa…): không có
+# sản phẩm/dự án nào để học sinh tham gia, và mỗi xã phường đăng lại cùng một
+# cuộc thi nên bản đồ ngập 6 ghim trùng nội dung (§26). Chỉ giữ khi tiêu đề nêu
+# rõ một cuộc thi kỹ thuật (hackathon, lập trình, robotics…) — xem `tech_strong`.
+COMPETITION_QUIZ_PHRASES = (
+    "cuộc thi trực tuyến", "thi trực tuyến", "tìm hiểu pháp luật",
+    "tìm hiểu nghị quyết", "nghị quyết", "công vụ", "kỹ năng số",
+    "công dân số", "tiêu chuẩn hóa", "năng suất chất lượng",
+    "đối ngoại nhân dân", "vươn mình", "tìm hiểu về",
+)
+
+# Tiêu đề nêu đúng một cuộc thi kỹ thuật → không áp `COMPETITION_QUIZ_PHRASES`
+# (một hackathon trực tuyến vẫn là cơ hội thật).
+COMPETITION_TECH_STRONG = (
+    "hackathon", "lập trình", "robotics", "robot", "stem",
+    "trí tuệ nhân tạo", "data science", "khoa học kỹ thuật",
 )
 
 # Địa danh thuộc "Thành phố Đồng Nai" (Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu).
@@ -505,6 +536,61 @@ def parse_feed(xml_text: str, source_id: str, source_name: str) -> List[Dict[str
     return items
 
 
+_TITLE_SUFFIX_RE = re.compile(r"\s+[-–—|]\s+[^-–—|]{2,60}$")
+_TITLE_NOISE_RE = re.compile(r"[^\w\s]", re.UNICODE)
+# Tên cuộc thi trong ngoặc kép — phần ổn định nhất của tiêu đề.
+_QUOTED_RE = re.compile(r"[\"“”„«»'‘’]([^\"“”„«»'‘’]{15,120})[\"“”„«»'‘’]")
+
+
+def competition_key(title: str) -> str:
+    """Collapse the same competition republished by several outlets into one key.
+
+    Google News lists the same announcement once per publisher ("… - Báo Đồng
+    Nai", "… - UBND phường Tân Phú"), and every ward reposts the provincial
+    notice verbatim. Keying pins by URL therefore drew 6 identical pins a few
+    hundred metres apart (§26). The key drops the trailing " - <publisher>",
+    punctuation and emoji, then collapses whitespace.
+    """
+    text = (title or "").strip()
+    # Nhiều bản lặp đăng kèm 2 hậu tố ("… - Báo Đồng Nai - 09/12"): bóc hai lần.
+    for _ in range(2):
+        stripped = _TITLE_SUFFIX_RE.sub("", text).strip()
+        if stripped and len(stripped) >= 20:
+            text = stripped
+    text = _TITLE_NOISE_RE.sub(" ", text.lower())
+    text = re.sub(r"\s+", " ", text).strip()
+    # Nếu có tên trong ngoặc kép thì dùng nó: "Đồng Nai tổ chức Cuộc thi trực
+    # tuyến “X”" và "PHÁT ĐỘNG CUỘC THI TRỰC TUYẾN “X”" là cùng một cuộc thi.
+    quoted = _QUOTED_RE.search(text)
+    if quoted:
+        return quoted.group(1).strip()
+    return text
+
+
+_TITLE_PREFIX_RE = re.compile(r"^\s*(?:\[[^\]]{1,30}\]|[^\w\s]{1,6})\s*", re.UNICODE)
+
+
+def competition_title(title: str) -> str:
+    """Display title for a competition pin: no publisher suffix, no emoji/noise.
+
+    Stored in `hackathons.title`, which is the unique key the crawler upserts on
+    — so the same announcement from six ward pages collapses into one row (§26).
+    """
+    text = competition_key(title)
+    # Giữ lại chữ hoa gốc: chỉ bóc hậu tố/tiền tố trên chuỗi đã chuẩn hoá.
+    original = (title or "").strip()
+    for _ in range(2):
+        stripped = _TITLE_SUFFIX_RE.sub("", original).strip()
+        if stripped and len(stripped) >= 20:
+            original = stripped
+    for _ in range(2):
+        cleaned = _TITLE_PREFIX_RE.sub("", original).strip()
+        if cleaned:
+            original = cleaned
+    original = re.sub(r"\s+", " ", original).strip()
+    return (original or text)[:255]
+
+
 def classify(title: str, summary: str = "") -> Optional[str]:
     """Map a headline (+ summary) to the feature bucket it belongs to.
 
@@ -545,11 +631,17 @@ def classify(title: str, summary: str = "") -> Optional[str]:
     local_place = province_place(title or "")
     if competition_kw or local_place:
         # Award coverage is news, not an open competition.
+        tech_strong = any(k in head for k in COMPETITION_TECH_STRONG)
         blocked = (
             any(k in head for k in COMPETITION_AWARD_PHRASES)
             # Thi hát / thi ảnh / thiết kế Giáng sinh / viết thư UPU… không phải
             # cuộc thi của bản đồ giáo dục.
             or any(k in head for k in COMPETITION_NON_EDU_PHRASES)
+            # Thi trắc nghiệm tìm hiểu pháp luật/nghị quyết/công vụ: không có
+            # dự án để tham gia, và mỗi xã đăng lại một bản (§26).
+            or (any(k in head for k in COMPETITION_QUIZ_PHRASES) and not tech_strong)
+            # "50 đội tham gia …" — tường thuật, không phải mời đăng ký.
+            or (bool(COMPETITION_REPORT_RE.search(head)) and not tech_strong)
         )
         # Phải có danh từ cuộc thi: "khởi động dự án xây trường" / "phát động
         # ủng hộ quỹ" có call phrase nhưng không phải cuộc thi.

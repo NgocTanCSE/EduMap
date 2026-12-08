@@ -11,7 +11,8 @@ from db_utils import (
 from crawl_scope import crawl_years, in_year_scope
 from news_sources import (
     NEWS_FEEDS, GOOGLE_NEWS_FEEDS, GNEWS_BASE, GNEWS_FRESH_WINDOW, province_place,
-    parse_feed, classify, matched_keywords, strip_html,
+    parse_feed, classify, matched_keywords, strip_html, competition_key,
+    competition_title,
 )
 from tavily_parse import clean_text, extract_deadline
 
@@ -129,7 +130,9 @@ def _hackathon_row(item: dict) -> dict:
     summary = clean_text(item.get("summary") or "")[:2500]
     content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
     return {
-        "title": item["title"][:255],
+        # Tiêu đề đã bóc hậu tố toà soạn/emoji: `title` là khoá upsert nên nhờ đó
+        # 6 trang xã đăng lại cùng một cuộc thi chỉ tạo 1 dòng (§26).
+        "title": competition_title(item["title"]),
         "description": content[:6000],
         "start_date": published,
         "end_date": published + datetime.timedelta(days=1),
@@ -242,7 +245,7 @@ def crawl():
                     if bucket == "competition" and province_place(
                         f"{item['title']} {item.get('summary') or ''}"
                     ):
-                        hackathons[item["url"]] = _hackathon_row(item)
+                        hackathons[competition_key(item["title"])] = _hackathon_row(item)
                     posts[item["url"]] = _post_row(item, bucket)
                     kept += 1
         per_feed_stats[feed["id"]] = {"scanned": scanned, "kept": kept}
@@ -301,7 +304,7 @@ def crawl():
                 kept += 1
             else:
                 if bucket == "competition":
-                    hackathons[item["url"]] = _hackathon_row(item)
+                    hackathons[competition_key(item["title"])] = _hackathon_row(item)
                 posts[item["url"]] = _post_row(item, bucket)
                 kept += 1
         print(f"  [news] [gnews] '{query[:45]}' → scanned={len(items)} kept={kept}")
