@@ -676,6 +676,48 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'backfill donation location_point: %', SQLERRM;
 END $$;
+
+-- 1O. Xoá tin **tường thuật** lọt vào bảng jobs/hackathons -------------------
+-- Google News trả cả bài báo *về* thị trường lao động / lễ trao giải, không chỉ
+-- tin mời nộp hồ sơ. Bản đồ vẽ chúng thành ghim "việc làm" và người dùng thấy
+-- một tin tức nằm trên bản đồ cơ hội (§26). Ở đây xoá những dòng do crawler tạo
+-- (description có "Nguồn chính thức:") mà tiêu đề là tin tường thuật; dữ liệu
+-- người dùng đăng và các dòng seed curated không có marker nên được giữ.
+-- `news_sources.classify()` đã chặn ở nguồn từ đợt này; phần này dọn dữ liệu cũ.
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM jobs
+     WHERE COALESCE(description, '') LIKE '%Nguồn chính thức:%'
+       AND (
+            LOWER(title) ~ '(nhu cầu|thị trường|đối thoại|tư vấn|giải quyết việc làm|khảo sát|sôi động|sôi nổi|khởi sắc|kết nối việc làm|ngày hội việc làm|sàn giao dịch|cơ hội việc làm|thực trạng|nhìn lại|bài học|bài toán|biên chế|quy định|hướng dẫn|chính sách|lừa đảo|hối lộ|khởi kiện|án phạt|bảo hiểm thất nghiệp|xuất khẩu lao động|kiểm kê|đề thi|được quyền|vì sao|dự kiến|tăng cường|tăng cao|biến mất|tạo việc làm|tăng tốc|thuê giáo viên)'
+            OR LOWER(title) !~ '(thông báo tuyển dụng|tuyển dụng viên chức|tuyển dụng lao động|tuyển dụng nhân sự|tuyển dụng nhân lực|tuyển dụng nhân viên|tuyển dụng giáo viên|tuyển dụng giảng viên|tuyển dụng cán bộ|tuyển dụng công chức|tuyển nhân viên|tuyển giáo viên|tuyển lao động|tuyển gấp|cần tuyển|đang tuyển|chiêu mộ|mời ứng tuyển|nhận hồ sơ)'
+       );
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'jobs: removed % news-report rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean news-report jobs: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    DELETE FROM hackathons
+     WHERE COALESCE(description, '') LIKE '%Nguồn chính thức:%'
+       AND (
+            LOWER(title) ~ '(đoạt giải|giành giải|trao giải|vinh danh|đạt giải|giải nhất|giải nhì|giải ba|giải tư|huy chương|vô địch|quán quân|chung kết|lộ diện|chân dung|gặp gỡ|thắng kiện|xuất sắc|thí sinh|công bố|hé lộ|dấu ấn|tôn vinh|toàn cảnh|nhìn lại|vì sao|hành trình|câu hỏi|đề thi|nữ sinh|nam sinh|cô giáo|cô gái|chàng trai|giáo sư|nữ tiến sĩ|ca sĩ|siêu mẫu|đường lên đỉnh|đội thi)'
+            OR LOWER(title) !~ '(phát động|khởi động|khởi tranh|mời tham gia|mở đơn|đăng ký dự thi|nhận bài thi|bắt đầu nhận|tổ chức cuộc thi|sân chơi|tranh tài|dự thi)'
+       )
+       -- Giữ 5 cuộc thi curated trong `real_vn_data.py` (không có marker nguồn,
+       -- nhưng vẫn kiểm tra cho chắc nếu ai đó thêm marker).
+       AND LOWER(title) NOT LIKE '%solution challenge%'
+       AND LOWER(title) NOT LIKE '%innovation challenge%';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'hackathons: removed % award-news rows', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean award-news hackathons: %', SQLERRM;
+END $$;
 """
 
 

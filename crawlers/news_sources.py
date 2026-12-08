@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html as _html
+import os
 import re
 import email.utils
 from datetime import datetime, timezone
@@ -84,26 +85,59 @@ NEWS_FEEDS: List[Dict[str, Any]] = [
 GNEWS_BASE = "https://news.google.com/rss/search?hl=vi&gl=VN&ceid=VN:vi&q="
 
 GOOGLE_NEWS_FEEDS: List[str] = [
-    "tuyển dụng Đồng Nai",
-    "việc làm Đồng Nai",
+    # Cổng thông tin tỉnh + báo địa phương: tin mời nộp hồ sơ thật, đúng địa bàn.
+    "site:dongnai.gov.vn tuyển dụng",
+    "site:baodongnai.com.vn tuyển dụng",
+    "thông báo tuyển dụng Đồng Nai",
+    "tuyển dụng lao động Đồng Nai",
+    "tuyển dụng viên chức Đồng Nai",
+    "tuyển dụng giáo viên Đồng Nai",
     "tuyển dụng Biên Hòa",
-    "tuyển dụng Bình Dương",
-    "việc làm Vũng Tàu",
-    "hackathon Đồng Nai",
-    "cuộc thi lập trình sinh viên Đồng Nai",
-    "cuộc thi khởi nghiệp Bình Dương",
-    "cuộc thi sáng tạo Vũng Tàu",
+    "tuyển dụng Long Thành",
+    "tuyển dụng lao động Bình Dương",
+    "tuyển dụng viên chức Bà Rịa Vũng Tàu",
+    "phát động cuộc thi Đồng Nai",
+    "hackathon Việt Nam 2026",
+    "khởi động cuộc thi khởi nghiệp",
 ]
+
+# Google News hỗ trợ toán tử `when:` (h/d/w/m) — dùng để chỉ lấy tin gần đây
+# thay vì cả kho lưu trữ. Tin cũ vẫn hữu ích nhưng không phải "tin mới".
+GNEWS_FRESH_WINDOW = os.getenv("NEWS_GNEWS_WINDOW", "60d")
 
 SCHOLARSHIP_KEYWORDS = (
     "học bổng", "miễn học phí", "quỹ học bổng", "trao học bổng",
     "cấp học bổng", "hỗ trợ học phí", "xét học bổng",
 )
 
+# Chỉ cuộc thi **học thuật / công nghệ / khởi nghiệp** — bản đồ giáo dục không
+# phải chỗ liệt kê thi hát, thi ảnh, thiết kế Giáng sinh.
+#
+# "ai " (trí tuệ nhân tạo) không thể để dạng chuỗi con: nó khớp trong
+# "Đồng N**ai**", "Hà N**ai**"… và biến mọi tin Đồng Nai thành cuộc thi AI.
+# Dùng regex có ranh giới từ cho riêng nó.
 COMPETITION_KEYWORDS = (
-    "cuộc thi", "hackathon", "olympic", "khởi nghiệp", "giải thưởng",
-    "trao giải", "vô địch", "chung kết", "robotics", "tranh biện",
-    "sáng tạo trẻ", "cuộc đua",
+    "hackathon", "olympic", "robotics", "robot", "stem", "khởi nghiệp",
+    "lập trình", "khoa học kỹ thuật", "khoa học, kỹ thuật", "công nghệ",
+    "trí tuệ nhân tạo", "data science", "tranh biện", "hùng biện",
+    "sáng tạo trẻ", "ý tưởng khởi nghiệp", "startup", "khoa học",
+)
+
+# "AI" / "AI" đứng riêng (không dính chữ khác).
+COMPETITION_AI_RE = re.compile(r"(?:^|[^\w])ai(?:$|[^\w])", re.IGNORECASE)
+
+# Cần động từ thể hiện cuộc thi **đang mở** — "khởi động dự án" hay "phát động
+# ủng hộ quỹ" không phải cuộc thi, nên phải có thêm một danh từ cuộc thi.
+COMPETITION_NOUNS = (
+    "cuộc thi", "hội thi", "kỳ thi", "hackathon", "challenge",
+    "olympic", "robotics", "giải thưởng",
+)
+
+COMPETITION_CALL_PHRASES = (
+    "phát động", "khởi động", "khởi tranh", "mời tham gia", "mở đơn",
+    "đăng ký dự thi", "nhận bài thi", "bắt đầu nhận", "tổ chức cuộc thi",
+    "sân chơi", "tranh tài", "dự thi", "tham gia cuộc thi",
+    "tham gia hội thi", "tham dự cuộc thi", "đang mở", "nhận đăng ký",
 )
 
 SPONSORSHIP_KEYWORDS = (
@@ -129,6 +163,42 @@ JOB_KEYWORDS = (
     "tuyển dụng", "việc làm", "cơ hội việc làm", "tuyển nhân viên",
     "tuyển giáo viên", "tuyển giảng viên", "thông tin tuyển dụng",
     "ngày hội việc làm", "kết nối việc làm",
+    # Không chứa "tuyển dụng" nhưng vẫn là tin mời nộp hồ sơ.
+    "cần tuyển", "đang tuyển", "chiêu mộ", "tuyển gấp",
+)
+
+# Cụm chỉ có trong **tin mời nộp hồ sơ** — một bài báo *về* thị trường lao động
+# hay một vụ án tuyển dụng cũng chứa "tuyển dụng", nên không đủ để ghim.
+JOB_OFFER_PHRASES = (
+    "thông báo tuyển dụng", "tuyển dụng viên chức", "tuyển dụng lao động",
+    "tuyển dụng nhân sự", "tuyển dụng nhân lực", "tuyển dụng nhân viên",
+    "tuyển dụng giáo viên", "tuyển dụng giảng viên", "tuyển dụng cán bộ",
+    "tuyển dụng công chức", "tuyển nhân viên", "tuyển giáo viên",
+    "tuyển lao động", "tuyển gấp", "cần tuyển", "đang tuyển", "chiêu mộ",
+    "mời ứng tuyển", "nhận hồ sơ",
+)
+
+# Cụm chỉ có trong tin **tường thuật** (thị trường, hội nghị, án, phân tích) —
+# thấy là loại, kể cả khi tiêu đề có "tuyển dụng".
+JOB_NEWS_PHRASES = (
+    "nhu cầu", "thị trường", "đối thoại", "tư vấn", "giải quyết việc làm",
+    "khảo sát", "sôi động", "sôi nổi", "khởi sắc", "kết nối việc làm",
+    "ngày hội việc làm", "sàn giao dịch", "cơ hội việc làm", "thực trạng",
+    "nhìn lại", "bài học", "bài toán", "biên chế", "quy định", "hướng dẫn",
+    "chính sách", "lừa đảo", "hối lộ", "khởi kiện", "án phạt",
+    "bảo hiểm thất nghiệp", "xuất khẩu lao động", "kiểm kê", "đề thi",
+    "được quyền", "vì sao", "dự kiến", "tăng cường", "tăng cao",
+    "biến mất", "tạo việc làm", "tăng tốc", "thuê giáo viên", "đua",
+)
+
+COMPETITION_AWARD_PHRASES = (
+    "đoạt giải", "giành giải", "trao giải", "vinh danh", "đạt giải",
+    "giải nhất", "giải nhì", "giải ba", "giải tư", "huy chương",
+    "vô địch", "quán quân", "chung kết", "lộ diện", "chân dung", "gặp gỡ",
+    "thắng kiện", "xuất sắc", "thí sinh", "công bố", "hé lộ", "dấu ấn",
+    "tôn vinh", "toàn cảnh", "nhìn lại", "vì sao", "hành trình", "câu hỏi",
+    "đề thi", "nữ sinh", "nam sinh", "cô giáo", "cô gái", "chàng trai",
+    "giáo sư", "nữ tiến sĩ", "ca sĩ", "siêu mẫu", "đường lên đỉnh", "đội thi",
 )
 
 # Địa danh thuộc "Thành phố Đồng Nai" (Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu).
@@ -383,10 +453,21 @@ def parse_feed(xml_text: str, source_id: str, source_name: str) -> List[Dict[str
 def classify(title: str, summary: str = "") -> Optional[str]:
     """Map a headline (+ summary) to the feature bucket it belongs to.
 
-    Matching is intentionally **title-first**: a summary mentions many things
-    (a school event, a policy, a sponsor), so matching on it alone would file
-    ordinary news as a scholarship/competition. The only summary-level signal
-    accepted is the literal phrase "học bổng", which is specific enough.
+    Matching is **title-first**: a summary mentions many things (a school event,
+    a policy, a sponsor) so matching on it alone would file ordinary news as a
+    scholarship/competition. The only summary-level signal accepted is the
+    literal phrase "học bổng".
+
+    `job` and `competition` are stricter than keyword matching, because a news
+    article *about* the labour market or an award ceremony contains the same
+    keywords as a real offer:
+
+    * `job` needs an offer phrase ("thông báo tuyển dụng", "cần tuyển", …) and
+      no news phrase ("thị trường", "nhu cầu", "đối thoại", …). Google News
+      returns many market reports; pinning those would put a "việc làm" pin on
+      an article that has no vacancy at all (§26).
+    * `competition` needs a call phrase ("phát động", "khởi động", …) and no
+      award phrase ("đoạt giải", "trao giải", …).
 
     Order matters: a scholarship headline often mentions the awarding
     competition, so scholarships are checked first.
@@ -397,13 +478,30 @@ def classify(title: str, summary: str = "") -> Optional[str]:
         return None
     if any(k in head for k in SCHOLARSHIP_KEYWORDS) or "học bổng" in body:
         return "scholarship"
-    if any(k in head for k in COMPETITION_KEYWORDS):
+    competition_kw = any(k in head for k in COMPETITION_KEYWORDS) or bool(
+        COMPETITION_AI_RE.search(head)
+    )
+    if competition_kw:
+        # Award coverage is news, not an open competition.
+        if any(k in head for k in COMPETITION_AWARD_PHRASES):
+            return None
+        # Phải có danh từ cuộc thi: "khởi động dự án xây trường" / "phát động
+        # ủng hộ quỹ" có call phrase nhưng không phải cuộc thi.
+        if not any(k in head for k in COMPETITION_NOUNS):
+            return None
+        if not any(k in head for k in COMPETITION_CALL_PHRASES):
+            return None
         return "competition"
     if any(k in head for k in SPONSORSHIP_KEYWORDS):
         return "sponsorship"
     if any(k in head for k in INTERNSHIP_KEYWORDS):
         return "internship"
     if any(k in head for k in JOB_KEYWORDS):
+        # Market reports / policy pieces carry the keyword but no vacancy.
+        if any(k in head for k in JOB_NEWS_PHRASES):
+            return None
+        if not any(k in head for k in JOB_OFFER_PHRASES):
+            return None
         return "job"
     if any(k in head for k in EVENT_KEYWORDS):
         return "event"

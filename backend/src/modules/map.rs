@@ -1137,6 +1137,19 @@ pub async fn get_featured_pins(
                 blurb.push_str(&salary);
             }
         }
+        // Ngày đăng: `jobs` không có `published_at`, crawler ghi `created_at`.
+        // Hiện ngày để người dùng biết tin còn mới hay không.
+        if let Some(created) = crate::db::opt_text(&row, "created_at") {
+            if let Some(day) = created.split(&[' ', 'T'][..]).next() {
+                if !day.is_empty() {
+                    if !blurb.is_empty() {
+                        blurb.push_str(" · ");
+                    }
+                    blurb.push_str("Đăng ngày ");
+                    blurb.push_str(day);
+                }
+            }
+        }
         pins.push(FeaturedPin {
             id: format!("job-{}", crate::db::text(&row, "id")),
             name: title,
@@ -1168,6 +1181,10 @@ pub async fn get_featured_pins(
             Some((name, lat, lng)) => (name, lat, lng),
             None => continue,
         };
+        // Ngày bắt đầu cuộc thi — cho biết sự kiện còn sắp diễn ra hay đã qua.
+        let start_day = crate::db::opt_text(&row, "start_date")
+            .and_then(|s| s.split(&[' ', 'T'][..]).next().map(|d| d.to_string()))
+            .filter(|d| !d.is_empty());
         let count = drawn_at
             .entry(((lat * 1e4) as i64, (lng * 1e4) as i64))
             .or_insert(0);
@@ -1176,13 +1193,21 @@ pub async fn get_featured_pins(
         if !bounds.includes(lat, lng) {
             continue;
         }
+        let mut desc = description.clone();
+        if let Some(day) = start_day {
+            if !desc.is_empty() {
+                desc.push_str(" · ");
+            }
+            desc.push_str("Khai mạc ");
+            desc.push_str(&day);
+        }
         pins.push(FeaturedPin {
             id: format!("hackathon-{}", crate::db::text(&row, "id")),
             name: title,
             category: "hackathon".to_string(),
             lat,
             lng,
-            description: if description.is_empty() { None } else { Some(description) },
+            description: if desc.is_empty() { None } else { Some(desc) },
             address: Some(anchor_display_name(place)),
             status: crate::db::opt_text(&row, "status"),
             is_verified: false,

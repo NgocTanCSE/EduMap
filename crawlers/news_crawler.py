@@ -10,7 +10,7 @@ from db_utils import (
 )
 from crawl_scope import crawl_years, in_year_scope
 from news_sources import (
-    NEWS_FEEDS, GOOGLE_NEWS_FEEDS, GNEWS_BASE, province_place,
+    NEWS_FEEDS, GOOGLE_NEWS_FEEDS, GNEWS_BASE, GNEWS_FRESH_WINDOW, province_place,
     parse_feed, classify, matched_keywords, strip_html,
 )
 from tavily_parse import clean_text, extract_deadline
@@ -19,8 +19,11 @@ MAX_PER_FEED = int(os.getenv("NEWS_MAX_PER_FEED", "80"))
 MAX_TOTAL = int(os.getenv("NEWS_MAX_TOTAL", "400"))
 OG_IMAGE_BUDGET = int(os.getenv("NEWS_OG_IMAGE_BUDGET", "40"))
 MAX_SCHOLARSHIPS = int(os.getenv("NEWS_MAX_SCHOLARSHIPS", "120"))
-MAX_GNEWS_QUERIES = int(os.getenv("NEWS_GNEWS_QUERIES", "9"))
+MAX_GNEWS_QUERIES = int(os.getenv("NEWS_GNEWS_QUERIES", "13"))
 MAX_GNEWS_PER_QUERY = int(os.getenv("NEWS_GNEWS_PER_QUERY", "60"))
+# Tin cũ hơn mốc này không được đưa vào bảng job/hackathon: người dùng mở bản đồ
+# cần cơ hội còn hiệu lực, không phải thông báo tuyển dụng của năm ngoái.
+FRESH_DAYS = int(os.getenv("NEWS_FRESH_DAYS", "120"))
 ENABLED_FEEDS = [
     s.strip().lower()
     for s in os.getenv("NEWS_FEEDS", "").split(",")
@@ -28,6 +31,7 @@ ENABLED_FEEDS = [
 ]
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
+FRESH_CUTOFF = NOW - datetime.timedelta(days=FRESH_DAYS)
 
 
 def _provenance(url: str, published) -> str:
@@ -149,11 +153,14 @@ def _job_row(item: dict) -> dict:
     published = item["published_at"]
     summary = clean_text(item.get("summary") or "")[:2500]
     content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
-    place = province_place(f"{item['title']} {summary}")
+    place = province_place(item["title"])
     return {
         "title": item["title"][:255],
         "description": content[:6000],
         "company_name": item.get("source_name") or item.get("source_id") or "Báo giáo dục",
+        # `_job_row` chỉ được gọi khi tiêu đề đã neo được vào tỉnh (xem `crawl`),
+        # nên "Việt Nam" ở đây chỉ là lưới an toàn — backend bỏ ghim nếu không
+        # xác định được địa danh thay vì bịa toạ độ (§26).
         "location": place or "Việt Nam",
         "location_scope": "dong_nai" if place else "vietnam",
         "job_type": "full_time",
@@ -238,7 +245,8 @@ def crawl():
 
     gnews_scanned = 0
     for query in GOOGLE_NEWS_FEEDS[:MAX_GNEWS_QUERIES]:
-        url = GNEWS_BASE + quote(query)
+        # `when:` giới hạn khoảng thời gian → ưu tiên tin mới thay vì cả lưu trữ.
+        url = GNEWS_BASE + quote(f"{query} when:{GNEWS_FRESH_WINDOW}")
         xml = fetch_html(session, url)
         if not xml:
             print(f"  [news] [gnews] unreachable: {query}")
@@ -254,9 +262,24 @@ def crawl():
             published = item.get("published_at")
             if published and not in_year_scope(published.date().isoformat()):
                 continue
+            if published and published < FRESH_CUTOFF:
+                continue
             bucket = classify(item["title"], item.get("summary") or "")
             if bucket is None:
                 continue
+            # Google News trả cả tin ngoài tỉnh cho query "… Đồng Nai". Job và
+            # cuộc thi phải neo được vào một địa danh trong tỉnh, nếu không thì
+            # bản đồ không có chỗ đặt ghim (§26) — bỏ ngay từ đây thay vì lưu
+            # rồi để backend lọc.
+            #
+            # Job neo theo **tiêu đề** (giống backend): summary của một bài ở
+            # Hà Nội có thể nhắc "chi nhánh Đồng Nai" và ghim sẽ nằm sai tỉnh.
+            if bucket == "job":
+                if not province_place(item["title"]):
+                    continue
+            elif bucket == "competition":
+                if not province_place(f"{item['title']} {item.get('summary') or ''}"):
+                    continue
             seen_urls.add(item["url"])
             if bucket == "scholarship":
                 if len(scholarships) < MAX_SCHOLARSHIPS:
