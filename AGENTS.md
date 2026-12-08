@@ -4623,3 +4623,53 @@ nhau: cafe và nhà hàng cùng `HomeIcon`, thư viện/lab/chợ cùng `text-pr
   từ 1 lần gọi.
 - Parse 3 file TS/TSX đã sửa OK; 0 import lucide thừa.
 - Runtime truth = host sau khi user deploy + dispatch `crawl-nightly`.
+
+## 47. Đợt sửa lỗi nghiệp vụ + UX toàn bộ trang (2026-12-09)
+
+Chủ repo: *"những site cũ chỉ bị ẩn đi thôi chứ vẫn nằm đó… tối ưu lại giao diện…
+nhiều site chức năng đang bị sai nghiệp vụ và logic UX cũng không đúng"*.
+Commit `fae989e` (38 file). Không đụng backend/BFF/API surface (§20).
+
+### 47.1 Lỗi nghiệp vụ thật đã sửa
+
+| Trang | Lỗi | Sửa |
+|---|---|---|
+| `/scholarships` | badge in `0 USD` cho **mọi** dòng (11 curated + crawler đều `value_amount = 0`), và ghi **USD** cho cột `DECIMAL(15,2)` tính bằng VNĐ | `> 0` → `VNĐ`, ngược lại "Theo thông báo" |
+| `/scholarships` | tab lọc `activeFilter === 'high'` dùng `>= 10000` → **loại sạch mọi dòng** (mọi giá trị thật là 0), tab luôn rỗng | đổi thành `value` + `hasValue()` = "Đã công bố giá trị" |
+| `/events`, `/hackathon` | import `Pagination` nhưng **không render** → chỉ 6 mục đầu truy cập được, phần còn lại vô hình | render + `useMemo` filter + reset trang khi đổi từ khoá |
+| `/hackathon` | hero **bịa** "Hackathon Mùa Hè 2026: AI & Education — Tổng giải thưởng 100.000.000 VNĐ" + 2 nút chết (Đăng ký ngay/Thể lệ); card ghi "Đăng ký theo đội (3-5 người)" không có trong dữ liệu | xoá cả 3 (§26) |
+| `/opportunities/[id]` | **không có nút đăng ký nào** dù API trả `url` (apply_url) → đọc xong không làm gì được | CTA "Xem trang chính thức" + hạn nộp; empty state khi thiếu link |
+| `/auth/forgot-password` | luôn hiện "Chúng tôi đã gửi hướng dẫn đến email" trong khi BE trả `mail_sent:false` (không có SMTP) | hiện đúng `message` của BE, màu warning, hiện `reset_token` khi dev |
+| `/auth/reset-password` | **không tồn tại** — token đặt lại không có chỗ dùng | trang mới: token + mật khẩu mới + nhập lại, validate, tự chuyển về login |
+| `/admin/analytics/heatmap` | toàn số **bịa** (`96.4%`, `18.5`), select/bộ lọc chết, orphan khỏi menu | viết lại dùng `/api/admin/analytics` thật (`adminService.getAnalytics`), thêm menu "Bản đồ mật độ" |
+| `/community` + `/community/post/[id]` | `like_post` **+1 vô điều kiện**, không có bảng `post_likes` → bấm 10 lần = 10 like | chặn like lặp theo phiên (`Set` / `liked`) + toast |
+| `/surveys` | badge luôn "ĐANG MỞ" bất kể `status` thật | render theo `status` (open/closed/khác) |
+| nhiều trang | render mã enum thô (`scholarship`, `open`, `upcoming`, `school`) | `src/lib/labels.ts` (`opportunityTypeLabel`/`statusLabel`/`roleLabel`/`materialTypeLabel`/`graphNodeLabel`) |
+| `/leaderboard` | "LEVEL 5" lẫn tiếng Anh | "Cấp 5" |
+
+### 47.2 UX / a11y
+
+- **`DetailPopup`**: thêm `role="dialog"` + `aria-modal`, **trap Tab** trong panel, focus vào nút Đóng khi mở, trả focus khi đóng, `scrollbar-thin` (thay `scrollbar-hide` — trước đây popup dài không có thanh cuộn nhìn thấy).
+- **6 modal tự viết** (`community`, `scholarships`, `school` ×2, `teacher`, `sponsor` ×2, `impact-match` ×2) không đóng được bằng **Esc** → hook dùng chung `src/hooks/useEscapeKey.ts` (Esc + khoá cuộn nền, đặt **trước** mọi `return` sớm).
+- **4 modal CRUD** không có `<form>` → phím **Enter không submit**; bọc `<form onSubmit>` + `Button type="submit"`.
+- **3 trang marketplace** thiếu `HubTabBar` (chỉ có `MarketplaceNav`) → thêm `HubTabBar hubId="map"`.
+- **3 trang lệch khung**: `/community` (`min-h-dvh`), `/language-bridge` (`px-3 py-5`), `/intl` (`min-h-dvh`) → cùng khung `px-4 py-6 sm:px-6 sm:py-8`.
+- `BottomNav` label 10px → **11px**; `HubTabBar` tab `text-muted-foreground/60` → `/80`; `StemTool` `text-[9px]` → `10px`.
+- Nút chết: `mentor/call` Chia sẻ (→ Web Share API/copy) + Cài đặt (→ mở chat); `donate/campaign/[id]` Chia sẻ (→ share) + Bình luận (→ anchor); `community/post/[id]` bỏ nút `More…` không có menu; `admin/roles` 3 nút chết (BE chỉ có GET/POST role) → thay bằng lối "Gán vai trò cho người dùng" + ghi chú trung thực.
+- Link hỏng `/auth` (404) ở forgot-password → `/auth/login`.
+- `Skeleton`/`aria-hidden` cho icon-only còn thiếu (`MessageCircle`, `PhoneOff`, `ArrowRightLeft`).
+
+### 47.3 Màu + copy phạm vi
+
+- 0 màu ngoài palette (trước: `sky/blue/slate/orange/yellow` ở `leaderboard`, `DataHunterTool`, `WifiTool`, `GreenTool`, `RoutingPanel`) → `info`/`warning`/`secondary`.
+- `py-0.25` (class không tồn tại) → `py-0.5` ở `RoutingPanel` ×4.
+- Copy sai: `layout.tsx` metadata + `feature-catalog.ts` ghi **"Biên Hòa"** / **"TP. Hồ Chí Minh"** trong khi bản đồ phủ **Thành phố Đồng Nai** (§43); `internships` fallback `'Biên Hòa, Đồng Nai'` → `'Đồng Nai'`; `impact-match` placeholder `Hà Nội` → `Biên Hòa, Đồng Nai`.
+- `/language-bridge` in mã thô `elementary`/`middle` → nhãn tiếng Việt từ `DIFFICULTY_OPTIONS`.
+
+### 47.4 Kiểm chứng
+
+- Parse: **40/40** file `.ts/.tsx` OK (typescript 5.x từ `ci-repro/node_modules`).
+- Type: `tsc --noEmit` trên **toàn bộ 406 file** frontend → **0 lỗi type thật** (chỉ `TS2307` do thiếu `next`/`lucide-react` trong môi trường tham chiếu; 22 lỗi `TS2769` **có sẵn** ở `app/api/**` do `RequestInit` của môi trường — không do đợt này).
+- CI thật (GitHub Actions run `48150898645`): `Frontend type check + build` **success** (`npx tsc --noEmit` + `npm run build`), `Backend cargo check + test` success.
+- Deploy (run `48150898573`): success; production `/api/health` 200, `/api/map/stats` == `/api/map/pois` (parity §46), `/api/admin/analytics` 200 khi có token admin (verify trên binary + PostGIS `eduF`; host trả 401/403 vì dev-login tạo `student` — đúng thiết kế §32).
+- Freelance note: chưa verify được bằng mắt trên Vercel host (deployment protection 302 về login); runtime truth = host sau khi chủ repo mở domain.

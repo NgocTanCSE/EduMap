@@ -84,7 +84,7 @@ export default function LeaderboardPage() {
                             {currentUser.fullName?.[0] || currentUser.email?.[0] || '?'}
                         </div>)}
                 </div>
-                <div className="absolute -bottom-2 -right-2 bg-secondary border border-border rounded-lg px-2 py-1 text-[10px] font-semibold text-foreground/70">LEVEL {progress.level}</div>
+                <div className="absolute -bottom-2 -right-2 bg-secondary border border-border rounded-lg px-2 py-1 text-[10px] font-semibold text-foreground/70">Cấp {progress.level}</div>
             </div>
 
             <div className="flex-1 space-y-4 w-full text-center md:text-left">

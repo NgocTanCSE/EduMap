@@ -5,6 +5,7 @@ import { careerService } from '../../../src/services/career.service';
 import { authService } from '../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { HubTabBar } from '@/components/hubs/HubTabBar';
+import { statusLabel } from "@/src/lib/labels";
 interface CareerPath {
     title: string;
     match_score: number;
@@ -112,7 +113,7 @@ export default function PredictiveCareerPage() {
                       </div>
                       <div>
                          <h3 className="text-xl font-bold">{path.title}</h3>
-                         <p className="text-xs text-muted-foreground/60">{path.status} • {path.explanation}</p>
+                         <p className="text-xs text-muted-foreground/60">{statusLabel(path.status)} • {path.explanation}</p>
                       </div>
                    </div>
                    <div className="flex items-center gap-8">

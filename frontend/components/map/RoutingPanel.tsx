@@ -289,7 +289,7 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
         </div>
 
         <button onClick={onSwap} disabled={!origin && !destination} className="mx-auto flex items-center justify-center text-muted-foreground/65 hover:text-foreground disabled:opacity-50">
-          <ArrowRightLeft className="w-5 h-5"/>
+          <ArrowRightLeft aria-hidden="true" className="w-5 h-5"/>
         </button>
 
         <div className="relative">

@@ -233,7 +233,7 @@ export default function VideoCallPage() {
             {isScreenSharing ? <MonitorOff className="w-6 h-6"/> : <Monitor className="w-6 h-6"/>}
           </button>
 
-          <button onClick={() => setShowChat(!showChat)} className={`p-4 rounded-lg border transition-all ${showChat ? 'bg-secondary border-foreground/30 text-foreground' : 'bg-card border-border text-foreground hover:bg-card'}`}>
+          <button onClick={() => setShowChat(!showChat)} aria-label="Bật/tắt trò chuyện" aria-pressed={showChat} className={`p-4 rounded-lg border transition-all ${showChat ? 'bg-secondary border-foreground/30 text-foreground' : 'bg-card border-border text-foreground hover:bg-card'}`}>
             <MessageCircle className="w-6 h-6"/>
           </button>
 
@@ -241,7 +241,7 @@ export default function VideoCallPage() {
             <Share2 className="w-6 h-6"/>
           </button>
 
-          <button onClick={endCall} className="mx-4 p-5 rounded-xl bg-destructive hover:bg-destructive text-destructive-foreground shadow-lg shadow-destructive/20 transition-all">
+          <button onClick={endCall} aria-label="Kết thúc cuộc gọi" className="mx-4 p-5 rounded-xl bg-destructive hover:bg-destructive text-destructive-foreground shadow-lg shadow-destructive/20 transition-all">
             <PhoneOff className="w-8 h-8"/>
           </button>
         </div>

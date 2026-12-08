@@ -132,7 +132,7 @@ export default function KnowledgeGraphPage() {
                 <div>
                   <span className="font-medium">{p.name}</span>
                   <span className="text-sm text-muted-foreground">
-                    {" "}· {p.type} · điểm số: {p.match_score}
+                    {" "}· {graphNodeLabel(p.type)} · điểm khớp: {p.match_score}
                   </span>
                   {p.description && (<p className="text-sm text-muted-foreground mt-1 line-clamp-2">
                       {p.description}
