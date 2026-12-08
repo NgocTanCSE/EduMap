@@ -4608,5 +4608,18 @@ nhau: cafe và nhà hàng cùng `HomeIcon`, thư viện/lab/chợ cùng `text-pr
   wifi 19, restaurant 10, bookstore 5, lab 5, convenience 2, market 0, other 0);
   `featured-pins` 73 ghim (stem 6 · green 4 · summer 5 · wifi 20 · donate 7 ·
   market 4 · job 26 · hackathon 1).
+- Verify sau deploy `4b89744` + crawl `48134214740`: `featured-pins` **72** ghim
+  (stem 6 · green 4 · summer 5 · wifi 20 · donate 7 · market 4 · **job 23** ·
+  **hackathon 1**); `stats.extra = {job 23, hackathon 1}` khớp số ghim job/hackathon
+  đang vẽ. `/api/hackathons` 13 dòng = **5 curated + 8 báo chí thật** (KHKT
+  2026-2027, MLAI Hackathon, Sea x OpenAI Codex, Robot Việt Nam, Vingroup, Viettel,
+  khởi nghiệp nông nghiệp, L'Oréal) — không còn quiz trực tuyến, không còn bản
+  trùng. Lớp Thư viện **21 ghim** (DNTU, Lạc Hồng, Đồng Nai, Tỉnh Đồng Nai, Bà Rịa,
+  Long Thành, Bà Rịa–Vũng Tàu, Long Khánh…), 0 toạ độ lỗi, 635 POI có `source_url`
+  trỏ OpenStreetMap.
+- **Lưu ý khi verify host:** trong lúc Render swap image (zero-downtime), vài request
+  đầu vẫn rơi vào instance **cũ** → `stats.total` 662 với `school 409`/`other 5`
+  (công thức SQL cũ). Đợi ~1 phút rồi gọi lại là số mới; đừng kết luận deploy hỏng
+  từ 1 lần gọi.
 - Parse 3 file TS/TSX đã sửa OK; 0 import lucide thừa.
 - Runtime truth = host sau khi user deploy + dispatch `crawl-nightly`.
