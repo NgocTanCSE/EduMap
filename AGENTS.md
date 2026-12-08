@@ -4733,6 +4733,11 @@ rồi `connect_with(options)`. Verify local: **15/15** request lặp + 32 reques
   `/api/map/stats`/`pois`/`featured-pins` 200.
 - CI `48158213931`: Frontend `tsc --noEmit` + `npm run build` success;
   Backend `cargo check` + test success. Deploy `48158213758` success.
+- Host soak sau khi Render thôi chạy instance cũ (`08a4c0e`): 30/30
+  `/api/community/posts` + 15/15 `/api/mentoring/mentors` 200; 20/20 endpoint công
+  khai 200 (`gamification/leaderboard` — `/api/leaderboard` không phải route của
+  app). Vài lỗi 500 ngay sau deploy là **instance cũ** trong lúc swap image, không
+  phải regression.
 - **Chưa sửa (backlog)**: `like_post` vẫn +1 vô điều kiện ở BE (chưa có bảng
   `post_likes`; FE đã chặn lặp theo phiên); `/events/[id]` + `/opportunities/[id]`
   không được listing link tới (listing dùng DetailPopup); `volunteer` mốc 50 giờ
