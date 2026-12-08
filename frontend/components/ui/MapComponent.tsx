@@ -239,39 +239,6 @@ function MapClickHandler({ onClick }: {
     }, [map, onClick]);
     return null;
 }
-function HubGeoJsonLayer({ data }: {
-    data: any;
-}) {
-    if (!data || !Array.isArray(data.features) || data.features.length === 0)
-        return null;
-    return (<GeoJSON data={data} pathOptions={{
-            color: '#0ea5e9',
-            weight: 3,
-            opacity: 0.95,
-            fillColor: '#0ea5e9',
-            fillOpacity: 0.14,
-        }} pointToLayer={(feature: any, latlng: L.LatLngExpression) => L.circleMarker(latlng, {
-            radius: 6,
-            color: '#0ea5e9',
-            fillColor: '#0ea5e9',
-            fillOpacity: 0.85,
-        })} onEachFeature={(feature: any, layer: L.Layer) => {
-            const props = (feature.properties || {}) as Record<string, any>;
-            const pointCount = props.point_count;
-            if (pointCount === undefined)
-                return;
-            const hubId = props.hub_id ?? '?';
-            const name = props.name || `Cụm giáo dục #${hubId}`;
-            const density = props.density_score;
-            const cats = (props.categories || []).join(', ');
-            const html = `
-          <div class="font-sans text-xs text-foreground">
-            <strong class="block text-info">${name}</strong>
-            <span class="block opacity-80">${pointCount} cơ sở giáo dục</span>${cats ? `<span class="block opacity-80 mt-0.5">${cats}</span>` : ''}${density !== undefined ? `<span class="block opacity-80 mt-0.5">Mật độ: ${density}%</span>` : ''}
-          </div>`;
-            layer.bindPopup(html);
-        }}/>);
-}
 
 /**
  * Vẽ ranh giới "Thành phố Đồng Nai" đậm, các tỉnh lân cận mờ + nhãn tên tỉnh.
@@ -352,7 +319,6 @@ interface InteractiveMapProps {
     }) => void;
     apiBaseUrl?: string;
     nearbyPoints?: any[];
-    geoJsonData?: any;
     featuredPins?: FeaturedPin[];
     onFeaturedPinClick?: (pin: FeaturedPin) => void;
     overlay?: React.ReactNode;
@@ -375,7 +341,7 @@ interface InteractiveMapProps {
     /** Khoá bản đồ trong vùng Đồng Nai (mặc định bật). */
     lockToDongNai?: boolean;
 }
-export default function InteractiveMap({ points = [], selectedPoint = null, onSelectPoint = () => { }, onMapClick = () => { }, showHeatmap = false, onBoundsChange, apiBaseUrl = '/api', nearbyPoints = [], geoJsonData = null, featuredPins = [], onFeaturedPinClick, overlay = null, activeToolId = null, visiblePinCategories, hiddenPinCategories: hiddenPinCategoriesProp = null, menuSlot = null, menuTab = null, onDirectionsOpen, directionsTarget = null, focusTarget = null, showDongNaiBoundary = true, lockToDongNai = true, }: InteractiveMapProps) {
+export default function InteractiveMap({ points = [], selectedPoint = null, onSelectPoint = () => { }, onMapClick = () => { }, showHeatmap = false, onBoundsChange, apiBaseUrl = '/api', nearbyPoints = [], featuredPins = [], onFeaturedPinClick, overlay = null, activeToolId = null, visiblePinCategories, hiddenPinCategories: hiddenPinCategoriesProp = null, menuSlot = null, menuTab = null, onDirectionsOpen, directionsTarget = null, focusTarget = null, showDongNaiBoundary = true, lockToDongNai = true, }: InteractiveMapProps) {
     const defaultCenter: [
         number,
         number
@@ -880,8 +846,6 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
                 return <RoutePolyline key={`saferoute-${idx}`} geometry={geom} color={color} weight={weight} opacity={opacity}/>;
             })
             : routeGeometry && <RoutePolyline geometry={routeGeometry}/>}
-
-        {geoJsonData && <HubGeoJsonLayer data={geoJsonData}/>}
 
         {showHeatmap ? (<HeatmapLayer points={heatmapPoints}/>) : (<MarkerClusterGroup chunkedLoading>
             {points

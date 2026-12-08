@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import MapMenu, { type MapMenuItem } from "@/components/map/MapMenu";
-import { Search, MapPin, Map as MapIcon, X, BrainCircuit, ThermometerSun, AlertCircle, Layers, Save, Info, Maximize, Minimize, GraduationCap, BookOpen, Wifi, Atom, Leaf, Mic, MicOff, Navigation, Home as HomeIcon, Sun, Heart, ShoppingCart, CloudRain, } from "lucide-react";
+import { Search, MapPin, Map as MapIcon, X, Layers, Save, Info, Maximize, Minimize, GraduationCap, BookOpen, Wifi, Atom, Leaf, Mic, MicOff, Navigation, Home as HomeIcon, Sun, Heart, ShoppingCart, CloudRain, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { authService } from "../../src/services/auth.service";
@@ -62,7 +62,7 @@ interface Location {
     lng: number;
 }
 import type { FeaturedPin } from "@/components/map/FeaturedPinsLayer";
-const FEATURED_LAYER_IDS = ["wifi", "green", "stem", "summer", "donate", "market"];
+const FEATURED_LAYER_IDS = ["wifi", "green", "stem", "summer", "donate", "market", "job", "hackathon"];
 const PIN_LAYER_IDS = ["climate", "learning-space"];
 const LAYER_ICONS: Record<string, {
     Icon: React.ComponentType<{
@@ -71,6 +71,7 @@ const LAYER_ICONS: Record<string, {
     color: string;
 }> = {
     poi: { Icon: GraduationCap, color: "text-accent" },
+    library: { Icon: BookOpen, color: "text-primary" },
     wifi: { Icon: Wifi, color: "text-warning" },
     green: { Icon: Leaf, color: "text-success" },
     stem: { Icon: Atom, color: "text-destructive" },
@@ -85,12 +86,15 @@ const LAYER_OPTIONS: Array<{
     label: string;
 }> = [
     { id: "poi", label: "Cơ sở giáo dục" },
+    { id: "library", label: "Thư viện" },
     { id: "wifi", label: "Trạm Wifi" },
     { id: "green", label: "Thử thách xanh" },
     { id: "stem", label: "Phòng Lab STEM" },
     { id: "summer", label: "Chiến dịch mùa hè" },
     { id: "donate", label: "Quyên góp" },
     { id: "market", label: "Chợ chia sẻ" },
+    { id: "job", label: "Việc làm" },
+    { id: "hackathon", label: "Hackathon / Cuộc thi" },
     { id: "learning-space", label: "Nơi học (AI)" },
     { id: "climate", label: "Rủi ro khí hậu" },
 ];
@@ -139,63 +143,6 @@ function CategoryChips({ categories, active, onSelect, }: {
         })}
     </div>);
 }
-function AiPanel({ open, onClose, analysis, loading }: {
-    open: boolean;
-    onClose: () => void;
-    analysis: any;
-    loading: boolean;
-}) {
-    if (!open)
-        return null;
-    return (<div className="fixed inset-y-0 right-0 z-drawer w-96 max-w-[95vw] bg-card border-l border-border flex flex-col">
-      <div className="flex items-center justify-between p-4 border-b border-border">
-        <h3 className="font-semibold text-foreground flex items-center gap-2">
-          <BrainCircuit className="w-5 h-5 text-primary"/> Phân tích khu vực AI
-        </h3>
-        <button onClick={onClose} className="p-1 rounded-lg hover:bg-muted text-muted-foreground">
-          <X className="w-4 h-4"/>
-        </button>
-      </div>
-      <div className="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-4">
-        {loading ? (<div className="space-y-2 text-sm text-muted-foreground">
-            <div className="h-4 bg-muted rounded animate-pulse"/>
-            <div className="h-3 bg-muted rounded animate-pulse w-5/6"/>
-            <div className="h-3 bg-muted rounded animate-pulse w-4/6"/>
-          </div>) : analysis ? (<>
-            {analysis.density_score !== null && analysis.density_score !== undefined && (<div className="flex items-center gap-2">
-                <ThermometerSun className="w-5 h-5 text-primary"/>
-                <span className="text-sm font-medium">
-                  Mật độ: <b className="text-foreground">{analysis.density_score}</b> địa điểm/km²
-                </span>
-              </div>)}
-            {analysis.stats?.total !== undefined && (<div className="flex flex-wrap gap-1.5 text-[11px]">
-                <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                  {analysis.stats.total} địa điểm trong dữ liệu
-                </span>
-                {analysis.stats.density_per_km2 !== null && analysis.stats.density_per_km2 !== undefined && (<span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
-                    {analysis.stats.density_per_km2} điểm/km²
-                  </span>)}
-                {Object.entries(analysis.stats.by_category || {}).slice(0, 5).map(([name, count]) => (<span key={name} className="rounded-full bg-primary/10 px-2 py-0.5 text-primary">
-                    {name}: {String(count)}
-                  </span>))}
-              </div>)}
-            {analysis.degraded && (<div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2 text-[11px] text-warning">
-                <AlertCircle className="w-3 h-3 mt-0.5 shrink-0"/>
-                <span>
-                  {analysis.reason || "Dữ liệu còn mỏng — chỉ hiển thị số liệu đếm được, không suy diễn thêm."}
-                </span>
-              </div>)}
-            {analysis.summary && (<p className="text-sm text-muted-foreground leading-relaxed">{analysis.summary}</p>)}
-            {analysis.recommendations && analysis.recommendations.length > 0 && (<div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase">Ghi nhận từ dữ liệu</p>
-                {analysis.recommendations.map((r: any, i: number) => (<div key={i} className="text-sm text-muted-foreground/70">• {r}</div>))}
-              </div>)}
-          </>) : (<p className="text-sm text-muted-foreground/60">
-            Nhấn "Phân tích AI" để xem số liệu đếm được trong khu vực đang xem.
-          </p>)}
-      </div>
-    </div>);
-}
 function ToolTab({ tool, isActive, onClick, count, }: {
     tool: MapTool;
     isActive: boolean;
@@ -230,7 +177,7 @@ export default function MapPage() {
     const [toolResults, setToolResults] = useState<Record<string, any>>({});
     const [toolLoading, setToolLoading] = useState<Record<string, boolean>>({});
     const [toolError, setToolError] = useState<Record<string, string | null>>({});
-    const [enabledLayers, setEnabledLayers] = useState<Set<string>>(new Set(["poi", "wifi", "green", "stem", "summer", "donate", "market"]));
+    const [enabledLayers, setEnabledLayers] = useState<Set<string>>(new Set(["poi", "library", "wifi", "green", "stem", "summer", "donate", "market", "job", "hackathon"]));
     const [showPinLegend, setShowPinLegend] = useState(false);
     const toggleLayer = useCallback((id: string) => {
         setEnabledLayers((prev) => {
@@ -339,17 +286,11 @@ export default function MapPage() {
     const [locations, setLocations] = useState<Location[]>([]);
     const [categories, setCategories] = useState<string[]>([]);
     const [categoriesLoaded, setCategoriesLoaded] = useState(false);
-    const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
-    const [mapStats, setMapStats] = useState<any>(null);
     const [searchTerm, setSearchTerm] = useState("");
     const [activeCategory, setActiveCategory] = useState("all");
     const [selectedLocation, setSelectedLocation] = useState<Location | null>(null);
     const [loading, setLoading] = useState(false);
     const [showHeatmap, setShowHeatmap] = useState(false);
-    const [showAiPanel, setShowAiPanel] = useState(false);
-    const [analyzing, setAnalyzing] = useState(false);
-    const [aiAnalysis, setAiAnalysis] = useState<any>(null);
-    const [geoJsonData, setGeoJsonData] = useState<any>(null);
     const [pinningCoord, setPinningCoord] = useState<{
         lat: number;
         lng: number;
@@ -367,7 +308,8 @@ export default function MapPage() {
     const visiblePinCategories = useMemo(() => new Set(Array.from(enabledLayers).filter((id) => FEATURED_LAYER_IDS.includes(id))), [enabledLayers]);
     const layerCounts = useMemo(() => {
         const counts: Record<string, number | string> = {
-            poi: locations.length,
+            poi: locations.filter((loc) => String(loc.category || "").toLowerCase() !== "library").length,
+            library: locations.filter((loc) => String(loc.category || "").toLowerCase() === "library").length,
             "learning-space": Array.isArray(toolResults["learning-space"]) ? toolResults["learning-space"].length : "—",
             climate: toolResults?.climate?.risk_ranking?.length ?? "—",
         };
@@ -376,6 +318,18 @@ export default function MapPage() {
         });
         return counts;
     }, [locations, featuredPins, toolResults]);
+    // "Thống kê khu vực" đếm từ chính dữ liệu đang vẽ: `/api/map/stats` đếm
+    // `locations.category_id` trong khi nhiều dòng OSM có category_id NULL (chỉ có
+    // description) — hai nguồn lệch nhau nên card ghi 5 trường trong khi bản đồ vẽ
+    // 681 ghim. Đếm từ `locations` thì luôn khớp và đúng nghĩa "khu vực đang xem".
+    const areaCounts = useMemo(() => {
+        const acc: Record<string, number> = {};
+        locations.forEach((loc) => {
+            const key = String(loc.category || "other").toLowerCase() || "other";
+            acc[key] = (acc[key] || 0) + 1;
+        });
+        return acc;
+    }, [locations]);
     const [fs, setFs] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
     const [voiceResults, setVoiceResults] = useState<any[]>([]);
@@ -410,20 +364,6 @@ export default function MapPage() {
             .slice(0, 12)
             .map((x) => x.p);
     }, [selectedLocation, locations]);
-    const fetchStats = useCallback(async () => {
-        try {
-            const res = await fetchWithRetry("/api/map/stats");
-            const json = await res.json();
-            const data = unwrapApiResponse<any>(json);
-            if (data?.categories) {
-                setCategoryCounts(data.categories);
-                setMapStats(data);
-            }
-        }
-        catch (err) {
-            logger.error("Failed to fetch map stats", err);
-        }
-    }, []);
     const fetchCategoriesOnce = useCallback(async () => {
         const CACHE_KEY = "map_categories";
         const CACHE_TTL = 5 * 60 * 1000;
@@ -511,52 +451,6 @@ export default function MapPage() {
             setLoading(false);
         }
     }, []);
-    const runAiAnalysis = useCallback(async () => {
-        setAnalyzing(true);
-        setAiAnalysis(null);
-        setGeoJsonData(null);
-        try {
-            const accessToken = authService.getAccessToken();
-            const bbox = viewport
-                ? {
-                    min_lat: viewport.minLat,
-                    max_lat: viewport.maxLat,
-                    min_lng: viewport.minLng,
-                    max_lng: viewport.maxLng,
-                }
-                : {};
-            const res = await fetchWithRetry("/api/map/ai-analysis", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-                },
-                body: JSON.stringify({ query: "Khu vực đang xem", ...bbox }),
-            });
-            if (!res.ok)
-                throw new Error(`AI analysis failed: ${res.status}`);
-            const json = await res.json();
-            const data = unwrapApiResponse<any>(json);
-            const analysis = data?.ai_analysis || data || {};
-            setAiAnalysis({
-                density_score: analysis.density_score ?? null,
-                summary: analysis.summary,
-                recommendations: analysis.recommendations || [],
-                degraded: !!data?.degraded,
-                reason: data?.reason || null,
-                stats: data?.stats || null,
-            });
-            const hubs = data?.hubs;
-            setGeoJsonData(hubs && hubs.type === "FeatureCollection" ? hubs : null);
-        }
-        catch (err) {
-            logger.error("AI analysis error", err);
-            toast.error("Phân tích AI thất bại");
-        }
-        finally {
-            setAnalyzing(false);
-        }
-    }, [viewport]);
     const startVoiceSearch = useCallback(() => {
         const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
         if (!SpeechRecognition) {
@@ -663,10 +557,9 @@ export default function MapPage() {
         }
     }, []);
     useEffect(() => {
-        fetchStats();
         fetchCategoriesOnce();
         fetchFeaturedPins();
-    }, [fetchStats, fetchCategoriesOnce, fetchFeaturedPins]);
+    }, [fetchCategoriesOnce, fetchFeaturedPins]);
     const handleCategoryChange = (c: string) => {
         setActiveCategory(c);
         setSelectedLocation(null);
@@ -703,6 +596,12 @@ export default function MapPage() {
             (loc.category || "").toLowerCase().includes(term) ||
             (loc.address || "").toLowerCase().includes(term));
     }), [locations, searchTerm]);
+    // Tách lớp "Thư viện" khỏi "Cơ sở giáo dục": 16 thư viện có ghim nhưng trước
+    // đây bị trộn trong lớp poi vì poi load toàn bộ POI (§44).
+    const visiblePoints = useMemo(() => filteredLocations.filter((loc) =>
+        (String(loc.category || "").toLowerCase() === "library")
+            ? enabledLayers.has("library")
+            : enabledLayers.has("poi")), [filteredLocations, enabledLayers]);
     const handleSavePin = async () => {
         if (!pinForm.name || !pinningCoord) {
             toast.warning("Vui lòng nhập tên địa điểm.");
@@ -808,11 +707,6 @@ export default function MapPage() {
         ],
         [
             { id: "pin-legend", label: showPinLegend ? "Đóng chú giải ghim" : "Chú giải ghim", icon: Layers, active: showPinLegend, onClick: () => setShowPinLegend(!showPinLegend) },
-            { id: "ai", label: "Phân tích AI", icon: BrainCircuit, active: showAiPanel, onClick: () => {
-                    handleToolChange("home");
-                    setShowAiPanel(true);
-                    void runAiAnalysis();
-                } },
             { id: "voice", label: isRecording ? "Dừng ghi âm" : "Tìm bằng giọng nói", icon: isRecording ? MicOff : Mic, active: isRecording, onClick: () => {
                     if (isRecording)
                         stopVoiceSearch();
@@ -829,7 +723,7 @@ export default function MapPage() {
     return (<div className="h-dvh w-full bg-background relative overflow-hidden">
       
       <main className="absolute inset-0 z-base">
-        <InteractiveMap points={hideBase || !isLayerOn("poi") ? [] : filteredLocations} selectedPoint={selectedLocation} onSelectPoint={setSelectedLocation} onMapClick={handleMapClick} showHeatmap={showHeatmap} onBoundsChange={handleBoundsChange} apiBaseUrl="/api" nearbyPoints={nearbyPois} geoJsonData={geoJsonData} featuredPins={featuredPins} onFeaturedPinClick={handleFeaturedPinClick} overlay={overlayNode} activeToolId={activeTool === "home" ? null : activeTool} visiblePinCategories={visiblePinCategories} hiddenPinCategories={hiddenPinCategories} menuSlot={directionsSlot} menuTab={menuTab} onDirectionsOpen={openDirections} directionsTarget={directionsTarget} focusTarget={focusTarget}/>
+        <InteractiveMap points={hideBase ? [] : visiblePoints} selectedPoint={selectedLocation} onSelectPoint={setSelectedLocation} onMapClick={handleMapClick} showHeatmap={showHeatmap} onBoundsChange={handleBoundsChange} apiBaseUrl="/api" nearbyPoints={nearbyPois} featuredPins={featuredPins} onFeaturedPinClick={handleFeaturedPinClick} overlay={overlayNode} activeToolId={activeTool === "home" ? null : activeTool} visiblePinCategories={visiblePinCategories} hiddenPinCategories={hiddenPinCategories} menuSlot={directionsSlot} menuTab={menuTab} onDirectionsOpen={openDirections} directionsTarget={directionsTarget} focusTarget={focusTarget}/>
       </main>
 
       {/* §43: phạm vi bản đồ = Thành phố Đồng Nai. Nhắc khi người dùng pan ra ngoài. */}
@@ -847,8 +741,8 @@ export default function MapPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
             <ToolTab tool={{
                 id: "home", label: "Tổng quan", longLabel: "Bản đồ chính",
-                icon: HomeIcon, description: "Duyệt POI, tìm kiếm, phân tích AI",
-                longDescription: "Duyệt địa điểm giáo dục, tìm kiếm, phân tích AI, tìm bằng giọng nói.",
+                icon: HomeIcon, description: "Duyệt POI, tìm kiếm, lớp ghim",
+                longDescription: "Duyệt địa điểm giáo dục, tìm kiếm, bật/tắt lớp ghim, tìm bằng giọng nói.",
                 authRequired: false, hideBaseLayers: false, tier: "core",
                 Panel: (() => null) as any, Overlay: (() => null) as any,
             } as MapTool} isActive={activeTool === "home"} onClick={() => handleToolChange("home")}/>
@@ -972,18 +866,25 @@ export default function MapPage() {
                   </div>
                 </div>)}
 
-              {mapStats && (<div className="p-3 rounded-xl bg-muted/10 border border-border">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-foreground mb-2">
+              <div className="p-3 rounded-xl bg-muted/10 border border-border">
+                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-foreground">
                     <Info className="w-3.5 h-3.5"/>
                     <span>Thống kê khu vực</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                    {Object.entries(categoryCounts).map(([k, v]) => (<div key={k} className="flex justify-between">
-                        <span className="capitalize text-muted-foreground/60">{k}</span>
-                        <b className="text-foreground">{v as number}</b>
-                      </div>))}
-                  </div>
-                </div>)}
+                  {locations.length === 0 ? (<p className="text-xs text-muted-foreground/60">
+                      Chưa có địa điểm trong khu vực đang xem
+                    </p>) : (<>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                      {Object.entries(areaCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => (<div key={k} className="flex justify-between">
+                          <span className="capitalize text-muted-foreground/60">{k}</span>
+                          <b className="text-foreground">{v}</b>
+                        </div>))}
+                    </div>
+                    <p className="mt-2 text-[10px] text-muted-foreground/55">
+                      {locations.length} địa điểm trong khu vực đang xem
+                    </p>
+                  </>)}
+                </div>
             </>) : activeToolDef ? (<activeToolDef.Panel {...toolPanelProps!}/>) : null}
             </div>
           </div>
@@ -1071,9 +972,6 @@ export default function MapPage() {
               </button>))}
           </div>
         </div>)}
-
-      
-      {showHomeControls && (<AiPanel open={showAiPanel} onClose={() => setShowAiPanel(false)} analysis={aiAnalysis} loading={analyzing}/>)}
 
       <VoiceSearchPopup open={showVoicePopup} onClose={() => setShowVoicePopup(false)} onResult={(text, intent) => {
             setVoiceTranscript(text);

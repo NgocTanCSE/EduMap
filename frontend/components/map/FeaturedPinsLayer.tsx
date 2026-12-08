@@ -46,6 +46,10 @@ function defaultBadge(pin: FeaturedPin): PinBadge | undefined {
             return undefined;
         case "market":
             return undefined;
+        case "job":
+            return undefined;
+        case "hackathon":
+            return undefined;
         case "stem":
             return pin.is_verified ? { type: "verified" } : { type: "new" };
         default:

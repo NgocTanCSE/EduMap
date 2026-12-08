@@ -1,4 +1,4 @@
-import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Coffee, UtensilsCrossed, Store, MapPin, Shield, Target, Construction, type LucideIcon, } from "lucide-react";
+import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Coffee, UtensilsCrossed, Store, MapPin, Shield, Target, Construction, Briefcase, Trophy, type LucideIcon, } from "lucide-react";
 export type PinShape = "poi" | "featured" | "analysis";
 export type PinSize = "sm" | "md" | "lg";
 export type BadgeType = "verified" | "new" | "progress" | "amount" | "none";
@@ -20,6 +20,8 @@ export const PIN_THEMES: Record<string, PinThemeDef> = {
     wifi: { color: "text-amber-400", icon: Wifi, shape: "featured", size: "md", badgeSlot: true },
     market: { color: "text-primary", icon: ShoppingCart, shape: "featured", size: "md", badgeSlot: true },
     donate: { color: "text-red-500", icon: Heart, shape: "featured", size: "md", badgeSlot: true },
+    job: { color: "text-teal-600", icon: Briefcase, shape: "featured", size: "md", badgeSlot: true },
+    hackathon: { color: "text-violet-500", icon: Trophy, shape: "featured", size: "md", badgeSlot: true },
     // Mỗi loại một icon + màu riêng — trước đây cafe/restaurant cùng HomeIcon và
     // library/lab/market cùng text-primary nên ghim trông lộn xộn (§44).
     university: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
@@ -59,6 +61,8 @@ export const PIN_LEGEND: PinLegendItem[] = [
     { category: "wifi", label: "Trạm Wifi", icon: Wifi, color: "text-amber-400", shape: "featured" },
     { category: "donate", label: "Quyên góp", icon: Heart, color: "text-red-500", shape: "featured" },
     { category: "market", label: "Chợ & trao đổi", icon: ShoppingCart, color: "text-primary", shape: "featured" },
+    { category: "job", label: "Việc làm", icon: Briefcase, color: "text-teal-600", shape: "featured" },
+    { category: "hackathon", label: "Hackathon / Cuộc thi", icon: Trophy, color: "text-violet-500", shape: "featured" },
 ];
 export const POI_LEGEND: PinLegendItem[] = [
     { category: "university", label: "Đại học / Cao đẳng", icon: GraduationCap, color: "text-accent", shape: "poi" },

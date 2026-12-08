@@ -34,6 +34,14 @@ const DB_SELECT_POIS_BY_BBOX: &str = r#"
     LIMIT 5000
 "#;
 
+/// Category-filtered `map_points`: `type_id` **or** the raw OSM type stored in
+/// `description` (`school`, `wifi_park`, …).
+///
+/// The old filter used `LOWER(description) LIKE '%wifi%'`, which matched every
+/// row whose *prose* mentions wifi (a café description "Quán/cafe có wifi — …"),
+/// so `?category=wifi` returned 54 pins while the unfiltered list only mapped 19
+/// to wifi (§44). Matching the exact trimmed OSM type against the same alias set
+/// `os_location_category` accepts keeps both branches on the same rows.
 const DB_SELECT_POIS_BY_TYPE_ID: &str = r#"
     SELECT id, name, description, type_id, address, city,
            ST_AsText(location) AS location, status, verified,
@@ -41,9 +49,7 @@ const DB_SELECT_POIS_BY_TYPE_ID: &str = r#"
            to_jsonb(map_points)->>'photos'     AS photos,
            to_jsonb(map_points)->>'source_url' AS source_url
     FROM map_points
-    WHERE (type_id = $1
-           OR LOWER(description) LIKE $2
-           OR LOWER(description) LIKE $3)
+    WHERE (type_id = $1 OR LOWER(TRIM(description)) = ANY($2))
     AND deleted_at IS NULL
     LIMIT 5000
 "#;
@@ -70,8 +76,8 @@ const DB_SELECT_LOCATIONS_BY_CATEGORY: &str = r#"
            to_jsonb(l)->>'source_url' AS source_url
     FROM locations l
     LEFT JOIN location_categories c ON c.id::text = l.category_id::text
-    WHERE l.category_id = ANY($1)
-      AND ST_Intersects(l.coordinates::geometry, ST_MakeEnvelope($2, $3, $4, $5, 4326))
+    WHERE (l.category_id = ANY($1) OR LOWER(TRIM(l.description)) = ANY($2))
+      AND ST_Intersects(l.coordinates::geometry, ST_MakeEnvelope($3, $4, $5, $6, 4326))
     LIMIT 5000
 "#;
 
@@ -137,6 +143,29 @@ const DB_SELECT_DONATION_CAMPAIGNS: &str = r#"
     FROM donation_campaigns WHERE location_point IS NOT NULL AND status = 'active' LIMIT 5000
 "#;
 
+/// Ghim "việc làm" — chỉ tin đang tuyển (`status='active'`). Bảng `jobs` chỉ có
+/// tên địa danh dạng text (không có lat/lng), nên toạ độ được suy ra bằng
+/// `province_anchor` (§26: không bịa toạ độ).
+const DB_SELECT_JOB_PINS: &str = r#"
+    SELECT id::text AS id, title, description, company_name, location, salary_range,
+           CAST(application_deadline AS TEXT) AS application_deadline,
+           CAST(created_at AS TEXT) AS created_at
+    FROM jobs
+    WHERE status = 'active'
+    ORDER BY created_at DESC
+    LIMIT 5000
+"#;
+
+/// Ghim "cuộc thi / hackathon" — bảng `hackathons` không có địa chỉ hay toạ độ,
+/// nên cũng neo theo địa danh nhắc trong tiêu đề/mô tả.
+const DB_SELECT_HACKATHON_PINS: &str = r#"
+    SELECT id::text AS id, title, description, status,
+           CAST(start_date AS TEXT) AS start_date, CAST(end_date AS TEXT) AS end_date
+    FROM hackathons
+    ORDER BY start_date DESC
+    LIMIT 5000
+"#;
+
 /// "Chợ chia sẻ" pins come from two tables: `shared_items` (community listings)
 /// and `resources` (Resource Exchange AI — sách/thiết bị/giờ tình nguyện). The
 /// map used to read only `shared_items`, which is intentionally empty (§6), so
@@ -156,15 +185,37 @@ const DB_SELECT_SHARED_ITEMS: &str = r#"
 "#;
 
 /// Đếm theo đúng nguồn mà bản đồ vẽ: `map_points` + `locations` (bảng crawl
-/// OSM), trừ phần trùng tên + gần nhau. Trước đây chỉ đếm `map_points` nên
-/// `map/stats` lệch hẳn với số ghim hiển thị (§42).
+/// OSM), trừ phần trùng tên + gần nhau.
+///
+/// `locations` phải suy `type_id` từ `category_id` **hoặc** `description` thô —
+/// phần lớn dòng OSM crawl có `category_id IS NULL` và chỉ mang loại trong
+/// `description` (`school`, `wifi_park`, …) đúng như `os_location_category`.
+/// Chỉ đếm `category_id` khiến `total` về 0 dù bản đồ vẫn vẽ hàng trăm ghim.
 const DB_SELECT_CATEGORIES_COUNTS: &str = r#"
     WITH mp AS (
         SELECT type_id, COUNT(*) AS c
         FROM map_points WHERE deleted_at IS NULL GROUP BY type_id
+    ), lo_raw AS (
+        SELECT CASE
+            WHEN l.category_id IS NOT NULL THEN l.category_id
+            WHEN d.d IN ('school','language_school','driving_school','college','kindergarten') THEN 2
+            WHEN d.d = 'university' THEN 1
+            WHEN d.d = 'library' THEN 3
+            WHEN d.d IN ('bookstore','books') THEN 4
+            WHEN d.d IN ('cafe','coffee') THEN 8
+            WHEN d.d IN ('restaurant','fast_food','food_court') THEN 9
+            WHEN d.d IN ('park','garden','playground') THEN 7
+            WHEN d.d IN ('marketplace','supermarket','market') THEN 10
+            WHEN d.d IN ('convenience','mall') THEN 11
+            WHEN d.d IN ('lab','laboratory') THEN 5
+            WHEN d.d LIKE 'wifi%' THEN 6
+            ELSE NULL
+        END AS type_id
+        FROM locations l
+        CROSS JOIN LATERAL (SELECT LOWER(TRIM(COALESCE(l.description,''))) AS d) AS d
     ), lo AS (
-        SELECT category_id AS type_id, COUNT(*) AS c
-        FROM locations WHERE category_id IS NOT NULL GROUP BY category_id
+        SELECT type_id, COUNT(*) AS c
+        FROM lo_raw WHERE type_id IS NOT NULL GROUP BY type_id
     ), dup AS (
         SELECT m.type_id, COUNT(*) AS c
         FROM map_points m
@@ -187,7 +238,9 @@ const DB_SELECT_CATEGORIES_COUNTS: &str = r#"
 (        COALESCE((SELECT c FROM mp WHERE type_id=8),0)  + COALESCE((SELECT c FROM lo WHERE type_id=8),0)  - COALESCE((SELECT c FROM dup WHERE type_id=8),0))::BIGINT AS cafes,
 (        COALESCE((SELECT c FROM mp WHERE type_id=9),0)  + COALESCE((SELECT c FROM lo WHERE type_id=9),0)  - COALESCE((SELECT c FROM dup WHERE type_id=9),0))::BIGINT AS restaurants,
 (        COALESCE((SELECT c FROM mp WHERE type_id=10),0) + COALESCE((SELECT c FROM lo WHERE type_id=10),0) - (COALESCE((SELECT c FROM dup WHERE type_id=10),0))::BIGINT)::BIGINT AS markets,
-(        COALESCE((SELECT c FROM mp WHERE type_id=11),0) + COALESCE((SELECT c FROM lo WHERE type_id=11),0) - (COALESCE((SELECT c FROM dup WHERE type_id=11),0))::BIGINT)::BIGINT AS convenience
+(        COALESCE((SELECT c FROM mp WHERE type_id=11),0) + COALESCE((SELECT c FROM lo WHERE type_id=11),0) - (COALESCE((SELECT c FROM dup WHERE type_id=11),0))::BIGINT)::BIGINT AS convenience,
+         (SELECT COUNT(*) FROM jobs WHERE status = 'active')::BIGINT AS jobs,
+         (SELECT COUNT(*) FROM hackathons)::BIGINT AS hackathons
 "#;
 
 const DB_INSERT_POI: &str = r#"
@@ -576,13 +629,15 @@ async fn list_pois(
     let mut rows: Vec<serde_json::Value> = Vec::new();
 
     if let Some(cat) = category {
-        // category filter on `map_points.type_id` (+ the description words
+        // category filter on `map_points.type_id` (+ the raw OSM type words
         // that describe the category)
+        let aliases = location_description_aliases(&cat);
         if let Some(type_id) = category_to_type_id(Some(&cat)) {
+            // `map_points.description` may hold the raw OSM type; match the same
+            // alias set the `locations` branch uses.
             if let Ok(result) = crate::db::query(DB_SELECT_POIS_BY_TYPE_ID)
                 .bind(&type_id)
-                .bind(&format!("%{}%", cat.to_lowercase()))
-                .bind(&format!("%{}%", map_point_alias(&Some(cat.clone())).to_lowercase()))
+                .bind(&aliases)
                 .fetch_all(pool.db())
                 .await
             {
@@ -592,9 +647,17 @@ async fn list_pois(
             }
         }
 
-        if let Some(loc_ids) = category_to_location_ids(Some(&cat)) {
+        // locations: `category_id` OR the raw OSM description alias. Most OSM
+        // rows have `category_id IS NULL` and only carry the type in
+        // `description` (`school`, `wifi_park`, …), so filtering on category_id
+        // alone returned fewer pins than the unfiltered list (§44).
+        let loc_ids: Vec<i32> = category_to_location_ids(Some(&cat))
+            .map(|ids| ids.to_vec())
+            .unwrap_or_default();
+        if !aliases.is_empty() || !loc_ids.is_empty() {
             if let Ok(result) = crate::db::query(DB_SELECT_LOCATIONS_BY_CATEGORY)
-                .bind(loc_ids.to_vec())
+                .bind(loc_ids)
+                .bind(&aliases)
                 .bind(&bounds.min_lng.unwrap_or(-90.0))
                 .bind(&bounds.min_lat.unwrap_or(-90.0))
                 .bind(&bounds.max_lng.unwrap_or(180.0))
@@ -1024,6 +1087,112 @@ pub async fn get_featured_pins(
         });
     }
 
+    // 7. job listings — bảng `jobs` không có toạ độ, nên neo theo địa danh.
+    // CHỈ đọc `location` rồi `title`: `description` bị loại có chủ ý (một tin ở
+    // Hà Nội có thể nhắc "chi nhánh Đồng Nai" trong mô tả → ghim sẽ nằm sai
+    // tỉnh). Không xác định được địa danh → bỏ dòng (§26).
+    let mut drawn_at: std::collections::HashMap<(i64, i64), usize> =
+        std::collections::HashMap::new();
+    for row in crate::db::query(DB_SELECT_JOB_PINS)
+        .fetch_all(pool.db())
+        .await
+        .map_err(AppError::from)?
+    {
+        let title = crate::db::text(&row, "title");
+        let company = crate::db::opt_text(&row, "company_name").unwrap_or_default();
+        let location = crate::db::opt_text(&row, "location").unwrap_or_default();
+        let (place, lat, lng) = match province_anchor_named(&location) {
+            Some((name, lat, lng)) => (name, lat, lng),
+            None => match province_anchor_named(&title) {
+                Some((name, lat, lng)) => (name, lat, lng),
+                None => continue,
+            },
+        };
+        // Nhiều tin cùng một địa danh sẽ neo vào CÙNG toạ độ và chồng khít lên
+        // nhau (Biên Hòa và Đồng Nai thậm chí dùng chung một điểm). Đếm theo
+        // TOẠ ĐỘ chứ không theo tên, rồi rải bằng vòng xoắn ốc ~200 m/bước.
+        let count = drawn_at
+            .entry(((lat * 1e4) as i64, (lng * 1e4) as i64))
+            .or_insert(0);
+        let (lat, lng) = spiral_offset(lat, lng, *count);
+        *count += 1;
+        if !bounds.includes(lat, lng) {
+            continue;
+        }
+        let mut blurb = String::new();
+        if !company.is_empty() {
+            blurb.push_str(&company);
+        }
+        if !location.is_empty() {
+            if !blurb.is_empty() {
+                blurb.push_str(" · ");
+            }
+            blurb.push_str(&location);
+        }
+        if let Some(salary) = crate::db::opt_text(&row, "salary_range") {
+            if !salary.is_empty() {
+                if !blurb.is_empty() {
+                    blurb.push_str(" · ");
+                }
+                blurb.push_str(&salary);
+            }
+        }
+        pins.push(FeaturedPin {
+            id: format!("job-{}", crate::db::text(&row, "id")),
+            name: title,
+            category: "job".to_string(),
+            lat,
+            lng,
+            description: if blurb.is_empty() { None } else { Some(blurb) },
+            address: Some(anchor_display_name(place)),
+            status: Some("active".to_string()),
+            is_verified: false,
+            target_amount: None,
+            current_amount: None,
+            points: None,
+            feature_link: feature_link_for("job").to_string(),
+        });
+    }
+
+    // 8. hackathons / cuộc thi — cùng quy tắc neo địa danh như job (dùng chung
+    // `drawn_at` để các ghim ở cùng toạ độ không chồng lên ghim của lớp job).
+    for row in crate::db::query(DB_SELECT_HACKATHON_PINS)
+        .fetch_all(pool.db())
+        .await
+        .map_err(AppError::from)?
+    {
+        let title = crate::db::text(&row, "title");
+        let description = crate::db::opt_text(&row, "description").unwrap_or_default();
+        let blob = format!("{} {}", title, description);
+        let (place, lat, lng) = match province_anchor_named(&blob) {
+            Some((name, lat, lng)) => (name, lat, lng),
+            None => continue,
+        };
+        let count = drawn_at
+            .entry(((lat * 1e4) as i64, (lng * 1e4) as i64))
+            .or_insert(0);
+        let (lat, lng) = spiral_offset(lat, lng, *count);
+        *count += 1;
+        if !bounds.includes(lat, lng) {
+            continue;
+        }
+        pins.push(FeaturedPin {
+            id: format!("hackathon-{}", crate::db::text(&row, "id")),
+            name: title,
+            category: "hackathon".to_string(),
+            lat,
+            lng,
+            description: if description.is_empty() { None } else { Some(description) },
+            address: Some(anchor_display_name(place)),
+            status: crate::db::opt_text(&row, "status"),
+            is_verified: false,
+            target_amount: None,
+            current_amount: None,
+            points: None,
+            feature_link: feature_link_for("hackathon").to_string(),
+        });
+    }
+
     Ok(Json(ApiResponse::<Vec<FeaturedPin>>::ok(pins)))
 }
 
@@ -1041,6 +1210,9 @@ pub async fn get_stats(
         .map_err(AppError::from)?;
 
     let stats = crate::db::int(&row, "total");
+    // job/hackathon là tin **toàn quốc**, không phải POI trong tỉnh: chỉ một phần
+    // được ghim lên bản đồ (những tin nhắc địa danh trong tỉnh), nên đếm riêng
+    // và KHÔNG cộng vào `total` (total = số ghim thật trên bản đồ).
     let categories = serde_json::json!({
         "university": crate::db::int(&row, "universities"),
         "school": crate::db::int(&row, "schools"),
@@ -1053,6 +1225,8 @@ pub async fn get_stats(
         "restaurant": crate::db::int(&row, "restaurants"),
         "market": crate::db::int(&row, "markets"),
         "convenience": crate::db::int(&row, "convenience"),
+        "job": crate::db::int(&row, "jobs"),
+        "hackathon": crate::db::int(&row, "hackathons"),
     });
 
     Ok(Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
@@ -1477,6 +1651,38 @@ fn category_to_location_ids(category: Option<&str>) -> Option<&'static [i32]> {
     }
 }
 
+/// Các giá trị `locations.description` (kiểu OSM) ánh xạ về `category`.
+///
+/// `locations` crawl từ OSM phần lớn có `category_id` NULL và chỉ có
+/// `description` thô (`school`, `wifi_park`, …); nhánh lọc category trước đây
+/// chỉ đọc `category_id` nên trả thiếu ghim so với danh sách đầy đủ (§44).
+/// Danh sách phải khớp 1-1 với `os_location_category`; hàm đó nhận mọi chuỗi
+/// bắt đầu bằng `wifi` (`_ if raw.starts_with("wifi")`) nên các biến thể
+/// `wifi_*` phải có mặt ở đây.
+fn location_description_aliases(category: &str) -> Vec<String> {
+    let cats: &[&str] = match category {
+        "school" => &["school", "language_school", "driving_school", "college", "kindergarten"],
+        // `map_points` legacy rows use `college` for a university, while OSM
+        // `locations` use `university`.
+        "university" => &["university", "college"],
+        "library" => &["library"],
+        "bookstore" => &["bookstore", "books"],
+        "lab" => &["lab", "laboratory"],
+        "wifi" => &[
+            "wifi", "wifi_park", "wifi_library", "wifi_cafe", "wifi_mall",
+            "wifi_transport", "wifi_health", "wifi_industrial", "wifi_residential",
+            "wifi_community", "wifi_education", "wifi_provincial_library", "wifi_hotspot",
+        ],
+        "green" | "park" => &["park", "garden", "playground", "green"],
+        "cafe" => &["cafe", "coffee"],
+        "restaurant" => &["restaurant", "fast_food", "food_court"],
+        "market" => &["marketplace", "supermarket", "market"],
+        "convenience" => &["convenience", "mall"],
+        _ => &[],
+    };
+    cats.iter().map(|s| s.to_string()).collect()
+}
+
 fn category_to_type_id(category: Option<&str>) -> Option<i64> {
     match category {
         Some("university") => Some(1),
@@ -1511,13 +1717,6 @@ fn type_id_to_category(type_id: i64) -> String {
     }
 }
 
-fn map_point_alias(category: &Option<String>) -> String {
-    match category.as_ref().map(|s| s.as_str()) {
-        Some("green") | Some("park") => "park".to_string(),
-        Some("university") => "college".to_string(),
-        _ => "other".to_string(),
-    }
-}
 
 /// Server-side POI dedupe (mirrors the old `deduplicatePois`).
 fn deduplicate_pois(rows: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
@@ -1896,8 +2095,218 @@ fn feature_link_for(category: &str) -> &'static str {
         "wifi" => "/map?tool=wifi",
         "donate" => "/map?tool=donate",
         "market" => "/map?tool=market",
+        "job" => "/career/jobs",
+        "hackathon" => "/hackathon",
         _ => "/map",
     }
+}
+
+/// Địa danh "Thành phố Đồng Nai" dùng để neo ghim cho các bảng chỉ có tên địa
+/// danh dạng text (`jobs`, `hackathons`) — không có cột toạ độ.
+///
+/// Chính sách dữ liệu §26 cấm bịa toạ độ: chỉ tin thật sự nhắc một địa danh
+/// trong vùng mới được ghim, tại đúng địa danh đó.
+///
+/// Địa danh cấp huyện/xã/phường trong tỉnh. Chỉ dạng CÓ DẤU: bản không dấu
+/// khớp nhầm hàng loạt ("di an" ↔ "đi ăn", "dat do" ↔ "đạt độ").
+/// Sắp từ cụ thể → chung; hàm trả match ĐẦU TIÊN.
+const PROVINCE_DISTRICTS: &[(&str, f64, f64)] = &[
+    ("biên hòa", 10.9574, 106.8427),
+    ("biên hoà", 10.9574, 106.8427),
+    ("long khánh", 10.9312, 107.2432),
+    ("long thành", 10.7919, 106.9457),
+    ("nhơn trạch", 10.7010, 106.8862),
+    ("trảng bom", 10.9530, 107.0050),
+    ("xuân lộc", 10.9300, 107.3900),
+    ("vĩnh cửu", 11.0944, 107.0388),
+    ("định quán", 11.1400, 107.3600),
+    ("tân phú", 11.2600, 107.4300),
+    ("cẩm mỹ", 10.7800, 107.2200),
+    ("thống nhất", 10.9400, 107.1500),
+    ("thủ dầu một", 10.9800, 106.6520),
+    ("dĩ an", 10.9060, 106.7700),
+    ("thuận an", 10.9500, 106.7000),
+    ("bến cát", 11.1300, 106.6000),
+    ("tân uyên", 11.0700, 106.7700),
+    ("bàu bàng", 11.2700, 106.6200),
+    ("dầu tiếng", 11.3200, 106.4000),
+    ("phú giáo", 11.3000, 106.7500),
+    ("vũng tàu", 10.3460, 107.0843),
+    ("bà rịa", 10.4963, 107.1685),
+    ("phú mỹ", 10.5700, 107.1000),
+    ("long điền", 10.4600, 107.2000),
+    ("đất đỏ", 10.4900, 107.2900),
+    ("xuyên mộc", 10.5500, 107.4000),
+    ("châu đức", 10.6200, 107.2500),
+    ("côn đảo", 8.6830, 106.6080),
+];
+
+/// Tên 3 tỉnh cũ gộp thành Thành phố Đồng Nai — mức khớp cuối cùng.
+const PROVINCE_REGIONS: &[(&str, f64, f64)] = &[
+    ("đồng nai", 10.9574, 106.8427),
+    ("bình dương", 10.9800, 106.6520),
+    ("bà rịa - vũng tàu", 10.4963, 107.1685),
+    ("bà rịa – vũng tàu", 10.4963, 107.1685),
+];
+
+/// Tỉnh/thành khác: nếu bài chỉ nhắc tới những nơi này thì địa danh cấp huyện
+/// trùng tên (quận Tân Phú, Phú Mỹ…) không được coi là trong tỉnh.
+const COMPETING_PROVINCES: &[&str] = &[
+    "hồ chí minh",
+    "tp. hcm",
+    "tp.hcm",
+    "tp hcm",
+    "tphcm",
+    "sài gòn",
+    "hà nội",
+    "đà nẵng",
+    "cần thơ",
+    "hải phòng",
+    "nghệ an",
+    "thanh hóa",
+    "quảng ninh",
+    "bắc ninh",
+    "hưng yên",
+    "thái bình",
+    "quảng ngãi",
+];
+
+/// Địa danh có bị gắn tiền tố "quận"/"q." không.
+///
+/// "Quận" chỉ tồn tại ở TP.HCM (tỉnh dùng huyện / thành phố / thị xã / phường /
+/// xã), nên "quận Tân Phú" là bằng chứng **chống lại** việc neo vào tỉnh.
+fn has_urban_prefix(haystack: &str, needle: &str) -> bool {
+    let Some(pos) = haystack.find(needle) else {
+        return false;
+    };
+    let tail: String = haystack[..pos].chars().rev().take(8).collect();
+    let tail: String = tail.chars().rev().collect();
+    let tail = tail.trim_end();
+    tail.ends_with("quận") || tail.ends_with("q.")
+}
+
+/// Rải các ghim trùng toạ độ ra quanh tâm theo vòng xoắn ốc.
+///
+/// Nhiều tin (job/hackathon) cùng neo vào một địa danh → cùng toạ độ → các marker
+/// chồng khít, chỉ thấy 1 ghim dù có 57 tin. Mỗi bước ~0,0018° (~200 m) theo
+/// vòng xoắn ốc, `seq = 0` trả đúng toạ độ gốc.
+fn spiral_offset(lat: f64, lng: f64, seq: usize) -> (f64, f64) {
+    if seq == 0 {
+        return (lat, lng);
+    }
+    const STEP_DEG: f64 = 0.0018; // ~200 m
+    const PER_RING: usize = 8;
+    let ring = ((seq + PER_RING - 1) / PER_RING) as f64;
+    let idx = ((seq - 1) % PER_RING) as f64;
+    let angle = idx * (std::f64::consts::TAU / PER_RING as f64);
+    let radius = ring * STEP_DEG;
+    // Kinh độ co lại theo vĩ độ (cos φ) để vòng tròn không bị dẹt.
+    let lng_scale = lat.to_radians().cos().max(0.2);
+    (
+        lat + radius * angle.sin(),
+        lng + (radius * angle.cos()) / lng_scale,
+    )
+}
+
+/// `haystack` chứa `needle` như một từ trọn vẹn (không dính chữ liền kề).
+fn contains_word(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    let mut start = 0usize;
+    while let Some(pos) = haystack[start..].find(needle) {
+        let abs = start + pos;
+        let before_ok = haystack[..abs]
+            .chars()
+            .next_back()
+            .map_or(true, |c| !c.is_alphanumeric());
+        let after = abs + needle.len();
+        let after_ok = haystack[after..]
+            .chars()
+            .next()
+            .map_or(true, |c| !c.is_alphanumeric());
+        if before_ok && after_ok {
+            return true;
+        }
+        start = abs + haystack[abs..].chars().next().map(|c| c.len_utf8()).unwrap_or(1);
+    }
+    false
+}
+
+/// Tìm địa danh trong vùng được nhắc trong `text` (trả match ĐẦU TIÊN).
+///
+/// Trả cả tên địa danh để caller dùng làm `address` — nhờ vậy nhãn địa chỉ
+/// luôn khớp đúng chỗ ghim đang đứng (vd. "Biên Hòa"), thay vì hiển thị
+/// "Việt Nam"/"Quốc tế".
+///
+/// Chỉ nhận khi bằng chứng đủ chắc: địa danh cấp huyện phải đi kèm tên tỉnh,
+/// hoặc bài không nhắc tỉnh/thành nào khác — tránh neo tin TP.HCM/Hà Nội vào
+/// huyện trùng tên trong tỉnh (quận Tân Phú, Phú Mỹ…). Không xác định được thì
+/// bỏ tin, **không** bịa toạ độ (§26).
+fn province_anchor_named(text: &str) -> Option<(&'static str, f64, f64)> {
+    let low = text.to_lowercase();
+    // "Phú Mỹ Hưng" là khu đô thị TP.HCM — che đi để không khớp "Phú Mỹ".
+    let low = low.replace("phú mỹ hưng", " ");
+
+    let province_stated = PROVINCE_REGIONS
+        .iter()
+        .any(|(needle, _, _)| contains_word(&low, needle));
+    let competing = !province_stated
+        && COMPETING_PROVINCES.iter().any(|p| contains_word(&low, p));
+
+    if !competing {
+        // Tên tỉnh viết đầy đủ ("Bà Rịa - Vũng Tàu") phải thắng các huyện
+        // thành phần ("Vũng Tàu", "Bà Rịa") — nếu không ghim sẽ lệch sang
+        // thành phố Vũng Tàu thay vì tâm tỉnh.
+        if let Some(found) = PROVINCE_REGIONS
+            .iter()
+            .find(|(name, _, _)| name.contains('-') && contains_word(&low, name))
+        {
+            return Some((found.0, found.1, found.2));
+        }
+        for (name, lat, lng) in PROVINCE_DISTRICTS {
+            if !contains_word(&low, name) {
+                continue;
+            }
+            // "quận Tân Phú" là TP.HCM — "quận" không có trong tỉnh.
+            if has_urban_prefix(&low, name) {
+                continue;
+            }
+            // "thống nhất" / "thủ dầu một" trùng cụm thường ("phương án thống
+            // nhất"…) → chỉ nhận khi viết hoa đúng tên riêng.
+            if *name == "thống nhất"
+                && !text.contains("Thống Nhất")
+                && !text.contains("THỐNG NHẤT")
+            {
+                continue;
+            }
+            return Some((name, *lat, *lng));
+        }
+    }
+
+    PROVINCE_REGIONS
+        .iter()
+        .find(|(needle, _, _)| contains_word(&low, needle))
+        .map(|(name, lat, lng)| (*name, *lat, *lng))
+}
+
+/// Tên địa danh dạng Title Case để hiển thị: "biên hòa" → "Biên Hòa",
+/// "bà rịa – vũng tàu" → "Bà Rịa – Vũng Tàu".
+fn anchor_display_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut word_start = true;
+    for ch in name.chars() {
+        if ch.is_whitespace() {
+            out.push(ch);
+            word_start = true;
+        } else if word_start {
+            out.extend(ch.to_uppercase());
+            word_start = false;
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }
 
 /// A valid latitude (±90°) / longitude (±180°) pair.

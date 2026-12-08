@@ -77,6 +77,24 @@ NEWS_FEEDS: List[Dict[str, Any]] = [
     },
 ]
 
+# Google News RSS — KHÔNG cần API key (thay cho Tavily đang 401). Mỗi query trả
+# ~100 tin; `classify()` lọc ra scholarship/competition/job/internship/event.
+# `location` của tin vùng được neo theo địa danh nhắc trong tiêu đề (xem
+# `province_place`) để bản đồ vẽ ghim đúng chỗ.
+GNEWS_BASE = "https://news.google.com/rss/search?hl=vi&gl=VN&ceid=VN:vi&q="
+
+GOOGLE_NEWS_FEEDS: List[str] = [
+    "tuyển dụng Đồng Nai",
+    "việc làm Đồng Nai",
+    "tuyển dụng Biên Hòa",
+    "tuyển dụng Bình Dương",
+    "việc làm Vũng Tàu",
+    "hackathon Đồng Nai",
+    "cuộc thi lập trình sinh viên Đồng Nai",
+    "cuộc thi khởi nghiệp Bình Dương",
+    "cuộc thi sáng tạo Vũng Tàu",
+]
+
 SCHOLARSHIP_KEYWORDS = (
     "học bổng", "miễn học phí", "quỹ học bổng", "trao học bổng",
     "cấp học bổng", "hỗ trợ học phí", "xét học bổng",
@@ -112,6 +130,120 @@ JOB_KEYWORDS = (
     "tuyển giáo viên", "tuyển giảng viên", "thông tin tuyển dụng",
     "ngày hội việc làm", "kết nối việc làm",
 )
+
+# Địa danh thuộc "Thành phố Đồng Nai" (Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu).
+#
+# Chỉ dùng dạng CÓ DẤU: bản không dấu gây nhận nhầm hàng loạt ("di an" khớp cả
+# "đi ăn", "dat do" khớp cả "đạt độ"). Bỏ một tin không neo được vẫn tốt hơn ghim
+# sai chỗ (§26).
+#
+# Sắp từ cụ thể → chung: hàm trả match ĐẦU TIÊN nên "Biên Hòa" thắng "Đồng Nai".
+PROVINCE_NAMES = ("Đồng Nai", "Bình Dương", "Bà Rịa - Vũng Tàu")
+
+PROVINCE_DISTRICTS = (
+    ("Biên Hòa", (r"biên hòa", r"biên hoà")),
+    ("Long Khánh", (r"long khánh",)),
+    ("Long Thành", (r"long thành",)),
+    ("Nhơn Trạch", (r"nhơn trạch",)),
+    ("Trảng Bom", (r"trảng bom",)),
+    ("Xuân Lộc", (r"xuân lộc",)),
+    ("Vĩnh Cửu", (r"vĩnh cửu",)),
+    ("Định Quán", (r"định quán",)),
+    ("Tân Phú", (r"tân phú",)),
+    ("Cẩm Mỹ", (r"cẩm mỹ",)),
+    ("Thống Nhất", (r"thống nhất",)),
+    ("Thủ Dầu Một", (r"thủ dầu một",)),
+    ("Dĩ An", (r"dĩ an",)),
+    ("Thuận An", (r"thuận an",)),
+    ("Bến Cát", (r"bến cát",)),
+    ("Tân Uyên", (r"tân uyên",)),
+    ("Bàu Bàng", (r"bàu bàng",)),
+    ("Dầu Tiếng", (r"dầu tiếng",)),
+    ("Phú Giáo", (r"phú giáo",)),
+    ("Vũng Tàu", (r"vũng tàu",)),
+    ("Bà Rịa", (r"bà rịa",)),
+    ("Phú Mỹ", (r"phú mỹ",)),
+    ("Long Điền", (r"long điền",)),
+    ("Đất Đỏ", (r"đất đỏ",)),
+    ("Xuyên Mộc", (r"xuyên mộc",)),
+    ("Châu Đức", (r"châu đức",)),
+    ("Côn Đảo", (r"côn đảo",)),
+)
+
+# Cụm chứa tên trùng nhưng KHÔNG thuộc tỉnh (Phú Mỹ Hưng là khu đô thị TP.HCM).
+PLACE_EXCLUSIONS = (
+    re.compile(r"phú\s+mỹ\s+hưng", re.IGNORECASE),
+)
+
+# Tỉnh/thành khác: nếu bài chỉ nhắc tới những nơi này thì địa danh cấp
+# huyện/xã trùng tên (quận Tân Phú, Phú Mỹ…) không được coi là trong tỉnh.
+COMPETING_PROVINCE_RE = re.compile(
+    r"(?:hồ chí minh|tp\.?\s*hcm|sài gòn|hà nội|đà nẵng|cần thơ|hải phòng"
+    r"|nghệ an|thanh hóa|quảng ninh|bắc ninh|hưng yên|thái bình|quảng ngãi)",
+    re.IGNORECASE,
+)
+
+_WORD_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def _place_regex(needles) -> "re.Pattern[str]":
+    # \b của Python hiểu chữ có dấu, nhưng "Phú Mỹ" vẫn khớp đầu "Phú Mỹ Hưng"
+    # → các cụm rủi ro đã nằm trong PLACE_EXCLUSIONS.
+    return re.compile(r"\b(?:" + "|".join(needles) + r")\b", re.IGNORECASE)
+
+
+_DISTRICT_PATTERNS = tuple((name, _place_regex(needles)) for name, needles in PROVINCE_DISTRICTS)
+_PROVINCE_PATTERNS = tuple((name, _place_regex((re.escape(name),))) for name in PROVINCE_NAMES)
+
+# "Quận" chỉ tồn tại ở TP.HCM (tỉnh dùng huyện / thành phố / thị xã / phường / xã)
+# nên "quận Tân Phú" là bằng chứng chống lại việc neo vào tỉnh.
+_URBAN_PREFIX_RE = re.compile(r"(?:^|\W)(?:quận|q\.)\s*$", re.IGNORECASE)
+
+
+def _has_urban_prefix(text: str, start: int) -> bool:
+    return bool(_URBAN_PREFIX_RE.search(text[:start]))
+
+
+def province_place(text: str) -> Optional[str]:
+    """Tên địa danh thuộc Thành phố Đồng Nai được nhắc trong *text* (None nếu không).
+
+    Chỉ trả về khi bằng chứng đủ chắc: địa danh cấp huyện/xã phải đi kèm tên
+    tỉnh, hoặc bài không nhắc tỉnh/thành nào khác — tránh neo tin TP.HCM/Hà Nội
+    vào huyện trùng tên trong tỉnh.
+    """
+    raw = text or ""
+    for pattern in PLACE_EXCLUSIONS:
+        raw = pattern.sub(" ", raw)
+    if not raw.strip():
+        return None
+
+    low = raw.lower()
+    province_stated = any(p.search(raw) for _, p in _PROVINCE_PATTERNS)
+    competing = bool(COMPETING_PROVINCE_RE.search(raw)) and not province_stated
+
+    if not competing:
+        # Tên tỉnh viết đầy đủ ("Bà Rịa - Vũng Tàu") thắng các thành phố thành
+        # phần ("Vũng Tàu", "Bà Rịa") — nếu không ghim sẽ lệch khỏi tâm tỉnh.
+        for name in PROVINCE_NAMES:
+            if "-" in name and re.search(_place_regex((re.escape(name),)), raw):
+                return name
+
+        for name, pattern in _DISTRICT_PATTERNS:
+            m = pattern.search(raw)
+            if not m:
+                continue
+            # "Thống Nhất" trùng cụm thường "thống nhất" (phương án thống nhất…)
+            # → chỉ nhận khi viết hoa đúng tên riêng.
+            if name == "Thống Nhất" and "Thống Nhất" not in raw and "THỐNG NHẤT" not in raw:
+                continue
+            if _has_urban_prefix(low, m.start()):
+                continue
+            return name
+
+    for name, pattern in _PROVINCE_PATTERNS:
+        if pattern.search(raw):
+            return name
+    return None
 
 _WS_RE = re.compile(r"\s+")
 _TAG_RE = re.compile(r"<[^>]+>")

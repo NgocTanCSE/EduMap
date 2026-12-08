@@ -1,6 +1,7 @@
 import datetime
 import os
 import sys
+from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from db_utils import (
@@ -9,7 +10,8 @@ from db_utils import (
 )
 from crawl_scope import crawl_years, in_year_scope
 from news_sources import (
-    NEWS_FEEDS, parse_feed, classify, matched_keywords, strip_html,
+    NEWS_FEEDS, GOOGLE_NEWS_FEEDS, GNEWS_BASE, province_place,
+    parse_feed, classify, matched_keywords, strip_html,
 )
 from tavily_parse import clean_text, extract_deadline
 
@@ -17,6 +19,8 @@ MAX_PER_FEED = int(os.getenv("NEWS_MAX_PER_FEED", "80"))
 MAX_TOTAL = int(os.getenv("NEWS_MAX_TOTAL", "400"))
 OG_IMAGE_BUDGET = int(os.getenv("NEWS_OG_IMAGE_BUDGET", "40"))
 MAX_SCHOLARSHIPS = int(os.getenv("NEWS_MAX_SCHOLARSHIPS", "120"))
+MAX_GNEWS_QUERIES = int(os.getenv("NEWS_GNEWS_QUERIES", "9"))
+MAX_GNEWS_PER_QUERY = int(os.getenv("NEWS_GNEWS_PER_QUERY", "60"))
 ENABLED_FEEDS = [
     s.strip().lower()
     for s in os.getenv("NEWS_FEEDS", "").split(",")
@@ -145,12 +149,14 @@ def _job_row(item: dict) -> dict:
     published = item["published_at"]
     summary = clean_text(item.get("summary") or "")[:2500]
     content = f"{summary or item['title']}\n\n{_provenance(item['url'], published)}"
+    place = province_place(f"{item['title']} {summary}")
     return {
         "title": item["title"][:255],
         "description": content[:6000],
         "company_name": item.get("source_name") or item.get("source_id") or "Báo giáo dục",
-        "location": "Việt Nam",
-        "job_type": "full-time",
+        "location": place or "Việt Nam",
+        "location_scope": "dong_nai" if place else "vietnam",
+        "job_type": "full_time",
         "status": "active",
     }
 
@@ -230,8 +236,51 @@ def crawl():
         per_feed_stats[feed["id"]] = {"scanned": scanned, "kept": kept}
         print(f"  [news] {feed['id']}: scanned={scanned} kept={kept}")
 
+    gnews_scanned = 0
+    for query in GOOGLE_NEWS_FEEDS[:MAX_GNEWS_QUERIES]:
+        url = GNEWS_BASE + quote(query)
+        xml = fetch_html(session, url)
+        if not xml:
+            print(f"  [news] [gnews] unreachable: {query}")
+            continue
+        items = parse_feed(xml, "gnews", "Google Tin tức")
+        gnews_scanned += len(items)
+        kept = 0
+        for item in items:
+            if kept >= MAX_GNEWS_PER_QUERY:
+                break
+            if item["url"] in seen_urls:
+                continue
+            published = item.get("published_at")
+            if published and not in_year_scope(published.date().isoformat()):
+                continue
+            bucket = classify(item["title"], item.get("summary") or "")
+            if bucket is None:
+                continue
+            seen_urls.add(item["url"])
+            if bucket == "scholarship":
+                if len(scholarships) < MAX_SCHOLARSHIPS:
+                    scholarships[item["url"]] = _scholarship_row(item)
+                    kept += 1
+            elif bucket == "internship":
+                internships[item["url"]] = _internship_row(item)
+                kept += 1
+            elif bucket == "job":
+                jobs[item["url"]] = _job_row(item)
+                kept += 1
+            elif bucket == "event":
+                events[item["url"]] = _event_row(item)
+                kept += 1
+            else:
+                if bucket == "competition":
+                    hackathons[item["url"]] = _hackathon_row(item)
+                posts[item["url"]] = _post_row(item, bucket)
+                kept += 1
+        print(f"  [news] [gnews] '{query[:45]}' → scanned={len(items)} kept={kept}")
+
     print(f"  [news] feeds={per_feed_stats}")
-    print(f"  [news] scholarships={len(scholarships)} posts={len(posts)} "
+    print(f"  [news] gnews_scanned={gnews_scanned} "
+          f"scholarships={len(scholarships)} posts={len(posts)} "
           f"events={len(events)} hackathons={len(hackathons)} "
           f"internships={len(internships)} jobs={len(jobs)} og_images={og_used}")
     return {
@@ -260,6 +309,7 @@ def run():
         ensure_column(conn, "posts", "source_url", "TEXT")
         ensure_column(conn, "posts", "published_at", "TIMESTAMP WITH TIME ZONE")
         ensure_column(conn, "posts", "location_scope", "TEXT")
+        ensure_column(conn, "jobs", "location_scope", "TEXT")
         if batches.get("scholarships"):
             r = upsert_rows(conn, "scholarships", batches["scholarships"], ["title"])
             print(f"news_crawler: scholarships {r}")
