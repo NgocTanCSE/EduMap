@@ -2024,9 +2024,18 @@ fn clean_poi_description(raw: Option<&str>) -> Option<String> {
         return None;
     }
     // Tách theo cả '·' và '—': dữ liệu cũ nối "Quán/cafe có wifi — internet: …".
+    // Cắt phần nguồn **trước** khi tách: dữ liệu cũ nối bằng dấu cách
+    // ("… ghi nhận trên OpenStreetMap Nguồn chính thức: https://…"), không có
+    // `·` phía trước, nên chỉ lọc theo chunk sẽ bỏ sót toàn bộ 587 dòng.
+    let cut = text
+        .find("Nguồn chính thức:")
+        .or_else(|| text.find("nguồn chính thức:"))
+        .map(|idx| &text[..idx])
+        .unwrap_or(text)
+        .trim();
     let mut kept: Vec<String> = Vec::new();
-    let mut says_wifi = text.to_lowercase().contains("wifi");
-    for chunk in text.split(['·', '—']) {
+    let mut says_wifi = cut.to_lowercase().contains("wifi");
+    for chunk in cut.split(['·', '—']) {
         let mut piece = chunk.trim();
         if piece.is_empty() {
             continue;
