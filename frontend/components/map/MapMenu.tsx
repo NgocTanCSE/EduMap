@@ -22,9 +22,11 @@ interface MapMenuProps {
 
 export default function MapMenu({ open, onOpenChange, title, groups, children }: MapMenuProps) {
     const { size: panelSize, onResizeMouseDown: onPanelResizeMouseDown } = useResizable({
-        initialSize: { width: 380, height: 600 },
-        minWidth: 300,
-        maxWidth: 640,
+        // Panel rộng hơn 60px: nội dung tool (danh sách, form, thẻ) trước đây bị
+        // bó trong 380px nên chữ xuống dòng liên tục.
+        initialSize: { width: 440, height: 600 },
+        minWidth: 340,
+        maxWidth: 720,
         handleEdge: "left",
     });
     React.useEffect(() => {

@@ -106,8 +106,8 @@ function SearchResults({ results, onSelect, }: {
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium text-foreground truncate">{loc.name}</div>
-            <div className="text-xs text-muted-foreground/60 mt-0.5 line-clamp-1">
-              {loc.category} · {loc.address || "Chưa có địa chỉ"}
+            <div className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground/70">
+              {CATEGORY_LABEL[String(loc.category || "").toLowerCase()] || loc.category} · {loc.address || "Chưa có địa chỉ"}
             </div>
           </div>
         </button>))}
@@ -119,17 +119,23 @@ function CategoryChips({ categories, active, onSelect, }: {
     onSelect: (c: string) => void;
 }) {
     const chips = ["all", ...categories];
-    return (<div className="flex flex-wrap gap-2">
+    return (<div className="flex flex-wrap gap-1.5">
       {chips.map((c) => {
             const on = active === c;
-            return (<button key={c} onClick={() => onSelect(c)} className={`px-3 py-1.5 text-xs font-medium rounded-full capitalize transition-all ${on
-                    ? "bg-primary text-primary-foreground shadow"
-                    : "bg-muted/30 text-muted-foreground hover:bg-muted border-border"}`}>
-            {c === "all" ? "Tất cả" : c}
+            const label = c === "all" ? "Tất cả" : CATEGORY_LABEL[c.toLowerCase()] || c;
+            return (<button key={c} onClick={() => onSelect(c)} aria-pressed={on} className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border/70 bg-card text-foreground/70 hover:bg-muted hover:text-foreground"}`}>
+            {label}
           </button>);
         })}
     </div>);
 }
+/**
+ * Chip công cụ: icon + nhãn một dòng, cuộn ngang.
+ * Trước đây là lưới 2-3 cột trong panel 380px với nhãn `text-[10px]` xuống 2 dòng
+ * nên trông chật và khó bấm; chip ngang giữ nhãn đọc được và không phá bố cục.
+ */
 function ToolTab({ tool, isActive, onClick, count, }: {
     tool: MapTool;
     isActive: boolean;
@@ -138,12 +144,12 @@ function ToolTab({ tool, isActive, onClick, count, }: {
 }) {
     const Icon = tool.icon;
     const showCount = count && count > 0 && !isActive;
-    return (<button onClick={onClick} aria-pressed={isActive} title={tool.longDescription} className={`group relative flex w-full flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-center text-[10px] font-medium leading-tight transition-all ${isActive
-            ? "border-primary/40 bg-primary/15 text-primary shadow-sm"
-            : "border-border/60 bg-background/40 text-muted-foreground hover:border-primary/30 hover:bg-muted/40 hover:text-foreground"}`}>
-      <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground/70 group-hover:text-foreground"}`}/>
-      <span className="w-full break-words line-clamp-2">{tool.label}</span>
-      {showCount && (<span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+    return (<button onClick={onClick} aria-pressed={isActive} title={tool.longDescription} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${isActive
+            ? "border-primary bg-primary text-primary-foreground shadow-sm"
+            : "border-border/70 bg-card text-foreground/75 hover:border-primary/40 hover:bg-muted hover:text-foreground"}`}>
+      <Icon className="h-3.5 w-3.5 shrink-0"/>
+      <span className="whitespace-nowrap">{tool.label}</span>
+      {showCount && (<span className={`flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums ${isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-primary text-primary-foreground"}`}>
           {count}
         </span>)}
     </button>);
@@ -724,8 +730,8 @@ export default function MapPage() {
       <MapMenu open={menuOpen} onOpenChange={setMenuOpen} title={menuTab === "directions" ? "Chỉ đường" : activeToolDef?.label || "Bản đồ"} groups={menuGroups}>
         <div className="flex h-full flex-col">
           <div className={menuTab === "map" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <div className="shrink-0 space-y-2 border-b border-border/70 p-3">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            <div className="shrink-0 border-b border-border/70 py-2">
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-thin px-3 py-0.5">
             <ToolTab tool={{
                 id: "home", label: "Tổng quan", longLabel: "Bản đồ chính",
                 icon: HomeIcon, description: "Duyệt POI, tìm kiếm, lớp ghim",
@@ -752,7 +758,7 @@ export default function MapPage() {
 
           {pinningCoord && (<div className="card-surface p-3">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-semibold text-foreground">Ghim vị trí mới</h3>
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><MapPin className="h-4 w-4 text-primary"/> Ghim vị trí mới</h3>
                 <button onClick={() => setPinningCoord(null)} aria-label="Đóng" className="p-1 rounded-lg hover:bg-muted/50 text-muted-foreground/60">
                   <X className="w-3 h-3"/>
                 </button>
@@ -764,7 +770,7 @@ export default function MapPage() {
               <Input type="text" value={pinForm.name} onChange={(e) => setPinForm({ ...pinForm, name: e.target.value })} placeholder="VD: Thư viện ABC" className="form-input mb-2"/>
               <label className="label-form block mb-1">Danh mục</label>
               <Select value={pinForm.category} onChange={(e) => setPinForm({ ...pinForm, category: e.target.value })} className="form-select mb-2">
-                {categoriesLoaded && categories.map((c) => (<option key={c} value={c}>{c}</option>))}
+                {categoriesLoaded && categories.map((c) => (<option key={c} value={c}>{CATEGORY_LABEL[c.toLowerCase()] || c}</option>))}
               </Select>
               <label className="label-form block mb-1">Địa chỉ</label>
               <Input type="text" value={pinForm.address} onChange={(e) => setPinForm({ ...pinForm, address: e.target.value })} placeholder="Số nhà, đường, phường..." className="form-input mb-2"/>
@@ -786,8 +792,8 @@ export default function MapPage() {
                   <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <Layers className="w-3.5 h-3.5 text-primary"/> Lớp ghim
                   </h3>
-                  <span className="text-[10px] text-muted-foreground/60">
-                    {LAYER_OPTIONS.filter((l) => enabledLayers.has(l.id)).length}/{LAYER_OPTIONS.length} đang bật
+                  <span className="text-[11px] text-muted-foreground/70">
+                    {LAYER_OPTIONS.filter((l) => enabledLayers.has(l.id)).length}/{LAYER_OPTIONS.length} bật
                   </span>
                 </div>
                 <div className="space-y-0.5">
@@ -802,15 +808,15 @@ export default function MapPage() {
                           <Checkbox checked={on} onCheckedChange={() => toggleLayer(layer.id)}/>
                           <Icon className={`h-3.5 w-3.5 shrink-0 ${iconColor}`}/>
                           <span className="min-w-0 flex-1 truncate text-xs text-foreground">{layer.label}</span>
-                          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/60">
+                          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
                             {layerCounts[layer.id] ?? "—"}
                           </span>
                         </label>
                         {isPoi && on && (<div className="flex gap-1.5 pb-1.5 pl-[2.15rem] pr-1.5">
-                            <button onClick={() => setShowHeatmap(false)} aria-pressed={!showHeatmap} className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${!showHeatmap ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:text-foreground"}`}>
+                            <button onClick={() => setShowHeatmap(false)} aria-pressed={!showHeatmap} className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${!showHeatmap ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:text-foreground"}`}>
                               Cụm ghim
                             </button>
-                            <button onClick={() => setShowHeatmap(true)} aria-pressed={showHeatmap} className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${showHeatmap ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:text-foreground"}`}>
+                            <button onClick={() => setShowHeatmap(true)} aria-pressed={showHeatmap} className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${showHeatmap ? "bg-primary text-primary-foreground" : "bg-muted/40 text-muted-foreground hover:text-foreground"}`}>
                               Lớp nhiệt
                             </button>
                           </div>)}
@@ -829,44 +835,47 @@ export default function MapPage() {
               <CategoryChips categories={categories} active={activeCategory} onSelect={handleCategoryChange}/>
 
               
-              {selectedLocation && (<div className="card-surface p-3 card-equal">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+              {selectedLocation && (<div className="card-surface p-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
                       {React.createElement(facilityIconFor(selectedLocation.category).Icon, {
-                        className: `w-5 h-5 ${facilityIconFor(selectedLocation.category).color}`,
+                        className: `h-4.5 w-4.5 ${facilityIconFor(selectedLocation.category).color}`,
                     })}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="font-medium text-foreground text-sm">{selectedLocation.name}</h3>
-                      {selectedLocation.category && (<div className="text-xs px-1.5 py-0.5 rounded-full bg-muted/30 text-muted-foreground/70">
-                          {selectedLocation.category}
-                        </div>)}
-                      {selectedLocation.address && (<p className="text-xs text-muted-foreground/65 mt-1">{selectedLocation.address}</p>)}
-                      {selectedLocation.description && (<p className="text-xs text-muted-foreground/60 mt-1 line-clamp-2">
+                      <h3 className="text-sm font-semibold leading-snug text-foreground">{selectedLocation.name}</h3>
+                      {selectedLocation.category && (<span className="mt-1 inline-block rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-foreground/70">
+                          {CATEGORY_LABEL[String(selectedLocation.category).toLowerCase()] || selectedLocation.category}
+                        </span>)}
+                      {selectedLocation.address && (<p className="mt-1.5 flex items-start gap-1 text-[11px] leading-snug text-muted-foreground/75">
+                          <MapPin aria-hidden="true" className="mt-px h-3 w-3 shrink-0"/>
+                          <span>{selectedLocation.address}</span>
+                        </p>)}
+                      {selectedLocation.description && (<p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground/70">
                           {selectedLocation.description}
                         </p>)}
                     </div>
-                    <button onClick={() => setSelectedLocation(null)} className="p-1 rounded-lg hover:bg-muted/50 text-muted-foreground/60">
-                      <X className="w-3 h-3"/>
+                    <button onClick={() => setSelectedLocation(null)} aria-label="Đóng chi tiết địa điểm" className="rounded-md p-1 text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground">
+                      <X className="h-3.5 w-3.5"/>
                     </button>
                   </div>
                 </div>)}
 
-              <div className="p-3 rounded-xl bg-muted/10 border border-border">
-                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-foreground">
-                    <Info className="w-3.5 h-3.5"/>
+              <div className="rounded-xl border border-border bg-muted/20 p-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Info aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground"/>
                     <span>Thống kê khu vực</span>
                   </div>
                   {locations.length === 0 ? (<p className="text-xs text-muted-foreground/60">
                       Chưa có địa điểm trong khu vực đang xem
                     </p>) : (<>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                      {Object.entries(areaCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => (<div key={k} className="flex justify-between">
-                          <span className="capitalize text-muted-foreground/60">{k}</span>
-                          <b className="text-foreground">{v}</b>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                      {Object.entries(areaCounts).sort((a, b) => b[1] - a[1]).map(([k, v]) => (<div key={k} className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0 truncate text-muted-foreground/75">{CATEGORY_LABEL[k.toLowerCase()] || k}</span>
+                          <b className="shrink-0 tabular-nums text-foreground">{v}</b>
                         </div>))}
                     </div>
-                    <p className="mt-2 text-[10px] text-muted-foreground/55">
+                    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/70">
                       {locations.length} địa điểm trong khu vực đang xem
                     </p>
                   </>)}
@@ -896,7 +905,7 @@ export default function MapPage() {
             </button>
           </div>
           <div className="p-2.5 space-y-1">
-            <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
               Lớp ghim chức năng
             </p>
             {PIN_LEGEND.map(({ category: cat, label, color, icon: Icon }) => {
@@ -909,7 +918,7 @@ export default function MapPage() {
                   <span className="flex-1 text-foreground">{label}</span>
                 </label>);
             })}
-            <p className="px-1.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-1.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80">
               Loại địa điểm (POI)
             </p>
             {POI_LEGEND.map(({ category: cat, label, color, icon: Icon }) => (<div key={`poi-${cat}`} className="flex items-center gap-2 p-1.5 text-xs">

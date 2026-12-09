@@ -114,6 +114,12 @@ function DestinationMarker({ position }: {
     }, [map, position]);
     return null;
 }
+/**
+ * Trước đây cứ chọn một ghim là `flyTo(..., 16)` — bản đồ nhảy zoom 16 mỗi lần
+ * bấm, rất khó chịu khi đang xem tổng quan. Click chỉ nên mở popup tại chỗ.
+ * Chỉ **pan** khi điểm đang nằm ngoài khung nhìn hiện tại (popup sẽ mở ngoài
+ * màn hình), và giữ nguyên mức zoom người dùng đang xem.
+ */
 function MapController({ selectedPoint }: {
     selectedPoint: any;
 }) {
@@ -125,8 +131,12 @@ function MapController({ selectedPoint }: {
         const lng = Number(selectedPoint.lng);
         if (!Number.isFinite(lat) || !Number.isFinite(lng))
             return;
+        const point = L.latLng(lat, lng);
+        // `padding` chừa chỗ cho panel Map Hub bên phải.
+        if (map.getBounds().pad(-0.12).contains(point))
+            return;
         (map as any).__edumapProgrammaticFly = true;
-        map.flyTo([lat, lng], 16, { animate: true, duration: 1.5 });
+        map.panTo(point, { animate: true, duration: 0.4 });
     }, [selectedPoint, map]);
     return null;
 }
@@ -204,7 +214,10 @@ function FocusHandler({ target }: {
         if (key === lastFocusRef.current)
             return;
         lastFocusRef.current = key;
-        map.flyTo([lat, lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
+        // Focus do tool/URL yêu cầu (không phải click ghim) — chỉ phóng tới 15 nếu
+        // người dùng đang xem xa hơn, không bao giờ zoom ra.
+        const targetZoom = Math.min(16, Math.max(map.getZoom(), 15));
+        map.flyTo([lat, lng], targetZoom, { duration: 0.6 });
     }, [target, map]);
     return null;
 }

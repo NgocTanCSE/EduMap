@@ -4813,3 +4813,38 @@ Chủ repo gửi ảnh popup: khung rộng 420px nhưng mô tả 3 dòng tag OSM
   trên Supabase để có bảng + trigger; nếu không, like vẫn hoạt động nhưng trả
   `liked` và **không** đếm được (bảng thiếu → `liked_post_ids` nuốt lỗi trả tập
   rỗng, `like_post` trả 500). Backup trước như mọi migration.
+
+### 49.6 `/map` UX: bỏ zoom khi bấm ghim, bỏ dòng nguồn, panel rộng hơn (2026-12-09)
+
+Chủ repo: *"ấn vào 1 điểm sẽ bị zoom ra rất khó chịu, tắt cái này đi… dẹp luôn cái
+nguồn chính thức… cái tab này bị nhỏ… làm lại giao diện cho đẹp"*.
+
+- **Không còn tự zoom khi bấm ghim.** `MapComponent::MapController` trước đây
+  `flyTo(..., 16)` mỗi lần `selectedPoint` đổi → bản đồ nhảy zoom 16 khi đang xem
+  tổng quan. Nay chỉ **panTo** khi ghim nằm ngoài khung nhìn
+  (`getBounds().pad(-0.12)`), zoom giữ nguyên. `FeaturedPinsLayer` cũng bỏ
+  `setView(..., 14)` cùng lý do. `FocusHandler` (focus do tool/URL yêu cầu, không
+  phải click) chỉ nâng zoom **tối thiểu 15, tối đa 16** — không bao giờ zoom ra.
+- **Bỏ dòng nguồn trong popup ghim.** `MapPopupContent` không render
+  `sourceUrl`/`Nguồn chính thức` nữa (prop giữ nguyên để không đổi call site).
+  "Nguồn chính thức ↗" ở các trang nội dung (học bổng, bài viết cộng đồng, học
+  liệu…) **vẫn giữ** — đó là provenance bắt buộc của §6, không phải chú thích
+  bản đồ.
+- **Panel Map Hub rộng hơn:** `initialSize.width` 380 → **440**, `minWidth`
+  300 → 340, `maxWidth` 640 → 720.
+- **Thanh tab công cụ:** lưới 2–3 cột với nhãn `text-[10px]` xuống 2 dòng trong
+  380px → **chip cuộn ngang** (icon + nhãn một dòng, `text-[11px]`, badge số đếm),
+  `overflow-x-auto scrollbar-thin`.
+- **Popup ghim làm lại gọn:** `w-[248px]`, tiêu đề `text-[13px]`, địa chỉ có icon
+  `MapPin`, amenity là chip `bg-muted`, mô tả `line-clamp-2 text-[11px]`,
+  "Gần đây" trong hộp `bg-muted/30` chỉ 3 dòng + nút `+N`, hàng cuối chỉ còn
+  bookmark + nút "Dẫn đường" (icon `Navigation`) — không còn link nguồn, không
+  còn danh sách 12 dòng.
+- **Nhãn tiếng Việt thay mã thô** ở kết quả tìm kiếm, chip danh mục, select
+  "Ghim vị trí mới", thẻ chi tiết và bảng "Thống kê khu vực" (`university` →
+  "Đại học / Cao đẳng", `wifi` → "Trạm Wifi", …) qua `CATEGORY_LABEL`.
+- Chữ phụ trong panel: `text-[10px]/60` → `text-[11px]/70` (giữ 10px cho nhãn
+  uppercase nhóm và badge số đếm).
+
+Verify local: 5/5 file parse OK; `tsc --noEmit` 406 file → **0 lỗi type thật**.
+Runtime truth = host sau khi deploy.
