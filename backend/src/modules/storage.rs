@@ -47,6 +47,81 @@ use std::path::PathBuf;
 static STORAGE_DIR: Lazy<String> =
     Lazy::new(|| env_var_or("STORAGE_DIR", "/app/uploads"));
 
+/// Supabase Storage — đích lưu **bền vững** cho Render free tier.
+///
+/// Render free tier xoá toàn bộ đĩa khi container restart (AGENTS §1), nên file
+/// ghi xuống `STORAGE_DIR` mất sau mỗi lần deploy. Khi 3 biến dưới có mặt
+/// (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_STORAGE_BUCKET`), file
+/// được upload bằng Storage REST API và `file_url` trỏ thẳng CDN công khai;
+/// không có thì rơi về filesystem (dev local vẫn chạy được).
+struct SupabaseStorage {
+    base: String,
+    key: String,
+    bucket: String,
+}
+
+impl SupabaseStorage {
+    fn from_env() -> Option<Self> {
+        let base = std::env::var("SUPABASE_URL").ok()?.trim_end_matches('/').to_string();
+        let key = std::env::var("SUPABASE_SERVICE_KEY").ok()?;
+        let bucket = std::env::var("SUPABASE_STORAGE_BUCKET")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "edumap-media".to_string());
+        if base.is_empty() || key.trim().is_empty() {
+            return None;
+        }
+        Some(Self { base, key, bucket })
+    }
+
+    /// URL công khai của object (bucket phải được đặt public-read).
+    fn public_url(&self, object: &str) -> String {
+        format!("{}/storage/v1/object/public/{}/{}", self.base, self.bucket, object)
+    }
+
+    /// `POST /storage/v1/object/{bucket}/{path}` với `x-upsert: true`.
+    /// Trả về URL công khai khi thành công.
+    async fn upload(&self, object: &str, bytes: &[u8], mime: &str) -> Result<String, String> {
+        let url = format!("{}/storage/v1/object/{}/{}", self.base, self.bucket, object);
+        let client = reqwest::Client::new();
+        let res = client
+            .post(&url)
+            .header("Authorization", format!("Bearer {}", self.key))
+            .header("apikey", &self.key)
+            .header("Content-Type", mime)
+            .header("x-upsert", "true")
+            .body(bytes.to_vec())
+            .send()
+            .await
+            .map_err(|e| format!("Supabase upload request failed: {e}"))?;
+        if !res.status().is_success() {
+            let status = res.status();
+            let body = res.text().await.unwrap_or_default();
+            return Err(format!("Supabase upload HTTP {status}: {body}"));
+        }
+        Ok(self.public_url(object))
+    }
+
+    /// `DELETE /storage/v1/object/{bucket}/{path}`. Bỏ qua lỗi 404.
+    async fn remove(&self, object: &str) -> Result<(), String> {
+        let url = format!("{}/storage/v1/object/{}/{}", self.base, self.bucket, object);
+        let client = reqwest::Client::new();
+        let res = client
+            .delete(&url)
+            .header("Authorization", format!("Bearer {}", self.key))
+            .header("apikey", &self.key)
+            .send()
+            .await
+            .map_err(|e| format!("Supabase delete request failed: {e}"))?;
+        if res.status().is_success() || res.status() == reqwest::StatusCode::NOT_FOUND {
+            Ok(())
+        }
+        else {
+            Err(format!("Supabase delete HTTP {}", res.status()))
+        }
+    }
+}
+
 const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
 
 /// Extension → `Content-Type` (giống `mimeTypes` của old controller).
@@ -249,24 +324,58 @@ pub async fn upload_file(
         ));
     }
 
-    let object_name = format!("{}-{}", timestamp(), safe_name(&original_name));
-    let file_url = format!("/api/storage/media/{}", object_name);
+    // Nén ảnh trước khi lưu (resize cạnh dài ≤1600px, JPEG q82). Lỗi giải mã
+    // thì giữ nguyên bytes — không bao giờ chặn upload vì nén hỏng.
+    let compressed = crate::utils::image_compress::compress_image(&data, &upload_ext);
+    if compressed.resized || compressed.bytes.len() != compressed.original_bytes {
+        tracing::info!(
+            "storage: nén {} → {} bytes (ext {} → {})",
+            compressed.original_bytes,
+            compressed.bytes.len(),
+            upload_ext,
+            compressed.ext
+        );
+    }
+    let data = compressed.bytes;
+    let stored_ext = compressed.ext.clone();
+    let stored_mime = compressed.mime.clone();
+    let upload_ext = stored_ext.clone();
+
+    let stem = original_name
+        .rsplit_once('.')
+        .map(|(s, _)| s.to_string())
+        .unwrap_or_else(|| original_name.clone());
+    let object_name = format!("{}-{}.{}", timestamp(), safe_name(&stem), upload_ext);
     let size_kb = (data.len() as f64 / 1024.0).round();
 
-    // Ghi file xuống `STORAGE_DIR` (filesystem thay thế MinIO).
-    let dir = PathBuf::from(STORAGE_DIR.as_str());
-    fs::create_dir_all(&dir).map_err(|e| {
-        AppError::Internal(format!("không thể tạo thư mục upload: {}", e))
-    })?;
-    let file_path = dir.join(&object_name);
-    fs::write(&file_path, &data).map_err(AppError::from)?;
+    // Ưu tiên Supabase Storage (bền vững). Không cấu hình → ghi xuống đĩa
+    // `STORAGE_DIR` như trước (mất khi Render restart — chỉ dùng để dev).
+    let file_url = match SupabaseStorage::from_env() {
+        Some(supabase) => match supabase.upload(&object_name, &data, &stored_mime).await {
+            Ok(url) => url,
+            Err(e) => {
+                tracing::error!("storage: Supabase upload thất bại: {e}");
+                return Err(AppError::Internal(
+                    "Không lưu được tập tin lên kho đám mây. Vui lòng thử lại.".to_string(),
+                ));
+            }
+        },
+        None => {
+            let dir = PathBuf::from(STORAGE_DIR.as_str());
+            fs::create_dir_all(&dir).map_err(|e| {
+                AppError::Internal(format!("không thể tạo thư mục upload: {}", e))
+            })?;
+            fs::write(dir.join(&object_name), &data).map_err(AppError::from)?;
+            format!("/api/storage/media/{}", object_name)
+        }
+    };
 
     let created = crate::db::query(DB_INSERT_FILE)
         .bind(uuid::Uuid::new_v4())
         .bind(&user.id)
         .bind(&original_name)
         .bind(&file_url)
-        .bind(&mime_type)
+        .bind(if stored_mime.is_empty() { &mime_type } else { &stored_mime })
         .bind(&size_kb)
         .fetch_one(pool.db())
         .await
@@ -361,11 +470,29 @@ pub async fn delete_file(
     }
 
     let file_url = crate::db::opt_text(&user_file, "file_url").unwrap_or_default();
-    let object_name = file_url.rsplit('/').last().unwrap_or(&id);
-    let file_path = PathBuf::from(STORAGE_DIR.as_str()).join(safe_name(object_name));
-    if fs::remove_file(&file_path).is_err() {
-        // Đừng chặn xóa khi file không còn (đã bị xóa từ trước).
-        tracing::debug!(path = ?file_path, "không tìm thấy file, bỏ qua xóa trên đĩa");
+
+    if file_url.starts_with("http") {
+        // Object trên Supabase Storage: object name là phần sau bucket.
+        let object_name = file_url
+            .split("/object/public/")
+            .nth(1)
+            .and_then(|rest| rest.split_once('/').map(|(_, obj)| obj))
+            .unwrap_or_else(|| file_url.rsplit('/').next().unwrap_or(&id))
+            .to_string();
+        if let Some(supabase) = SupabaseStorage::from_env() {
+            if let Err(e) = supabase.remove(&object_name).await {
+                // Không chặn xoá DB khi CDN lỗi; chỉ ghi log để dọn tay nếu cần.
+                tracing::warn!("storage: xoá Supabase thất bại ({object_name}): {e}");
+            }
+        }
+    }
+    else {
+        let object_name = file_url.rsplit('/').next().unwrap_or(&id);
+        let file_path = PathBuf::from(STORAGE_DIR.as_str()).join(safe_name(object_name));
+        if fs::remove_file(&file_path).is_err() {
+            // Đừng chặn xóa khi file không còn (đã bị xóa từ trước).
+            tracing::debug!(path = ?file_path, "không tìm thấy file, bỏ qua xóa trên đĩa");
+        }
     }
 
     crate::db::query(DB_DELETE_FILE)

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from 'react';
-import { Briefcase, MapPin, DollarSign, Clock, Building2, ArrowUpRight } from 'lucide-react';
+import { Briefcase, MapPin, DollarSign, Clock, ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { internshipService, Internship } from '../../src/services/internship.service';
 import { toast } from "@/src/lib/toast";
@@ -13,6 +13,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import Pagination from '@/components/ui/Pagination';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
+import MediaImage from "@/components/ui/MediaImage";
 export default function InternshipPage() {
     const [internships, setInternships] = useState<Internship[]>([]);
     const [loading, setLoading] = useState(true);
@@ -65,7 +66,7 @@ export default function InternshipPage() {
                   <div>
                     <div className="flex items-center gap-3 mb-3 pr-8">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary/80">
-                        {job.company?.avatar_url ? (<img src={job.company.avatar_url} alt={job.company?.full_name || ''} className="h-full w-full object-cover"/>) : (<Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true"/>)}
+                        <MediaImage src={job.company?.avatar_url} alt={job.company?.full_name || "Nhà tuyển dụng"} kind="avatar" glyph="🏢"/>
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${job.status === 'open'

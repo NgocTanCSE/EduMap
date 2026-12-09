@@ -1,7 +1,7 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, BookMarked, Bookmark, Database, Download, ExternalLink, FileText, Info, Library, Loader2, Search, Video, } from 'lucide-react';
+import { ArrowRight, BookMarked, Bookmark, Database, Download, ExternalLink, Info, Library, Loader2, Search, } from 'lucide-react';
 import Link from 'next/link';
 import { libraryService } from '../../src/services/library.service';
 import { CardSkeleton } from '../../src/components/ui/Skeleton';
@@ -10,6 +10,7 @@ import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import Pagination from '@/components/ui/Pagination';
+import MediaImage from "@/components/ui/MediaImage";
 const TYPE_LABEL: Record<string, string> = {
     video: 'Video',
     pdf: 'PDF',
@@ -132,10 +133,9 @@ export default function LibraryPage() {
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (<CardSkeleton key={i}/>))}
         </div>) : resources.length > 0 ? (<div className="card-grid-4">
           {resources.map(res => {
-                const TypeIcon = res.type === 'video' ? Video : res.type === 'pdf' ? FileText : BookMarked;
                 return (<div key={res.id} className="card-surface card-equal group overflow-hidden transition-colors hover:border-foreground/20">
                 <div className="relative flex aspect-[16/10] shrink-0 items-center justify-center overflow-hidden bg-background">
-                  {res.cover_image_url ? (<img src={res.cover_image_url} alt={res.title} className="h-full w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"/>) : (<TypeIcon aria-hidden="true" className="h-12 w-12 text-foreground/15"/>)}
+                  <MediaImage src={res.cover_image_url} alt={res.title} kind="cover" aspect="16/10" glyph={res.type === "video" ? "🎬" : res.type === "pdf" ? "📄" : "📘"} className="opacity-95 transition-opacity group-hover:opacity-100"/>
                   <span className="absolute left-3 top-3 rounded-full border border-border bg-background/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-foreground/70">
                     {TYPE_LABEL[res.type] || res.type || 'Tài liệu'}
                   </span>

@@ -4,6 +4,7 @@ mod db;
 mod dto;
 mod modules;
 mod router;
+mod utils;
 
 use common::logging::init_logging;
 use config::Config;

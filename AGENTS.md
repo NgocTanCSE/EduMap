@@ -4908,3 +4908,64 @@ popover dọc cần chỗ). Desktop vào `/map` vẫn thấy đầy đủ theme 
 chống đè panel.
 
 Verify: `tsc --noEmit` 406 file → 0 lỗi type thật.
+
+### 49.9 Nav thống nhất, ảnh vector fallback, nén ảnh + Supabase Storage (2026-12-09)
+
+Chủ repo: *"nút này trên thanh điều hướng cũng chưa thống nhất… hướng đặt thanh điều
+hướng nên để center… nút khi thu lại thì các site khác nên để như /map… thêm ảnh dạng
+vector khi không có ảnh… có cơ chế xử lý ảnh và store chưa? nếu chưa dùng luôn trên
+Supabase và kèm công nghệ nén"*.
+
+**A. Điều hướng (QuickDock)**
+1. **Dock căn giữa mọi trang** — trước đây `/map` bám `left-5` còn trang khác căn
+   giữa. Nay `left: calc((100vw - var(--edumap-map-panel-w, 0px)) / 2)` +
+   `-translate-x-1/2`, nên trên `/map` tâm nằm giữa **vùng trống** (trừ panel) chứ
+   không đè panel lẫn không bám mép.
+2. **FAB thu gọn luôn góc dưới-trái** như `/map` (trước đây trang thường ở góc phải
+   → mỗi trang một kiểu).
+3. **Bỏ `overflow-x-auto` quanh Dock** — icon phóng to khi hover (magnification
+   40→56px) bị cắt mất nửa ở mép phải (ảnh chủ repo). Mobile đã có nhánh popover
+   riêng nên desktop không cần cuộn ngang; `maxWidth` vẫn chống tràn.
+4. Bỏ `const onMap` không còn dùng sau khi thống nhất vị trí.
+
+**B. Ảnh vector fallback — `components/ui/MediaImage.tsx`**
+Component dùng chung: có `src` → `<img>` (lỗi thì chuyển fallback); không có `src`
+→ **SVG thuần** (gradient 2 lớp + vòng sáng + monogram chữ cái đầu), `role="img"` +
+`aria-label`, đúng tỉ lệ khung (`aspect`/`1:1` cho avatar) nên không nhảy layout.
+Không dựa vào file SVG ngoài → không thể 404. Áp dụng: ảnh công ty ở
+`/internships` (danh sách + chi tiết), bìa học liệu `/library`.
+
+**C. Nén ảnh — `backend/src/utils/image_compress.rs`**
+- `MAX_EDGE_PX=1600`, JPEG quality 82, PNG giữ PNG (alpha), GIF/SVG/PDF đi qua.
+- Lỗi decode/encode → **trả nguyên bytes** (không bao giờ chặn upload).
+- Chỉ dùng bản nén khi nhỏ hơn bản gốc; đổi extension theo encoder (webp → jpg vì
+  `image 0.23` không có encoder WebP), ghi MIME mới vào `user_files.mime_type`.
+- 4 unit test: passthrough pdf, 2400px PNG bị resize, ảnh hỏng, SVG không đụng.
+
+**D. Lưu trữ bền vững — Supabase Storage**
+- **Trước đây: CHƯA có store bền vững.** `storage.rs` ghi xuống
+  `STORAGE_DIR=/app/uploads`; Render free tier xoá đĩa mỗi lần restart → avatar/CV/
+  ảnh minh chứng mất sau deploy. `file_url` là `/api/storage/media/<obj>` (sống chết
+  theo container).
+- Nay `SupabaseStorage::from_env()` đọc `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` +
+  `SUPABASE_STORAGE_BUCKET` (default `edumap-media`); `upload()` gọi
+  `POST /storage/v1/object/{bucket}/{path}` (`x-upsert: true`), trả URL CDN công
+  khai `…/object/public/…` để lưu vào `user_files.file_url`. `delete_file` nhận diện
+  URL `http…` → `DELETE /storage/v1/object/…` (404 bỏ qua, không chặn xoá DB).
+- Không cấu hình đủ 3 biến → giữ nguyên đường filesystem (dev local vẫn chạy).
+  Upload lỗi Supabase → 500 với thông điệp tiếng Việt (không lưu nửa vời).
+- Migration `supabase_storage_bucket.sql` (chạy tay 1 lần): tạo bucket public-read
+  `edumap-media`, `file_size_limit` 10 MB + whitelist MIME, policy SELECT công khai;
+  không mở INSERT/UPDATE/DELETE cho anon.
+
+**Việc chủ repo phải làm**
+1. Supabase → Storage → New bucket `edumap-media` (public) hoặc chạy
+   `supabase_storage_bucket.sql`.
+2. Render `edumap-api` → Environment: thêm `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
+   (service_role), `SUPABASE_STORAGE_BUCKET=edumap-media`.
+3. Deploy. Smoketest: upload ảnh >2 MB → `file_url` phải là
+   `https://<project>.supabase.co/storage/v1/object/public/edumap-media/…` và mở
+   được sau khi Render restart.
+
+Verify local: `cargo check` 0 error; `cargo test` **22/22**; `tsc --noEmit` 406 file
+→ 0 lỗi type thật.

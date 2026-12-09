@@ -1,12 +1,13 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { Briefcase, Building2, MapPin, DollarSign, ArrowLeft, Clock, Send, CheckCircle2, Loader2, X } from 'lucide-react';
+import { Briefcase, MapPin, DollarSign, ArrowLeft, Clock, Send, CheckCircle2, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { internshipService, Internship } from '../../../src/services/internship.service';
 import { authService } from '../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { Card, CardContent } from '@/components/ui/card';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
+import MediaImage from "@/components/ui/MediaImage";
 export default function InternshipDetailPage({ params }: {
     params: {
         id: string;
@@ -96,7 +97,7 @@ export default function InternshipDetailPage({ params }: {
           <BookmarkButton targetType="internships" targetId={internship.id} size="sm" className="absolute top-4 right-4 z-20"/>
           <div className="flex flex-col md:flex-row gap-6 items-start">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background/60">
-              {internship.company?.avatar_url ? (<img src={internship.company.avatar_url} alt={internship.company?.full_name || ''} className="h-full w-full object-cover"/>) : (<Building2 className="h-8 w-8 text-muted-foreground" aria-hidden="true"/>)}
+              <MediaImage src={internship.company?.avatar_url} alt={internship.company?.full_name || "Nhà tuyển dụng"} kind="avatar" glyph="🏢"/>
             </div>
 
             <div className="flex-1">
