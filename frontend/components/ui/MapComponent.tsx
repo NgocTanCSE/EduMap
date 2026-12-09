@@ -472,8 +472,8 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
         };
         geometry: any;
         info: {
-            duration: number;
-            distance: number;
+            duration?: number;
+            distance?: number;
         };
         saved_at: string;
     }>>([]);

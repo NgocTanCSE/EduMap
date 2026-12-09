@@ -144,8 +144,8 @@ interface RoutingPanelProps {
         };
         geometry: any;
         info: {
-            duration: number;
-            distance: number;
+            duration?: number;
+            distance?: number;
         };
         saved_at: string;
     }>;
