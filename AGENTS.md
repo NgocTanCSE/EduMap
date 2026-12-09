@@ -5083,6 +5083,7 @@ res.status::text AS status
 | `career.rs::DB_UPDATE_JOB` | `SET title/description/company_name/location = $n` ghi đè trực tiếp → PATCH thiếu field làm NULL cột NOT NULL (`violates not-null constraint`) | 4 cột đó bọc `COALESCE($n, col)` — PATCH đúng nghĩa partial |
 | `career.rs::DB_UPDATE_USER_CAREER` | `goal_title = $2` ghi đè trực tiếp (NOT NULL) | `COALESCE($2, goal_title)` |
 | `mentor.rs` DTO | `experience_years`/`hourly_rate` là `Option<String>` nhưng FE gửi số → 422 (`invalid type: integer, expected a string`) | `deserialize_with` nhận **số và chuỗi** |
+| `mentor.rs` (5 câu booking) | production `bookings` **mất cột** `payment_status`/`amount`/`transaction_id` (drift §41) → `/api/mentoring/me/bookings` 500 `column b.payment_status does not exist` | đọc qua `to_jsonb(b)->>'payment_status'` / `(to_jsonb(b)->>'amount')::numeric` (NULL thay vì 500); `all_migrations.sql` thêm `ADD COLUMN IF NOT EXISTS` khôi phục 4 cột |
 
 ### 50.4 Kiểm chứng
 
@@ -5099,5 +5100,13 @@ Dựng/giữ PostGIS 15 `eduF` (127.0.0.1:55581), chạy binary `cargo build` tr
 - `cargo check` 0 error; `cargo test` 22/22; 0 `sqlx::query!` macro.
 - 14 endpoint còn 5xx trong sweep local đều là proxy ai-service (không chạy ở
   local) — degrade đúng thiết kế, không phải leak.
+- **Verify production sau deploy `9b1fc9f`**: 64 request xen 8 endpoint →
+  **0** `prepared statement "sqlx_s_N"` (chỉ 401 mong đợi ở route cần token);
+  `business/orders/me`, `hs-connection/my-network`, `career/applications`,
+  `career/user-skills`, `career/user-careers`, `bookmarks`, `notifications`
+  đều **200** (trước đây 500 vì `uuid = text`). `admin/users` trả **403** vì
+  dev-login tạo role `student` — đúng thiết kế §32.
+- **Còn lại cần user chạy** trên Supabase: `all_migrations.sql` (gồm khôi phục
+  4 cột `bookings` + index `ux_user_skills_user_skill`).
 
 Runtime truth = host sau khi người dùng deploy.

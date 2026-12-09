@@ -245,7 +245,9 @@ const DB_INSERT_BOOKING: &str = r#"
     RETURNING id::text AS id, mentor_id::text AS mentor_id, student_id::text AS student_id,
               CAST(slot_start AS TEXT) AS slot_start,
               CAST(slot_end AS TEXT) AS slot_end,
-              status, payment_status, CAST(amount AS TEXT) AS amount, meeting_url,
+              status, to_jsonb(bookings)->>'payment_status' AS payment_status,
+              CAST(COALESCE((to_jsonb(bookings)->>'amount')::numeric, 0) AS TEXT) AS amount,
+              meeting_url,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
@@ -265,7 +267,9 @@ const DB_BOOKING_BY_ID: &str = r#"
     SELECT b.id, b.mentor_id, b.student_id,
            CAST(b.slot_start AS TEXT) AS slot_start,
            CAST(b.slot_end AS TEXT) AS slot_end,
-           b.status, b.payment_status, CAST(b.amount AS TEXT) AS amount, b.meeting_url,
+           b.status, to_jsonb(b)->>'payment_status' AS payment_status,
+           CAST(COALESCE((to_jsonb(b)->>'amount')::numeric, 0) AS TEXT) AS amount,
+           b.meeting_url,
            CAST(b.created_at AS TEXT) AS created_at,
            u.full_name AS mentor_name, s.full_name AS student_name
     FROM bookings b
@@ -281,7 +285,9 @@ const DB_UPDATE_BOOKING_STATUS: &str = r#"
     RETURNING id::text AS id, mentor_id::text AS mentor_id, student_id::text AS student_id,
               CAST(slot_start AS TEXT) AS slot_start,
               CAST(slot_end AS TEXT) AS slot_end,
-              status, payment_status, CAST(amount AS TEXT) AS amount, meeting_url,
+              status, to_jsonb(bookings)->>'payment_status' AS payment_status,
+              CAST(COALESCE((to_jsonb(bookings)->>'amount')::numeric, 0) AS TEXT) AS amount,
+              meeting_url,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
@@ -289,7 +295,9 @@ const DB_STUDENT_BOOKINGS: &str = r#"
     SELECT b.id, b.mentor_id, b.student_id,
            CAST(b.slot_start AS TEXT) AS slot_start,
            CAST(b.slot_end AS TEXT) AS slot_end,
-           b.status, b.payment_status, CAST(b.amount AS TEXT) AS amount, b.meeting_url,
+           b.status, to_jsonb(b)->>'payment_status' AS payment_status,
+           CAST(COALESCE((to_jsonb(b)->>'amount')::numeric, 0) AS TEXT) AS amount,
+           b.meeting_url,
            CAST(b.created_at AS TEXT) AS created_at,
            u.full_name AS mentor_name
     FROM bookings b
@@ -306,7 +314,9 @@ const DB_MY_ALL_BOOKINGS: &str = r#"
     SELECT b.id, b.mentor_id, b.student_id,
            CAST(b.slot_start AS TEXT) AS slot_start,
            CAST(b.slot_end AS TEXT) AS slot_end,
-           b.status, b.payment_status, CAST(b.amount AS TEXT) AS amount, b.meeting_url,
+           b.status, to_jsonb(b)->>'payment_status' AS payment_status,
+           CAST(COALESCE((to_jsonb(b)->>'amount')::numeric, 0) AS TEXT) AS amount,
+           b.meeting_url,
            CAST(b.created_at AS TEXT) AS created_at,
            mu.full_name AS mentor_name,
            su.full_name AS student_name
@@ -322,7 +332,9 @@ const DB_MENTOR_BOOKINGS: &str = r#"
     SELECT b.id, b.mentor_id AS student_id, b.student_id,
            CAST(b.slot_start AS TEXT) AS slot_start,
            CAST(b.slot_end AS TEXT) AS slot_end,
-           b.status, b.payment_status, CAST(b.amount AS TEXT) AS amount, b.meeting_url,
+           b.status, to_jsonb(b)->>'payment_status' AS payment_status,
+           CAST(COALESCE((to_jsonb(b)->>'amount')::numeric, 0) AS TEXT) AS amount,
+           b.meeting_url,
            CAST(b.created_at AS TEXT) AS created_at,
            u.full_name AS mentor_name
     FROM bookings b

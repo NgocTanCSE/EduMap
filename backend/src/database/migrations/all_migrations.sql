@@ -4450,3 +4450,19 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'post_likes setup: %', SQLERRM;
 END $$;
+
+-- `bookings` on Supabase drifted: it lost `payment_status` / `amount` /
+-- `transaction_id` (AGENTS §41 drift class), so `/api/mentoring/me/bookings`
+-- answered 500 `column b.payment_status does not exist`. Restore them
+-- idempotently; the code also reads them via `to_jsonb(b)->>'col'` so a
+-- missing column never 500s even before this migration runs.
+DO $$
+BEGIN
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "payment_status" VARCHAR(50) DEFAULT 'pending';
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "amount" DECIMAL(10,2) DEFAULT 0;
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "transaction_id" VARCHAR(255);
+    ALTER TABLE bookings ADD COLUMN IF NOT EXISTS "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+    RAISE NOTICE 'bookings: payment columns sẵn sàng';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'bookings payment columns: %', SQLERRM;
+END $$;
