@@ -17,7 +17,10 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
     const pathname = usePathname() || "";
     const { user, isLoggedIn, loading: authLoading, logout } = useAuth();
     const onMap = pathname.startsWith("/map");
-    const [collapsed, setCollapsed] = useState(onMap);
+    // Trước đây dock tự thu gọn mỗi khi vào `/map` (§29) → thanh điều hướng
+    // "biến mất" ở bản đồ, chỉ còn một nút tròn. Chỉ thu gọn trên mobile (do
+    // `matchMedia` bên dưới quyết định); desktop luôn hiện đầy đủ.
+    const [collapsed, setCollapsed] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [showScrollTop, setShowScrollTop] = useState(false);
     useEffect(() => {
@@ -34,7 +37,9 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         return () => mq.removeEventListener("change", apply);
     }, []);
     useEffect(() => {
-        if (isMobile || pathname.startsWith("/map"))
+        // Đổi trang thì thu gọn dock (gọn gàng khi chuyển hub), nhưng **không**
+        // tự thu gọn chỉ vì đang ở `/map` — người dùng muốn thấy thanh nav.
+        if (isMobile)
             setCollapsed(true);
     }, [pathname, isMobile]);
     useEffect(() => {

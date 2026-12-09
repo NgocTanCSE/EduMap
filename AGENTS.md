@@ -4884,3 +4884,27 @@ thông tin cuộc thi. Trước đây dùng `prose prose-invert` (chữ tối tr
 
 Verify: `cargo check` 0 error; route fallback trả đúng shape; `tsc --noEmit` 406 file
 → 0 lỗi type thật.
+
+### 49.8 Thanh điều hướng "mất" trên `/map` (2026-12-09)
+
+Chủ repo: *"ở bản đồ bị mất thanh điều hướng… trước mình nhớ ở đây có mà"*.
+
+**Không phải thiếu code** — `QuickDock` vẫn render, nhưng tự thu gọn thành một nút
+tròn mỗi khi `pathname` bắt đầu bằng `/map`:
+
+```tsx
+const onMap = pathname.startsWith("/map");
+const [collapsed, setCollapsed] = useState(onMap);        // ← thu gọn ngay
+useEffect(() => { if (isMobile || pathname.startsWith("/map")) setCollapsed(true); }, …);
+```
+
+Đó là quyết định của §29 (để dock không đè panel Map Hub). Nhưng trên desktop panel
+đã có `maxWidth` giữ chỗ (`--edumap-map-panel-w`, §31) nên việc thu gọn là thừa và
+làm người dùng tưởng mất nav.
+
+Sửa: khởi tạo `collapsed = false`; effect chỉ thu gọn khi **mobile** (≤640px, nơi
+popover dọc cần chỗ). Desktop vào `/map` vẫn thấy đầy đủ theme + 7 hub + `/features`
++ avatar. `onMap` giữ lại chỉ để chọn vị trí (`left-5` thay vì căn giữa) và `maxWidth`
+chống đè panel.
+
+Verify: `tsc --noEmit` 406 file → 0 lỗi type thật.
