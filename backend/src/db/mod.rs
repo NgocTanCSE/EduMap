@@ -248,3 +248,23 @@ pub fn text_list(row: &PgRow, col: &str) -> Vec<String> {
     }
     Vec::new()
 }
+
+/// Resolve the Postgres internal type name (`udt_name`) of a column.
+///
+/// Production drifted from `schema.sql` in places (e.g.
+/// `learning_materials.tags` is `TEXT[]` on Supabase but `jsonb` in the
+/// schema), so writes that must work on both need to know the real type.
+/// Returns `None` when the column (or table) does not exist.
+pub async fn udt(pool: &sqlx::PgPool, table: &str, col: &str) -> Option<String> {
+    let row = query::<sqlx::Postgres>(
+        "SELECT udt_name FROM information_schema.columns \
+         WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2 LIMIT 1",
+    )
+    .bind(table)
+    .bind(col)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()?;
+    Some(text(&row, "udt_name"))
+}

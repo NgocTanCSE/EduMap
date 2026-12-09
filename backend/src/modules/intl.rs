@@ -41,7 +41,10 @@ pub struct CreateProgramForm {
     pub host_country: Option<String>,
     pub organization: Option<String>,
     pub application_deadline: Option<String>,
-    pub benefits: Option<String>,
+    /// Accepts either a JSON array (`["x","y"]`) or a plain string; both are
+    /// normalised to a JSON array before the `jsonb` bind.
+    #[serde(default, deserialize_with = "de_opt_json_list")]
+    pub benefits: Option<serde_json::Value>,
     pub apply_url: Option<String>,
 }
 
@@ -70,6 +73,16 @@ pub struct CreateAlumniForm {
     pub status: Option<String>,
 }
 
+/// Deserialize an optional field that may be a JSON array or a plain string
+/// (kept as `Value` so both shapes survive).
+fn de_opt_json_list<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw)
+}
+
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
@@ -95,7 +108,7 @@ const DB_SELECT_PROGRAMS_COUNT: &str = r#"
 const DB_INSERT_PROGRAM: &str = r#"
     INSERT INTO international_programs (title, type, description, host_country,
                                         organization, application_deadline, benefits, apply_url)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $7::jsonb, $8)
     RETURNING id, title, type, description, host_country, organization,
               CAST(application_deadline AS TEXT) AS application_deadline,
               benefits, apply_url, CAST(created_at AS TEXT) AS created_at
@@ -244,10 +257,15 @@ pub async fn create_program(
     let user = authenticated_user(user)?;
     crate::common::auth::ensure_admin(&user)?;
 
-    let benefits = form.benefits
-        .as_deref()
-        .filter(|v| !v.trim().is_empty())
-        .map(|v| if v.starts_with('[') { v.to_string() } else { format!("['{}']", v.replace('\'', "''")) });
+    // `['x']` (a Python-style literal) is invalid JSON and `jsonb` rejected it.
+    let benefits = form.benefits.as_ref().and_then(|v| match v {
+        serde_json::Value::Array(items) if !items.is_empty() => Some(v.to_string()),
+        serde_json::Value::Array(_) | serde_json::Value::Null => None,
+        serde_json::Value::String(s) if !s.trim().is_empty() => {
+            Some(serde_json::json!([s.trim()]).to_string())
+        }
+        _ => None,
+    });
 
     let row = crate::db::query(DB_INSERT_PROGRAM)
         .bind(&form.title)

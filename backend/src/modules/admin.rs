@@ -40,14 +40,15 @@ const DB_SELECT_STATS: &str = r#"
 /// updated_at` from the users table (no filters, no order): used by the user
 /// list and the per-user filters.
 const DB_SELECT_USER: &str = r#"
-    SELECT id, email, full_name, role, status,
+    SELECT id, email, full_name, role::text AS role, status::text AS status,
            CAST(created_at AS TEXT) AS created_at,
            CAST(last_login AS TEXT) AS last_login
     FROM users
+    WHERE deleted_at IS NULL
 "#;
 
 const DB_SELECT_USER_BY_ID: &str = r#"
-    SELECT id, email, full_name, role, status,
+    SELECT id, email, full_name, role::text AS role, status::text AS status,
            CAST(created_at AS TEXT) AS created_at,
            CAST(last_login AS TEXT) AS last_login,
            CAST(updated_at AS TEXT) AS updated_at
@@ -73,7 +74,7 @@ const DB_SELECT_PENDING_SCHOLARSHIP: &str = r#"
 const DB_UPDATE_USER_STATUS: &str = r#"
     UPDATE users SET status = $1, updated_at = NOW()
     WHERE id::text = $2
-    RETURNING id, status, CAST(updated_at AS TEXT) AS updated_at
+    RETURNING id, status::text AS status, CAST(updated_at AS TEXT) AS updated_at
 "#;
 
 const DB_UPDATE_USER_ROLE: &str = r#"
@@ -97,7 +98,7 @@ const DB_RESTORE_USER: &str = r#"
 
 const DB_INSERT_AUDIT_LOG: &str = r#"
     INSERT INTO audit_logs (user_id, action, resource, resource_id, old_data, new_data)
-    VALUES ($1::uuid,$2,$3,$4::uuid,$5,$6)
+    VALUES ($1::uuid,$2,$3,$4::uuid,$5::jsonb,$6::jsonb)
 "#;
 
 // ---------------------------------------------------------------------------
@@ -179,15 +180,11 @@ fn filter_clause(fields: &AdminUserQuery) -> String {
         masks.push(format!("status = '{}'", esc_sql(status)));
     }
 
+    // `DB_SELECT_USER` already restricts to `deleted_at IS NULL`; this clause
+    // is appended after the derived table (`FROM (...) u <here>`), so it must
+    // be a full `WHERE ...` (or empty) — never a bare `AND ...`.
     let clause = masks.join(" AND ");
     if clause.is_empty() { String::new() } else { format!("WHERE {}", clause) }
-}
-
-/// Soft-deleted or banned users are not returned by the list. A row with
-/// `deleted_at` set is skipped the same way the old backend's `softDelete`
-/// changed `deleted_at`.
-fn deleted_at_clause() -> String {
-    String::from(" AND deleted_at IS NULL")
 }
 
 // ---------------------------------------------------------------------------
@@ -238,21 +235,24 @@ pub async fn get_users(
     let offset = (page - 1) * limit;
 
     // The user list for the frontend shows active rows only.
-    let where_clause = format!("{}{}", filter_clause(&q), deleted_at_clause());
+    let where_clause = filter_clause(&q);
 
     let list_sql = format!(
-        "SELECT * FROM ({}) {} ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+        "SELECT * FROM ({}) u {} ORDER BY created_at DESC LIMIT $1 OFFSET $2",
         DB_SELECT_USER,
         where_clause,
     );
 
-    let total_sql = format!("SELECT COUNT(*) FROM ({}) {}", DB_SELECT_USER, where_clause);
+    let total_sql = format!(
+        "SELECT COUNT(*) AS total FROM ({}) u {}",
+        DB_SELECT_USER, where_clause
+    );
 
-    let total = crate::db::query(total_sql.as_str())
+    let total_row = crate::db::query(total_sql.as_str())
         .fetch_one(pool.db())
         .await
-        .map_err(AppError::from)?
-        .get::<i64, &str>("total");
+        .map_err(AppError::from)?;
+    let total = crate::db::int(&total_row, "total");
 
     let rows = crate::db::query(&list_sql)
         .bind(&limit)

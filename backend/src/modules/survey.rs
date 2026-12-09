@@ -50,14 +50,14 @@ const DB_SELECT_SURVEY_BY_ID: &str = r#"
 
 const DB_INSERT_SURVEY: &str = r#"
     INSERT INTO surveys (title, questions_json, created_by, status)
-    VALUES ($1,$2,$3::uuid,'active')
+    VALUES ($1,$2::jsonb,$3::uuid,'active')
     RETURNING id, title, questions_json, status,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
 const DB_INSERT_RESPONSE: &str = r#"
     INSERT INTO survey_responses (survey_id, user_id, answers_json)
-    VALUES ($1::uuid,$2::uuid,$3)
+    VALUES ($1::uuid,$2::uuid,$3::jsonb)
     RETURNING id::text AS id, survey_id, user_id,
               CAST(created_at AS TEXT) AS created_at
 "#;

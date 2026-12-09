@@ -980,6 +980,25 @@ ALTER TABLE user_careers ADD CONSTRAINT chk_user_careers_status
 ALTER TABLE user_skills ADD CONSTRAINT chk_user_skills_proficiency 
     CHECK (proficiency_level IN ('beginner', 'intermediate', 'advanced', 'expert'));
 
+-- Partial unique index backing `user_skills` upsert
+-- (`ON CONFLICT (user_id, skill_name)`). Production drifted: the table exists
+-- without this constraint, so the upsert 500s. Idempotent; skipped on dupes.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_indexes
+        WHERE schemaname='public' AND tablename='user_skills'
+          AND indexname='ux_user_skills_user_skill'
+    ) THEN
+        BEGIN
+            CREATE UNIQUE INDEX ux_user_skills_user_skill
+                ON user_skills (user_id, skill_name);
+        EXCEPTION WHEN others THEN
+            RAISE WARNING 'ux_user_skills_user_skill skipped: %', SQLERRM;
+        END;
+    END IF;
+END $$;
+
 -- Applications constraints
 ALTER TABLE applications ADD CONSTRAINT chk_applications_status 
     CHECK (status IN ('pending', 'reviewed', 'accepted', 'rejected', 'withdrawn'));

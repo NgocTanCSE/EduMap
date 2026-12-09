@@ -86,6 +86,33 @@ struct NormalizedOpportunity {
     status: String,
 }
 
+/// The `opportunities.type` column has a CHECK constraint limited to
+/// `scholarship | internship | hackathon | research | volunteer | job | other`.
+/// The frontend historically posted `"opportunity"` / arbitrary labels, which
+/// made every create fail with a constraint violation.
+fn normalize_opportunity_type(raw: Option<&str>) -> &'static str {
+    match raw.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        Some("scholarship") => "scholarship",
+        Some("internship") => "internship",
+        Some("hackathon") => "hackathon",
+        Some("competition") => "hackathon",
+        Some("research") => "research",
+        Some("volunteer") => "volunteer",
+        Some("job") | Some("employment") => "job",
+        _ => "other",
+    }
+}
+
+/// `serde_json` `Value::to_string()` on `None` produced `""`, which is not valid
+/// JSON and made the `jsonb` bind fail. Serialise a real array/object instead.
+fn json_or_empty_array(v: Option<&Value>) -> String {
+    match v {
+        Some(serde_json::Value::Null) | None => "[]".to_string(),
+        Some(val) if val.is_array() => val.to_string(),
+        Some(val) => serde_json::json!([val]).to_string(),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // SQL
 // ---------------------------------------------------------------------------
@@ -134,9 +161,10 @@ FROM scholarships WHERE deleted_at IS NULL AND status = 'active'
 "#;
 
 const DB_JOBS: &str = r#"
-SELECT id, title, description, company_name, location, job_type, salary_range,
+SELECT id, title, description, company_name, location, job_type::text AS job_type,
+       salary_range,
        CAST(required_skills AS TEXT) AS required_skills, experience_level,
-       CAST(application_deadline AS TEXT) AS application_deadline, status,
+       CAST(application_deadline AS TEXT) AS application_deadline, status::text AS status,
        CAST(created_at AS TEXT) AS created_at
 FROM jobs WHERE status = 'active'
 "#;
@@ -145,7 +173,7 @@ const DB_USER_PROFILE: &str = r#"
 SELECT id, full_name, major,
        CAST(skills AS TEXT) AS skills,
        CAST(interests AS TEXT) AS interests,
-       CAST(location AS TEXT) AS location, role
+       CAST(location AS TEXT) AS location, role::text AS role
 FROM users WHERE id::text = $1
 "#;
 
@@ -257,13 +285,13 @@ pub async fn create_opportunity(
 INSERT INTO opportunities (title, type, description, organization, location_point,
     address, deadline, requirements, benefits, url, field_tags, region, status,
     created_by, is_team_finding_open, tags, created_at, updated_at)
-VALUES ($1, $2, $3, $4, {location_point}, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-    $14, NOW(), NOW())
+VALUES ($1, $2, $3, $4, {location_point}, $5, $6::timestamptz, $7, $8, $9,
+    $10::jsonb, $11, $12, $13::uuid, $14, $15::jsonb, NOW(), NOW())
 RETURNING id
 "#,
     ))
         .bind(title)
-        .bind(body.category.as_deref().unwrap_or("opportunity"))
+        .bind(normalize_opportunity_type(body.category.as_deref()))
         .bind(body.description.as_deref().unwrap_or(""))
         .bind(body.organization.as_deref().unwrap_or(""))
         .bind(body.address.as_deref().unwrap_or(""))
@@ -271,12 +299,12 @@ RETURNING id
         .bind(body.requirements.as_deref().unwrap_or(""))
         .bind(body.benefits.as_deref().unwrap_or(""))
         .bind(body.url.as_deref().unwrap_or(""))
-        .bind(body.field_tags.as_ref().map(|t| t.to_string()).unwrap_or_default())
+        .bind(json_or_empty_array(body.field_tags.as_ref()))
         .bind(body.region.as_deref().unwrap_or(""))
         .bind("open")
         .bind(user.id.as_str())
         .bind(body.is_team_finding_open.unwrap_or(false))
-        .bind(body.tags.as_ref().map(|t| t.to_string()).unwrap_or_default())
+        .bind(json_or_empty_array(body.tags.as_ref()))
         .fetch_one(pool.db())
         .await
         .map_err(|e| AppError::Internal(format!("failed to create opportunity: {e}")))?;

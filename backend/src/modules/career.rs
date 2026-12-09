@@ -38,20 +38,22 @@ fn uploads_dir() -> PathBuf {
 // ---------------------------------------------------------------------------
 
 const DB_SELECT_JOBS: &str = r#"
-    SELECT id, title, description, company_name, location, job_type, salary_range,
+    SELECT id, title, description, company_name, location, job_type::text AS job_type,
+           salary_range,
            CAST(required_skills AS TEXT) AS required_skills,
            experience_level, CAST(application_deadline AS TEXT) AS application_deadline,
-           views, status, posted_by_user_id, career_path_id,
+           views, status::text AS status, posted_by_user_id, career_path_id,
            CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
     FROM jobs
     WHERE status = 'active'
 "#;
 
 const DB_SELECT_JOB_BY_ID: &str = r#"
-    SELECT j.id, j.title, j.description, j.company_name, j.location, j.job_type,
+    SELECT j.id, j.title, j.description, j.company_name, j.location,
+           j.job_type::text AS job_type,
            j.salary_range, CAST(j.required_skills AS TEXT) AS required_skills,
            j.experience_level, CAST(j.application_deadline AS TEXT) AS application_deadline,
-           j.views, j.status, j.posted_by_user_id, j.career_path_id,
+           j.views, j.status::text AS status, j.posted_by_user_id, j.career_path_id,
            CAST(j.created_at AS TEXT) AS created_at, CAST(j.updated_at AS TEXT) AS updated_at,
            u.full_name AS posted_by_name
     FROM jobs j
@@ -76,20 +78,23 @@ const DB_SELECT_PATH_BY_ID: &str = r#"
 
 const DB_SELECT_USER_CAREER: &str = r#"
     SELECT id, user_id, career_path_id, goal_title, description,
-           CAST(target_date AS TEXT) AS target_date, status,
+           CAST(target_date AS TEXT) AS target_date, status::text AS status,
            CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
     FROM user_careers WHERE user_id::text = $1 ORDER BY created_at DESC
 "#;
 
 const DB_SELECT_USER_SKILL: &str = r#"
-    SELECT id, user_id, skill_name, proficiency_level, description,
+    SELECT id, user_id, skill_name, proficiency_level::text AS proficiency_level,
+           description,
            CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
     FROM user_skills WHERE user_id::text = $1 ORDER BY skill_name ASC
 "#;
 
 const DB_SELECT_APPLICATIONS: &str = r#"
-    SELECT id, user_id, job_id, cover_letter, resume_url, status,
-           CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at,
+    SELECT a.id, a.user_id, a.job_id, a.cover_letter, a.resume_url,
+           a.status::text AS status,
+           CAST(a.created_at AS TEXT) AS created_at,
+           CAST(a.updated_at AS TEXT) AS updated_at,
            job.title AS job_title, job.company_name AS job_company_name,
            job.location AS job_location, CAST(job.application_deadline AS TEXT)
            AS job_deadline
@@ -99,34 +104,41 @@ const DB_SELECT_APPLICATIONS: &str = r#"
 "#;
 
 const DB_SELECT_APPLICATION_BY_ID: &str = r#"
-    SELECT id, user_id, job_id, cover_letter, resume_url, status,
-           CAST(updated_at AS TEXT) AS updated_at,
-           CAST(created_at AS TEXT) AS created_at,
+    SELECT a.id, a.user_id, a.job_id, a.cover_letter, a.resume_url,
+           a.status::text AS status,
+           CAST(a.updated_at AS TEXT) AS updated_at,
+           CAST(a.created_at AS TEXT) AS created_at,
            job.title AS job_title, job.location AS job_location
     FROM applications a
     LEFT JOIN jobs job ON job.id::text = a.job_id::text
-    WHERE id::text = $1 AND user_id::text = $2
+    WHERE a.id::text = $1 AND a.user_id::text = $2
 "#;
 
 const DB_INSERT_JOB: &str = r#"
     INSERT INTO jobs (title, description, company_name, location, job_type,
                       salary_range, required_skills, experience_level,
                       application_deadline, posted_by_user_id, career_path_id, status)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    VALUES ($1, $2, $3, $4, $5::job_type_enum, $6, $7::jsonb, $8,
+            $9::timestamptz, $10::uuid, $11, $12::job_status_enum)
     RETURNING id, CAST(created_at AS TEXT) AS created_at
 "#;
 
 const DB_INSERT_CAREER_PATH: &str = r#"
     INSERT INTO career_paths (title, field, description, skills_required,
                               roadmap_json, salary_range, demand_level)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7)
     RETURNING CAST(id AS TEXT) AS id, CAST(created_at AS TEXT) AS created_at
 "#;
 
 const DB_UPDATE_JOB: &str = r#"
-    UPDATE jobs SET title = $1, description = $2, company_name = $3, location = $4,
-        job_type = COALESCE($5, job_type), salary_range = $6, required_skills = $7,
-        experience_level = $8, application_deadline = $9, status = COALESCE($10, status),
+    UPDATE jobs SET title = COALESCE($1, title),
+        description = COALESCE($2, description),
+        company_name = COALESCE($3, company_name),
+        location = COALESCE($4, location),
+        job_type = COALESCE($5::job_type_enum, job_type), salary_range = $6,
+        required_skills = $7, experience_level = $8,
+        application_deadline = $9::timestamptz,
+        status = COALESCE($10::job_status_enum, status),
         updated_at = NOW()
     WHERE id::text = $11 AND posted_by_user_id::text = $12
     RETURNING id, CAST(updated_at AS TEXT) AS updated_at
@@ -135,21 +147,22 @@ const DB_UPDATE_JOB: &str = r#"
 const DB_CREATE_USER_CAREER: &str = r#"
     INSERT INTO user_careers (user_id, career_path_id, goal_title, description,
                               target_date, status)
-    VALUES ($1::uuid,$2,$3,$4,$5,$6)
+    VALUES ($1::uuid,$2,$3,$4,$5::date,$6::user_career_status_enum)
     RETURNING id, CAST(created_at AS TEXT) AS created_at
 "#;
 
 const DB_UPDATE_USER_CAREER: &str = r#"
     UPDATE user_careers SET career_path_id = COALESCE($1, career_path_id),
-        goal_title = $2, description = $3, target_date = COALESCE($4, target_date),
-        status = $5, updated_at = NOW()
+        goal_title = COALESCE($2, goal_title), description = $3,
+        target_date = COALESCE($4::date, target_date),
+        status = $5::user_career_status_enum, updated_at = NOW()
     WHERE id::text = $6 AND user_id::text = $7
     RETURNING id, CAST(updated_at AS TEXT) AS updated_at
 "#;
 
 const DB_CREATE_USER_SKILL: &str = r#"
     INSERT INTO user_skills (user_id, skill_name, proficiency_level, description)
-    VALUES ($1::uuid,$2,$3,$4)
+    VALUES ($1::uuid,$2,$3::skill_proficiency_enum,$4)
     ON CONFLICT (user_id, skill_name) DO UPDATE SET
         proficiency_level = EXCLUDED.proficiency_level,
         description = EXCLUDED.description,
@@ -158,7 +171,7 @@ const DB_CREATE_USER_SKILL: &str = r#"
 "#;
 
 const DB_UPDATE_USER_SKILL: &str = r#"
-    UPDATE user_skills SET proficiency_level = COALESCE($1, proficiency_level),
+    UPDATE user_skills SET proficiency_level = COALESCE($1::skill_proficiency_enum, proficiency_level),
         description = $2, updated_at = NOW()
     WHERE id::text = $3 AND user_id::text = $4
     RETURNING id, CAST(updated_at AS TEXT) AS updated_at
@@ -166,13 +179,13 @@ const DB_UPDATE_USER_SKILL: &str = r#"
 
 const DB_INSERT_APPLICATION: &str = r#"
     INSERT INTO applications (user_id, job_id, cover_letter, resume_url, status)
-    VALUES ($1::uuid,$2::uuid,$3,$4,$5)
+    VALUES ($1::uuid,$2::uuid,$3,$4,$5::application_status_enum)
     RETURNING id, CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT)
            AS updated_at
 "#;
 
 const DB_UPDATE_APPLICATION_STATUS: &str = r#"
-    UPDATE applications SET status = $1, updated_at = NOW()
+    UPDATE applications SET status = $1::application_status_enum, updated_at = NOW()
     WHERE id::text = $2 AND user_id::text = $3
     RETURNING id, CAST(updated_at AS TEXT) AS updated_at
 "#;
@@ -1181,7 +1194,7 @@ pub async fn update_application_status(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
     let application = crate::db::query(
-        r#"SELECT a.id, a.status, a.user_id, job.posted_by_user_id
+        r#"SELECT a.id, a.status::text AS status, a.user_id, job.posted_by_user_id
            FROM applications a LEFT JOIN jobs job ON job.id::text = a.job_id::text
            WHERE a.id::text = $1"#
     )
@@ -1227,7 +1240,7 @@ pub async fn withdraw_application(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
     let application = crate::db::query(
-        r#"SELECT id, status FROM applications WHERE id::text = $1 AND user_id::text = $2"#
+        r#"SELECT id, status::text AS status FROM applications WHERE id::text = $1 AND user_id::text = $2"#
     )
     .bind(&id)
     .bind(&user.id)
@@ -1357,7 +1370,7 @@ pub async fn get_ai_advice(
     // the AI service handles a user id — the payload is the minimum the endpoint
     // expects.
     let user_row = crate::db::query(
-        r#"SELECT id, full_name, email, avatar_url, role, mbti_type FROM users WHERE id::text = $1"#
+        r#"SELECT id, full_name, email, avatar_url, role::text AS role, mbti_type FROM users WHERE id::text = $1"#
     )
     .bind(&user.id)
     .fetch_optional(pool.db())

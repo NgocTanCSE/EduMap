@@ -65,10 +65,10 @@ const DB_INSERT_PIN: &str = r#"
     INSERT INTO pins (title, content, type, poster_name, posted_by,
                       location, city, district, province, status, photos, tags,
                       created_at, updated_at)
-    VALUES ($1, $2, $3, $4, $5, ST_SetSRID(ST_GeomFromGeoJSON($6), 4326),
-            $7, $8, $9, $10, $11, $12, NOW(), NOW())
+    VALUES ($1, $2, $3, $4, $5::uuid, ST_SetSRID(ST_GeomFromGeoJSON($6), 4326),
+            $7, $8, $9, $10, $11::jsonb, $12::jsonb, NOW(), NOW())
     RETURNING id::text AS id, title, content, CAST(type AS TEXT) AS type,
-              poster_name, posted_by, ST_AsText(location) AS location,
+              poster_name, posted_by::text AS posted_by, ST_AsText(location) AS location,
               city, district, province,
               CAST(photos AS TEXT) AS photos, CAST(tags AS TEXT) AS tags,
               status, CAST(created_at AS TEXT) AS created_at,
@@ -194,7 +194,10 @@ pub async fn find_pins(
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let mut filters: Vec<String> = Vec::new();
-    let mut binds: Vec<Value> = Vec::new();
+    // Binds are plain text: `serde_json::Value` encodes as JSONB in sqlx, which
+    // then fails every `text vs jsonb` / `uuid vs jsonb` comparison. Values are
+    // bound as `&str` and cast explicitly in SQL where needed.
+    let mut binds: Vec<String> = Vec::new();
 
     // `mine=true` đòi hỏi người gọi đăng nhập (ghi danh được pin của riêng
     // họ — public pages cũng bật được `?mine=true` khi đăng nhập).
@@ -206,34 +209,36 @@ pub async fn find_pins(
                 "Bạn cần đăng nhập để xem các pin của mình.".to_string(),
             )),
         };
-        binds.push(Value::String(user_id));
-        filters.push(format!("posted_by = ${}", binds.len()));
+        binds.push(user_id);
+        // $1/$2 are LIMIT/OFFSET (bound first) — filter params start at $3.
+        filters.push(format!("posted_by::text = ${}", binds.len() + 2));
     } else {
         filters.push("status = 'published'".to_string());
     }
 
     if let Some(status) = q.status.as_ref().filter(|v| !v.trim().is_empty()) {
-        binds.push(Value::String(status.to_string()));
-        filters.push(format!("status = ${}", binds.len()));
+        binds.push(status.to_string());
+        filters.push(format!("status = ${}", binds.len() + 2));
     }
 
     if let Some(kind) = q.r#type.as_ref().filter(|v| !v.trim().is_empty()) {
-        binds.push(Value::String(kind.to_string()));
-        filters.push(format!("type = ${}", binds.len()));
+        binds.push(kind.to_string());
+        filters.push(format!("type = ${}", binds.len() + 2));
     }
 
     if let Some(bbox) = q.bbox.as_ref().filter(|v| !v.trim().is_empty()) {
         let (w, s, e, n) = bbox_to_envelope(bbox)?;
-        binds.push(w.into());
-        binds.push(s.into());
-        binds.push(e.into());
-        binds.push(n.into());
+        binds.push(w.to_string());
+        binds.push(s.to_string());
+        binds.push(e.to_string());
+        binds.push(n.to_string());
         filters.push(format!(
-            "ST_Intersects(location, ST_MakeEnvelope(${}, ${}, ${}, ${}, 4326))",
-            binds.len() - 3,
-            binds.len() - 2,
-            binds.len() - 1,
-            binds.len()
+            "ST_Intersects(CAST(location AS geometry), \
+             ST_MakeEnvelope(${}::float8, ${}::float8, ${}::float8, ${}::float8, 4326))",
+            binds.len() - 3 + 2,
+            binds.len() - 2 + 2,
+            binds.len() - 1 + 2,
+            binds.len() + 2
         ));
     }
 
@@ -397,11 +402,13 @@ pub async fn update_pin(
 
     // Builds `SET a = $1, b = $2` + binds (order = bindings.len + id).
     let mut set: Vec<String> = Vec::new();
-    let mut binds: Vec<Value> = Vec::new();
+    // Text binds only (see `find_pins`): JSONB binds break uuid/text/varchar
+    // comparisons and assignments.
+    let mut binds: Vec<String> = Vec::new();
 
     let mut push = |field: &str, value: Option<&str>| {
         if let Some(v) = value.filter(|v| !v.trim().is_empty()) {
-            binds.push(Value::String(v.to_string()));
+            binds.push(v.to_string());
             set.push(format!("{} = ${}", field, binds.len()));
         }
     };
@@ -415,20 +422,23 @@ pub async fn update_pin(
     push("status", body.status.as_deref());
 
     if let Some(photos) = body.photos.as_deref().filter(|v| !v.is_empty()) {
-        binds.push(Value::String(serde_json::to_string(photos).unwrap_or_default()));
-        set.push(format!("photos = ${}", binds.len()));
+        binds.push(serde_json::to_string(photos).unwrap_or_default());
+        set.push(format!("photos = ${}::jsonb", binds.len()));
     }
     if let Some(tags) = body.tags.as_deref().filter(|v| !v.is_empty()) {
-        binds.push(Value::String(serde_json::to_string(tags).unwrap_or_default()));
-        set.push(format!("tags = ${}", binds.len()));
+        binds.push(serde_json::to_string(tags).unwrap_or_default());
+        set.push(format!("tags = ${}::jsonb", binds.len()));
     }
 
     // `location` = GeoJSON text (postgis).
     if let Some(location) = body.location.as_ref() {
         let geo = serde_json::to_string(location).unwrap_or_default();
         if !geo.is_empty() {
-            binds.push(Value::String(geo));
-            set.push(format!("location = ${}", binds.len()));
+            binds.push(geo);
+            set.push(format!(
+                "location = ST_SetSRID(ST_GeomFromGeoJSON(${}), 4326)",
+                binds.len()
+            ));
         }
     }
 
@@ -439,7 +449,13 @@ pub async fn update_pin(
     }
 
     let sql = format!(
-        "UPDATE pins SET {} WHERE id = ${} RETURNING *",
+        "UPDATE pins SET {} WHERE id::text = ${} \
+         RETURNING id::text AS id, title, content, CAST(type AS TEXT) AS type, \
+                   poster_name, posted_by::text AS posted_by, ST_AsText(location) AS location, \
+                   city, district, province, \
+                   CAST(photos AS TEXT) AS photos, CAST(tags AS TEXT) AS tags, \
+                   status, CAST(created_at AS TEXT) AS created_at, \
+                   CAST(updated_at AS TEXT) AS updated_at",
         set.join(", "),
         binds.len() + 1
     );

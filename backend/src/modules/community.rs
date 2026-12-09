@@ -194,7 +194,7 @@ const DB_SELECT_POSTS: &str = r#"
                to_jsonb(p)->>'source'       AS source,
                to_jsonb(p)->>'source_url'   AS source_url,
                to_jsonb(p)->>'published_at' AS published_at,
-               a.full_name AS author_name, a.avatar_url AS author_avatar, a.role AS author_role,
+               a.full_name AS author_name, a.avatar_url AS author_avatar, a.role::text AS author_role,
                g.name AS group_name, g.description AS group_description, g.id AS group_row_id
         FROM posts p
         LEFT JOIN users a ON a.id::text = p.author_id::text
@@ -213,7 +213,7 @@ const DB_SELECT_POST_BY_ID: &str = r#"
            to_jsonb(p)->>'source'       AS source,
            to_jsonb(p)->>'source_url'   AS source_url,
            to_jsonb(p)->>'published_at' AS published_at,
-           a.full_name AS author_name, a.avatar_url AS author_avatar, a.role AS author_role,
+           a.full_name AS author_name, a.avatar_url AS author_avatar, a.role::text AS author_role,
            g.name AS group_name, g.description AS group_description, g.id AS group_row_id
     FROM posts p
     LEFT JOIN users a ON a.id::text = p.author_id::text
@@ -225,7 +225,7 @@ const DB_SELECT_COMMENTS: &str = r#"
     SELECT c.id, c.post_id, c.author_id, c.content, c.like_count, c.status,
            CAST(c.created_at AS TEXT) AS created_at,
            CAST(c.updated_at AS TEXT) AS updated_at,
-           a.full_name AS author_name, a.avatar_url AS author_avatar, a.role AS author_role
+           a.full_name AS author_name, a.avatar_url AS author_avatar, a.role::text AS author_role
     FROM comments c
     LEFT JOIN users a ON a.id::text = c.author_id::text
     WHERE c.post_id::text = $1 AND c.status = 'active' AND c.deleted_at IS NULL
@@ -753,7 +753,7 @@ pub async fn add_comment(
         "SELECT c.id, c.post_id, c.author_id, c.content, c.like_count, c.status, \
                 CAST(c.created_at AS TEXT) AS created_at, \
                 CAST(c.updated_at AS TEXT) AS updated_at, \
-                a.full_name AS author_name, a.avatar_url AS author_avatar, a.role AS author_role \
+                a.full_name AS author_name, a.avatar_url AS author_avatar, a.role::text AS author_role \
          FROM comments c \
          LEFT JOIN users a ON a.id::text = c.author_id::text \
          WHERE c.id::text = $1",

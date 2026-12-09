@@ -124,7 +124,7 @@ LIMIT 1
 const DB_INSERT_BOOKING: &str = r#"
 INSERT INTO stem_lab_bookings (lab_id, user_id, equipment_name, start_time,
                                end_time, status, note, created_at, updated_at)
-VALUES ($1::uuid,$2::uuid,$3,$4,$5,'pending',$6,NOW(),NOW())
+VALUES ($1::uuid,$2::uuid,$3,$4::timestamptz,$5::timestamptz,'pending',$6,NOW(),NOW())
 RETURNING id, lab_id, user_id, equipment_name,
           CAST(start_time AS TEXT) AS start_time,
           CAST(end_time AS TEXT) AS end_time,
@@ -327,7 +327,7 @@ pub async fn register_lab(
 INSERT INTO stem_labs (name, school_id, location_point, description, equipment,
     location_point_text, capacity, booking_available, photos, contact,
     created_at, updated_at)
-VALUES ($1,$2::uuid,{location_sql},$3,$4,$5,$6,$7,$8,$9,NOW(),NOW())
+VALUES ($1,$2::uuid,{location_sql},$3,$4::jsonb,$5,$6,$7,$8::jsonb,$9,NOW(),NOW())
 RETURNING id
 "#,
     ))

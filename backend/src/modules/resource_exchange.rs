@@ -49,6 +49,7 @@ pub struct MatchesQuery {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateResource {
+    #[serde(rename = "type", alias = "type_", alias = "resource_type")]
     pub type_: String,
     pub title: String,
     pub description: Option<String>,
@@ -166,10 +167,10 @@ FROM resources
 const DB_RESOURCE_BY_ID: &str = r#"SELECT * FROM resources WHERE id::text = $1"#;
 
 const DB_INSERT_RESOURCE: &str = r#"
-INSERT INTO resources (type, title, description, condition, location, CAST(lat AS DOUBLE PRECISION) AS "lat", CAST(lng AS DOUBLE PRECISION) AS "lng",
+INSERT INTO resources (type, title, description, condition, location, lat, lng,
     available_from, cost, contact_method, status, is_verified, tags, metadata,
     created_by, created_at, updated_at)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::uuid,NOW(),NOW())
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::uuid,NOW(),NOW())
 RETURNING id
 "#;
 
@@ -189,7 +190,7 @@ const DB_INSERT_REQUEST: &str = r#"
 INSERT INTO resource_requests (need_type, title, description, urgency, location,
     lat, lng, deadline, preferred_min_condition, contact_method, status, tags,
     created_by, created_at, updated_at)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::uuid,NOW(),NOW())
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8::timestamptz,$9,$10,$11,$12::jsonb,$13::uuid,NOW(),NOW())
 RETURNING id
 "#;
 
@@ -303,13 +304,31 @@ pub async fn create_resource(
         .bind(body.contact_method.as_deref().unwrap_or(""))
         .bind(body.status.as_deref().unwrap_or("available"))
         .bind(body.is_verified.unwrap_or(false))
-        .bind(body.tags.as_ref().map(|t| t.to_string()).unwrap_or_default())
-        .bind(body.metadata.as_ref().map(|t| t.to_string()).unwrap_or_default())
+        .bind(json_or_array(body.tags.as_ref()))
+        .bind(json_or_object(body.metadata.as_ref()))
         .bind(user.id.as_str())
         .fetch_one(pool.db())
         .await
         .map_err(|e| AppError::Internal(format!("failed to create resource: {e}")))?;
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id") }))))
+}
+
+/// `Value::to_string()` on `None` yields `""`, which is invalid JSON for a
+/// `jsonb` bind. Fall back to a real empty array/object.
+fn json_or_array(v: Option<&Value>) -> String {
+    match v {
+        Some(serde_json::Value::Null) | None => "[]".to_string(),
+        Some(val) if val.is_array() => val.to_string(),
+        Some(val) => serde_json::json!([val]).to_string(),
+    }
+}
+
+fn json_or_object(v: Option<&Value>) -> String {
+    match v {
+        Some(serde_json::Value::Null) | None => "{}".to_string(),
+        Some(val) if val.is_object() => val.to_string(),
+        Some(val) => serde_json::json!({ "value": val }).to_string(),
+    }
 }
 
 fn row_to_resource_json(row: &sqlx::postgres::PgRow) -> Value {
@@ -411,7 +430,7 @@ pub async fn create_resource_request(
         .bind(body.preferred_min_condition.unwrap_or(0))
         .bind(body.contact_method.as_deref().unwrap_or(""))
         .bind(body.status.as_deref().unwrap_or("open"))
-        .bind(body.tags.as_ref().map(|t| t.to_string()).unwrap_or_default())
+        .bind(json_or_array(body.tags.as_ref()))
         .bind(user.id.as_str())
         .fetch_one(pool.db())
         .await

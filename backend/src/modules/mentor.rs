@@ -40,10 +40,14 @@ const MEET_JITSI_PREFIX: &str = "https://meet.jit.si/edumap-mentor-";
 #[derive(Debug, Clone, Deserialize)]
 pub struct RegisterMentorForm {
     pub bio: Option<String>,
-    pub specialties: Option<String>,
-    #[serde(alias = "experienceYears")]
+    /// Accepts either a JSON array or a comma-separated string.
+    #[serde(default, deserialize_with = "de_opt_string_list")]
+    pub specialties: Option<Vec<String>>,
+    /// Accepts a number or a numeric string.
+    #[serde(default, alias = "experienceYears", deserialize_with = "de_opt_num_str")]
     pub experience_years: Option<String>,
-    #[serde(alias = "hourlyRate")]
+    /// Accepts a number or a numeric string.
+    #[serde(default, alias = "hourlyRate", deserialize_with = "de_opt_num_str")]
     pub hourly_rate: Option<String>,
 }
 
@@ -83,12 +87,51 @@ pub struct UpdateBookingStatusForm {
     pub status: String,
 }
 
+/// Accept a JSON number or a numeric string, normalising to `Option<String>`
+/// so the existing `.parse()` call sites keep working.
+fn de_opt_num_str<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw.and_then(|v| match v {
+        serde_json::Value::Number(n) => Some(n.to_string()),
+        serde_json::Value::String(s) if !s.trim().is_empty() => Some(s),
+        _ => None,
+    }))
+}
+
+fn de_opt_string_list<'de, D>(deserializer: D) -> Result<Option<Vec<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw.and_then(|v| match v {
+        serde_json::Value::Array(items) => Some(
+            items
+                .into_iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect(),
+        ),
+        serde_json::Value::String(s) if !s.trim().is_empty() => Some(
+            s.split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect(),
+        ),
+        _ => None,
+    }))
+}
+
 // ---------------------------------------------------------------------------
 // SQL statements
 // ---------------------------------------------------------------------------
 
 const DB_SELECT_USER: &str = r#"
-    SELECT id, full_name, email, avatar_url, major, mbti_type, location,
+    SELECT id, full_name, email, avatar_url, major, mbti_type, CAST(location AS TEXT) AS location,
            CAST(skills AS TEXT) AS skills,
            CAST(interests AS TEXT) AS interests
     FROM users WHERE id::text = $1
@@ -103,7 +146,7 @@ const DB_MENTOR_BASE: &str = r#"
            CAST(m.updated_at AS TEXT) AS updated_at,
            u.full_name, u.email, u.avatar_url, u.major, u.mbti_type,
            CAST(u.skills AS TEXT) AS skills,
-           CAST(u.interests AS TEXT) AS interests, u.role
+           CAST(u.interests AS TEXT) AS interests, u.role::text AS role
     FROM mentors m LEFT JOIN users u ON u.id::text = m.user_id::text
 "#;
 
@@ -116,7 +159,7 @@ const DB_MENTOR_BY_ID: &str = r#"
            CAST(m.updated_at AS TEXT) AS updated_at,
            u.full_name, u.email, u.avatar_url, u.major, u.mbti_type,
            CAST(u.skills AS TEXT) AS skills,
-           CAST(u.interests AS TEXT) AS interests, u.role
+           CAST(u.interests AS TEXT) AS interests, u.role::text AS role
     FROM mentors m LEFT JOIN users u ON u.id::text = m.user_id::text
     WHERE m.user_id::text = $1
 "#;
@@ -130,7 +173,7 @@ const DB_MENTORS: &str = r#"
            CAST(m.updated_at AS TEXT) AS updated_at,
            u.full_name, u.email, u.avatar_url, u.major, u.mbti_type,
            CAST(u.skills AS TEXT) AS skills,
-           CAST(u.interests AS TEXT) AS interests, u.role
+           CAST(u.interests AS TEXT) AS interests, u.role::text AS role
     FROM mentors m LEFT JOIN users u ON u.id::text = m.user_id::text
     WHERE m.is_verified = true
     ORDER BY m.rating_avg DESC
@@ -139,7 +182,7 @@ const DB_MENTORS: &str = r#"
 const DB_INSERT_MENTOR: &str = r#"
     INSERT INTO mentors (user_id, bio, specialties, experience_years,
                          hourly_rate, is_verified)
-    VALUES ($1::uuid,$2,$3,$4,$5,$6)
+    VALUES ($1::uuid,$2,$3::jsonb,$4,$5,$6)
     RETURNING user_id, bio, specialties, experience_years,
               CAST(rating_avg AS TEXT) AS rating_avg,
               CAST(hourly_rate AS TEXT) AS hourly_rate, is_verified,
@@ -362,23 +405,6 @@ fn parse_timestamp(s: &str) -> Result<chrono::DateTime<Utc>, AppError> {
         .ok_or_else(|| AppError::BadRequest("Giờ không hợp lệ".to_string()))
 }
 
-/// Parse `specialties` của Mentor: nhận được JSON mảng (`["UI","UX"]`)
-/// hoặc danh sách phân tách dấu phẩy.
-fn parse_specialties(raw: Option<&str>) -> Vec<String> {
-    match raw {
-        Some(v) if !v.trim().is_empty() => {
-            let v = v.trim();
-            if v.starts_with('[') {
-                if let Ok(arr) = serde_json::from_str::<Vec<String>>(v) {
-                    return arr.into_iter().map(|s| s.trim().to_string()).collect();
-                }
-            }
-            v.split(',').map(|s| s.trim().to_string()).collect()
-        }
-        _ => Vec::new(),
-    }
-}
-
 /// Trả lại vec đã cho, hoặc giá trị mặc định khi vec rỗng (Vec không có
 /// `if_empty` trong std).
 fn if_empty<T: Clone>(vec: &[T], default: Vec<T>) -> Vec<T> {
@@ -511,7 +537,7 @@ pub async fn register_mentor(
         ));
     }
 
-    let specialties = parse_specialties(form.specialties.as_deref());
+    let specialties = form.specialties.clone().unwrap_or_default();
     let experience_years = form
         .experience_years
         .as_deref()
@@ -522,7 +548,7 @@ pub async fn register_mentor(
     let inserted = crate::db::query(DB_INSERT_MENTOR)
         .bind(&user_id)
         .bind(&form.bio)
-        .bind(&serde_json::Value::from(specialties))
+        .bind(serde_json::to_string(&specialties).unwrap_or_else(|_| "[]".to_string()))
         .bind(&experience_years)
         .bind(&hourly_rate)
         .bind(&false)

@@ -353,7 +353,7 @@ const DB_INSERT_TRANSACTION: &str = r#"
 const DB_SELECT_MY_ORDERS: &str = r#"
     SELECT "id", "userId", CAST("totalAmount" AS TEXT) AS total_amount, "currency",
            "status", "shippingAddress", CAST("created_at" AS TEXT) AS created_at
-    FROM orders WHERE "userId" = $1 ORDER BY "created_at" DESC
+    FROM orders WHERE "userId"::text = $1 ORDER BY "created_at" DESC
 "#;
 
 const DB_SELECT_ORDER_ITEMS: &str = r#"

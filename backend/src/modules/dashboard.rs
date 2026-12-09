@@ -22,7 +22,7 @@ use serde_json::Value;
 /// `GET /api/dashboard/overview` — tất cả trong một lần round-trip.
 const DB_DASHBOARD_OVERVIEW: &str = r#"
 WITH user_base AS (
-    SELECT id, full_name, email, avatar_url, role FROM users WHERE id::text = $1
+    SELECT id, full_name, email, avatar_url, role::text AS role FROM users WHERE id::text = $1
 ), learning AS (
     SELECT COUNT(*) AS c FROM user_learning_history WHERE user_id::text = $1
 ), skills AS (
@@ -34,7 +34,7 @@ WITH user_base AS (
 ), certs AS (
     SELECT COUNT(*) AS c FROM user_certificates WHERE user_id::text = $1 AND status = 'active'
 ), goals AS (
-    SELECT id, goal_title, description, status, target_date,
+    SELECT id, goal_title, description, status::text AS status, target_date,
            CAST(created_at AS TEXT) AS created_at
     FROM user_careers WHERE user_id::text = $1 AND status = 'active' LIMIT 3
 ), bookings_f AS (
@@ -61,7 +61,7 @@ SELECT
 /// `GET /api/dashboard/history` — lịch sử ứng tuyển/đăng ký, gom UNION.
 const DB_DASHBOARD_HISTORY: &str = r#"
 SELECT type, title, status, CAST(created_at AS TEXT) AS created_at FROM (
-    SELECT 'application' AS type, j.title, a.status, a.created_at::text AS created_at
+    SELECT 'application' AS type, j.title, a.status::text AS status, a.created_at::text AS created_at
     FROM applications a JOIN jobs j ON j.id::text = a.job_id::text WHERE a.user_id::text = $1
     UNION ALL
     SELECT 'registration', e.title, er.status, er.created_at::text
@@ -83,7 +83,7 @@ SELECT type, title, status, CAST(created_at AS TEXT) AS created_at FROM (
 /// `GET /api/dashboard/stats` — thống kê admin.
 const DB_STATS_USERS: &str = r#"SELECT COUNT(*) AS c FROM users"#;
 const DB_STATS_EVENTS: &str = r#"SELECT COUNT(*) AS c FROM user_events"#;
-const DB_STATS_ROLES: &str = r#"SELECT role, COUNT(*) AS c FROM users GROUP BY role"#;
+const DB_STATS_ROLES: &str = r#"SELECT role::text AS role, COUNT(*) AS c FROM users GROUP BY role"#;
 const DB_STATS_TREND: &str = r#"
 SELECT TO_CHAR(created_at, 'YYYY-MM') AS month, COUNT(*) AS c FROM users
 GROUP BY month ORDER BY month ASC

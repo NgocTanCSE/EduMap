@@ -66,7 +66,7 @@ const DB_INSERT_CERTIFICATE: &str = r#"
     INSERT INTO user_certificates
         (id, user_id, template_id, issued_at, verify_code,
          blockchain_metadata, pdf_url, qr_url, status)
-    VALUES ($1,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9)
+    VALUES ($1,$2::uuid,$3::uuid,$4::timestamptz,$5,$6::jsonb,$7,$8,$9)
     RETURNING id,
             verify_code,
             CAST(issued_at AS TEXT) AS issued_at,

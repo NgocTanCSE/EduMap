@@ -76,21 +76,21 @@ const DB_INSERT_ANSWER: &str = r#"
 
 const DB_INSERT_CONNECTION: &str = r#"
     INSERT INTO student_connections (requester_id, receiver_id, status)
-    VALUES ($1, $2, 'pending')
+    VALUES ($1::uuid, $2::uuid, 'pending')
     RETURNING id, CAST(created_at AS TEXT) AS created_at
 "#;
 
 const DB_SELECT_MY_NETWORK: &str = r#"
     SELECT
         c.id AS connection_id, c.status, c.created_at,
-        CASE WHEN c.requester_id = $1 THEN r.full_name ELSE s.full_name END AS name,
-        CASE WHEN c.requester_id = $1 THEN r.avatar_url ELSE s.avatar_url END AS avatar_url,
-        CASE WHEN c.requester_id = $1 THEN r.id ELSE s.id END AS friend_id
+        CASE WHEN c.requester_id::text = $1 THEN r.full_name ELSE s.full_name END AS name,
+        CASE WHEN c.requester_id::text = $1 THEN r.avatar_url ELSE s.avatar_url END AS avatar_url,
+        CASE WHEN c.requester_id::text = $1 THEN r.id ELSE s.id END AS friend_id
     FROM student_connections c
     JOIN users r ON r.id::text = c.requester_id::text
     JOIN users s ON s.id::text = c.receiver_id::text
-    WHERE (c.requester_id = $1 AND c.status = 'accepted')
-       OR (c.receiver_id = $1 AND c.status = 'accepted')
+    WHERE (c.requester_id::text = $1 AND c.status = 'accepted')
+       OR (c.receiver_id::text = $1 AND c.status = 'accepted')
 "#;
 
 const DB_SELECT_PENDING_REQUESTS: &str = r#"
@@ -99,19 +99,19 @@ const DB_SELECT_PENDING_REQUESTS: &str = r#"
            u.id AS requester_id
     FROM student_connections c
     JOIN users u ON u.id::text = c.requester_id::text
-    WHERE c.receiver_id = $1 AND c.status = 'pending'
+    WHERE c.receiver_id::text = $1 AND c.status = 'pending'
 "#;
 
 const DB_SELECT_REQUEST_BY_ID: &str = r#"
     SELECT c.id, c.requester_id, c.receiver_id, c.status
     FROM student_connections c
-    WHERE c.id::text = $1 AND c.receiver_id = $2 AND c.status = 'pending'
+    WHERE c.id::text = $1 AND c.receiver_id::text = $2 AND c.status = 'pending'
 "#;
 
 const DB_SELECT_EXISTING_CONNECTION: &str = r#"
     SELECT id FROM student_connections
-    WHERE (requester_id = $1 AND receiver_id = $2)
-       OR (requester_id = $2 AND receiver_id = $1)
+    WHERE (requester_id::text = $1 AND receiver_id::text = $2)
+       OR (requester_id::text = $2 AND receiver_id::text = $1)
 "#;
 
 const DB_SELECT_USER_BY_ID: &str = r#"

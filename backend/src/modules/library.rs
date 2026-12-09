@@ -376,7 +376,27 @@ pub async fn create_resource(
             .collect(),
     };
 
-    let row = crate::db::query(DB_INSERT_RESOURCE)
+    // `learning_materials.tags` is `JSONB` in `schema.sql` but `TEXT[]` on the
+    // live Supabase instance (schema drift, AGENTS §40.20). Bind the tags as a
+    // JSON string in both cases and let SQL adapt (`::jsonb` vs
+    // `ARRAY(jsonb_array_elements_text(...))`), keeping one bind chain.
+    let tags_is_array = crate::db::udt(pool.db(), "learning_materials", "tags")
+        .await
+        .map(|u| u == "_text")
+        .unwrap_or(false);
+    let tags_value = serde_json::to_string(&tags).unwrap_or_else(|_| "[]".to_string());
+
+    let tags_expr = if tags_is_array {
+        "ARRAY(SELECT jsonb_array_elements_text($9::jsonb))"
+    } else {
+        "$9::jsonb"
+    };
+    let sql = DB_INSERT_RESOURCE.replace(
+        "$9,",
+        &format!("{tags_expr},"),
+    );
+
+    let row = crate::db::query(&sql)
         .bind(&form.title)
         .bind(form.description.as_deref())
         .bind(resource_type)
@@ -385,7 +405,7 @@ pub async fn create_resource(
         .bind(Some(user.id.as_str()))
         .bind(form.file_url.as_deref())
         .bind(form.thumbnail_url.as_deref())
-        .bind(&tags)
+        .bind(tags_value)
         .fetch_one(pool.db())
         .await
         .map_err(AppError::from)?;

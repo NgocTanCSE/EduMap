@@ -4996,3 +4996,108 @@ file đã vượt biên.
 Kết quả: ảnh chụp 8 MB → ~200–400 KB trước khi rời trình duyệt; không còn 413;
 không còn thẻ trống ảnh. Verify local: `tsc --noEmit` 406 file → 0 lỗi type thật;
 `cargo test` 22/22 (phần backend không đổi).
+
+## 50. `prepared statement "sqlx_s_N" already exists` — nguyên nhân thật (2026-12-10)
+
+Lỗi production (1/16 request trên `/api/community/posts`, sau đó cả
+`/api/mentoring/mentors`, `/api/career/jobs`) **không** phải do
+`persistent(false)` / `statement_cache_capacity(0)` như §48.2 kết luận. Hai
+tên đó là **statement nội bộ của chính sqlx**.
+
+### 50.1 Cơ chế
+
+Khi một result set chứa **cột kiểu custom của Postgres** (ENUM hoặc PostGIS
+`geometry`/`geography`), sqlx phải hỏi server kiểu đó là gì. Việc hỏi này chạy
+qua `query_as`/`query_scalar` **nội bộ** trong `sqlx-postgres`
+(`connection/describe.rs`):
+
+```
+SELECT oid::regtype::text, typtype, ... FROM pg_catalog.pg_type WHERE oid = $1
+SELECT enumlabel FROM pg_catalog.pg_enum WHERE enumtypid = $1 ORDER BY enumsortorder
+```
+
+Hai query đó dùng `persistent = true` → sqlx cấp tên `sqlx_s_1`, `sqlx_s_2`, …
+`.persistent(false)` của `crate::db::query` **không áp dụng** cho chúng.
+`statement_cache_capacity(0)` chỉ tắt cache — sqlx vẫn *tạo* statement có tên,
+và vì cache tắt nó **không bao giờ** `Close` các statement đó. Trên PgBouncer
+transaction mode, connection vật lý được luân chuyển giữa các client, nên một
+client khác gặp lại `sqlx_s_1` đã tồn tại → `prepared statement "sqlx_s_1"
+already exists` (lỗi intermittent, phụ thuộc connection nào được cấp).
+
+Đây là lý do lỗi xuất hiện 1/16 request, biến mất khi process ấm (type-info
+cache theo connection đã có), và tái hiện **deterministic** nếu kill
+connection của pool rồi gọi lại.
+
+`pg_prepared_statements` **rỗng** trên PgBouncer (unnamed được gửi đi, named bị
+proxy xử lý khác) — nên đừng dựa vào nó để chẩn đoán.
+
+### 50.2 Cách sửa
+
+Không có endpoint nào được phép trả về kiểu custom. Mọi cột ENUM (`role`,
+`job_type`, `status` của `jobs`/`applications`/`user_careers`,
+`proficiency_level`) và mọi cột PostGIS phải được cast sang text ngay trong
+SELECT/RETURNING:
+
+```sql
+role::text AS role
+CAST(location AS TEXT) / ST_AsText(location) AS location
+res.status::text AS status
+```
+
+Đã sửa (23 file, xem `git diff --stat`): `admin.rs`, `career.rs`,
+`community.rs` (posts + comments + 1 inline), `dashboard.rs` (overview + history
++ DB_STATS_ROLES), `mentor.rs` (3 mentor selects + DB_SELECT_USER),
+`opportunity.rs`, `scholar.rs`, `pin.rs` (`RETURNING *` → danh sách cột có
+`ST_AsText(location)`).
+
+**Quy tắc mới:** khi thêm SQL mới, mọi cột thuộc 5 bảng có ENUM
+(`users.role`, `jobs.job_type/status`, `applications.status`,
+`user_careers.status`, `user_skills.proficiency_level`) và mọi cột
+`GEOMETRY`/`GEOGRAPHY` **phải** có `::text` / `CAST(... AS TEXT)` /
+`ST_AsText(...)` trong danh sách cột trả về. Script kiểm tra:
+`/tmp/opencode/scan2.py` + `/tmp/opencode/geoscan.py`.
+
+### 50.3 Lỗi liên quan phát hiện trong cùng đợt (đều là 500 thật)
+
+| Vị trí | Lỗi | Sửa |
+|---|---|---|
+| `admin.rs::get_users` | `total_sql` = `SELECT COUNT(*) FROM (…)` thiếu `AS total`, `.get::<i64>("total")` **panic** `ColumnNotFound` (tắt cả server với `panic=abort`, §24.2) | `COUNT(*) AS total` + `crate::db::int` |
+| `admin.rs::get_users` | filter rỗng nối `deleted_at_clause()` ra `…) u  AND deleted_at IS NULL` → `syntax error at or near "AND"` | `deleted_at IS NULL` vào `DB_SELECT_USER`; filter thành `WHERE …` |
+| `admin.rs::get_users` | subquery `FROM (...)` không alias → `subquery in FROM must have an alias` | thêm alias `u` |
+| `business.rs` | `orders."userId" = $1` so uuid với text bind | `"userId"::text = $1` |
+| `hs_connection.rs` | 4 câu so `requester_id`/`receiver_id` uuid với text bind + INSERT bind text vào uuid | `::text` / `$n::uuid` |
+| `career.rs` | `DB_SELECT_APPLICATIONS`/`BY_ID` chọn `id` mơ hồ khi JOIN `jobs` → `column reference "id" is ambiguous` (500 `/api/career/applications`) | prefix `a.` |
+| `pin.rs::find_pins` | bind filter bằng `serde_json::Value` → sqlx encode **JSONB** → `text vs jsonb`/`uuid vs jsonb`; placeholder filter bắt đầu `$1` trùng `LIMIT $1 OFFSET $2`; `ST_MakeEnvelope` nhận jsonb | bind `String`; filter `$3…`; `$n::float8`; `CAST(location AS geometry)` |
+| `pin.rs::update_pin` | `SET location = $n` gán text/jsonb vào geometry | `ST_SetSRID(ST_GeomFromGeoJSON($n), 4326)` |
+| `pin.rs` (insert/update/list) | `RETURNING *` / `posted_by` uuid đọc dạng String | danh sách cột + `posted_by::text`; `photos/tags` `::jsonb`; `posted_by::text = $n` |
+| `survey.rs` | text bind vào `questions_json`/`answers_json` (jsonb) | `$n::jsonb` |
+| 14 INSERT khác | text bind vào cột jsonb (`audit_logs`, `chat_histories`, `user_events`, `jobs.required_skills`, `career_paths`, `user_certificates`, `sponsor_needs/sponsor_profiles`, `international_programs.benefits`, `mentors.specialties`, `opportunities`, `resource_requests`, `scholarships.eligibility_criteria`, `stem_labs`) | `$n::jsonb` |
+| 12 INSERT/UPDATE | bind timestamp/date dạng text (`scholarships.deadline`, `jobs.application_deadline`, `career_paths`, `certificate.issued_at`, `opportunity.deadline`, `resource_requests.deadline`, `stem_lab_bookings.start/end`, `users.date_of_birth`, `events.start/end_date`, `crawl_history`) | `$n::timestamptz` / `$n::date` |
+| `learning_materials.tags` | schema.sql ghi `JSONB` nhưng Supabase thật là `TEXT[]` (§40.20) | `db::udt()` dò kiểu thật rồi chọn `$n::text[]` hay `$n::jsonb` |
+| `resource_exchange.rs::DB_INSERT_RESOURCE` | danh sách cột INSERT bị dán `CAST(lat AS DOUBLE PRECISION) AS "lat"` (alias không hợp lệ trong INSERT) → `syntax error at or near "CAST"` | bỏ CAST ở danh sách cột |
+| `opportunity.rs` | default `type` = `"opportunity"` không nằm trong CHECK constraint → vi phạm; `Value::to_string()` trên `None` = `""` → `invalid input syntax for type json` | `normalize_opportunity_type()` (map về 7 giá trị hợp lệ) + `json_or_empty_array()` |
+| `intl.rs`/`mentor.rs` DTO | FE gửi mảng cho `benefits`/`specialties` nhưng DTO là `Option<String>` → 422 | `deserialize_with` chấp nhận mảng **và** chuỗi; `experience_years`/`hourly_rate` nhận số **và** chuỗi |
+| `resource_exchange.rs::CreateResource` | field `type` nhưng struct khai `type_` → 422 | `#[serde(rename="type", alias=...)]` |
+| `schema_fixes.sql` + `all_migrations.sql` | thiếu UNIQUE index cho `ON CONFLICT (user_id, skill_name)` của `user_skills` (production drift) → upsert 500 | thêm `ux_user_skills_user_skill` idempotent trong `DO … EXCEPTION` |
+| `career.rs::create_job` | `posted_by_user_id = $10` bind text vào cột uuid | `$10::uuid` |
+| `career.rs::DB_UPDATE_JOB` | `SET title/description/company_name/location = $n` ghi đè trực tiếp → PATCH thiếu field làm NULL cột NOT NULL (`violates not-null constraint`) | 4 cột đó bọc `COALESCE($n, col)` — PATCH đúng nghĩa partial |
+| `career.rs::DB_UPDATE_USER_CAREER` | `goal_title = $2` ghi đè trực tiếp (NOT NULL) | `COALESCE($2, goal_title)` |
+| `mentor.rs` DTO | `experience_years`/`hourly_rate` là `Option<String>` nhưng FE gửi số → 422 (`invalid type: integer, expected a string`) | `deserialize_with` nhận **số và chuỗi** |
+
+### 50.4 Kiểm chứng
+
+Dựng/giữ PostGIS 15 `eduF` (127.0.0.1:55581), chạy binary `cargo build` trên DB
+đó, kill connection của pool trước **mỗi** request để ép type-cache lạnh:
+
+- **161/161 endpoint** (public GET + mọi route có token admin): **0** statement
+  `sqlx_s_N`, tức không còn endpoint nào trả kiểu custom.
+- 240 request soak xen 9 endpoint, kill connection mỗi 2 request: **0 lỗi**.
+- Write path thật (dev-login → POST): `surveys`, `community/posts`, `events`,
+  `scholarships`, `intl/programs`, `opportunities`, `resource-exchange/resources`,
+  `resource-exchange/requests`, `mentoring/register/{id}`, `library/resources`,
+  `impact-match/needs`, `pins` (POST/PATCH/list `mine=true`/bbox) đều **200**.
+- `cargo check` 0 error; `cargo test` 22/22; 0 `sqlx::query!` macro.
+- 14 endpoint còn 5xx trong sweep local đều là proxy ai-service (không chạy ở
+  local) — degrade đúng thiết kế, không phải leak.
+
+Runtime truth = host sau khi người dùng deploy.

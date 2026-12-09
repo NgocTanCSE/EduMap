@@ -316,7 +316,7 @@ const DB_ENABLE_2FA: &str = r#"
 
 const DB_UPDATE_PROFILE: &str = r#"
         UPDATE users SET full_name = $1, avatar_url = $2, phone = $3,
-               bio = $4, location = $5, mbti_type = $6, date_of_birth = $7,
+               bio = $4, location = $5, mbti_type = $6, date_of_birth = $7::date,
                major = $8, updated_at = NOW()
         WHERE id::text = $9 AND deleted_at IS NULL
     "#;

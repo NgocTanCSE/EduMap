@@ -67,7 +67,7 @@ const DB_SELECT_SCHOLARSHIP_BY_ID: &str = r#"
 const DB_INSERT_SCHOLARSHIP: &str = r#"
     INSERT INTO scholarships (title, description, provider, value_amount,
                               deadline, eligibility_criteria, apply_url, status, owner_id)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid)
+    VALUES ($1, $2, $3, $4, $5::timestamptz, $6::jsonb, $7, $8, $9::uuid)
     RETURNING id::text AS id, title, description, provider, value_amount, deadline,
               CAST(status AS TEXT) AS status,
               CAST(eligibility_criteria AS TEXT) AS eligibility_criteria,
@@ -83,7 +83,7 @@ const DB_UPDATE_SCHOLARSHIP: &str = r#"
         description = COALESCE($2, description),
         provider = COALESCE($3, provider),
         value_amount = COALESCE($4, value_amount),
-        deadline = COALESCE($5, deadline),
+        deadline = COALESCE($5::timestamptz, deadline),
         eligibility_criteria = COALESCE($6, eligibility_criteria),
         apply_url = COALESCE($7, apply_url),
         status = COALESCE($8, status),
@@ -118,7 +118,7 @@ const DB_SELECT_APPLICATIONS: &str = r#"
 "#;
 
 const DB_SELECT_USER: &str = r#"
-    SELECT id, full_name, major, role
+    SELECT id, full_name, major, role::text AS role
     FROM users WHERE id::text = $1
 "#;
 
