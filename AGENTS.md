@@ -4738,7 +4738,78 @@ rồi `connect_with(options)`. Verify local: **15/15** request lặp + 32 reques
   khai 200 (`gamification/leaderboard` — `/api/leaderboard` không phải route của
   app). Vài lỗi 500 ngay sau deploy là **instance cũ** trong lúc swap image, không
   phải regression.
-- **Chưa sửa (backlog)**: `like_post` vẫn +1 vô điều kiện ở BE (chưa có bảng
-  `post_likes`; FE đã chặn lặp theo phiên); `/events/[id]` + `/opportunities/[id]`
-  không được listing link tới (listing dùng DetailPopup); `volunteer` mốc 50 giờ
-  hardcode; `leaderboard` "Top 10%" hardcode ở profile.
+## 49. Like thật, mốc chứng nhận, xếp hạng thật, mô tả POI gọn (2026-12-09)
+
+Xử lý 3 nợ ở §48.4 + complaint "bảng chứa nội dung nhỏ, nhiều text không cần thiết"
+trên popup ghim `/map`.
+
+### 49.1 `post_likes` — like một lần/người, bấm lại là bỏ thích
+
+- Migration `backend/src/database/migrations/add_post_likes.sql` (và bản sao trong
+  `all_migrations.sql`, chạy hằng đêm qua workflow): bảng `post_likes(id, user_id,
+  post_id, created_at)` + `UNIQUE (user_id, post_id)` + 2 index + trigger
+  `trg_post_likes_sync` cộng/trừ `posts.like_count` khi INSERT/DELETE.
+- `community.rs::like_post`: `INSERT … ON CONFLICT (user_id, post_id) DO NOTHING`
+  (qua `users, posts` để bind text an toàn), trả `{liked, already_liked,
+  like_count}`; **không** gửi thông báo khi đã thích. Thêm
+  `DELETE /api/community/posts/{id}/like` (`unlike_post`, idempotent).
+- `get_posts` / `get_post_by_id` nhận `Option<Extension<AuthUser>>` và gắn cờ
+  `liked`/`is_liked` từ `liked_post_ids()` (1 query cho cả trang, `ANY($2)`).
+- FE: `communityService.unlikePost()`; `/community` + `/community/post/[id]` đổi
+  sang **toggle lạc quan** (bấm lại bỏ thích), tim `fill-current` khi đã thích,
+  `aria-pressed`, hoàn tác khi server từ chối, khởi tạo trạng thái từ cờ API.
+  Bỏ `Set` chặn-lặp tạm thời ở §47.
+
+### 49.2 Mốc chứng nhận tình nguyện không hardcode
+
+`volunteer.rs::get_activities` trả thêm `certification_hours` (env
+`VOLUNTEER_CERTIFICATION_HOURS`, mặc định 50). `/volunteer` đọc giá trị đó cho
+thanh tiến độ và nhãn `x/y h` thay vì `totalHours / 50`.
+
+### 49.3 Xếp hạng thật trên `/profile`
+
+"Top 10%" hardcode cho mọi người → hiển thị `#rank/total_users` từ
+`gamification/my-progress` (API đã có sẵn `rank` + `total_users`); chưa có dữ
+liệu thì hiện `—` + "Chưa đủ dữ liệu xếp hạng". Sửa luôn `Level n` → `Cấp n`
+(còn sót ở leaderboard + profile).
+
+### 49.4 Popup ghim `/map`: gọn, bớt text thừa
+
+Chủ repo gửi ảnh popup: khung rộng 420px nhưng mô tả 3 dòng tag OSM thô + dòng
+"Nguồn chính thức: … · Kiểm chứng: …" chiếm 4–5 dòng, đẩy danh sách tiện ích.
+
+- **Crawler** (`crawlers/overpass_seed.py`): `_build_description()` viết lại —
+  mỗi loại một câu tiếng Việt ngắn, tối đa 3 mệnh đề; `cuisine` OSM chỉ giữ mã
+  có nhãn tiếng Việt (`_CUISINE_LABELS`), bỏ chuỗi `coffee_shop;regional;bubble_tea`;
+  **không** nối dòng "Nguồn chính thức: …" vào mô tả nữa (nguồn ở `source_url`);
+  bỏ hậu tố "— Wifi" trong tên quán (trùng với mô tả và lớp Wifi riêng).
+- **Backend** `map.rs::clean_poi_description()`: cắt phần nguồn, tách theo cả
+  `·` và `—`, bỏ `internet:` trùng khi câu đã nói wifi, khử trùng lặp, giữ tối đa
+  3 mệnh đề. Áp cho cả `map_points` và `locations` → dữ liệu cũ đã seed cũng sạch.
+- **`cleanup_production.sql` bước 1Q**: UPDATE cùng logic bằng SQL cho
+  `map_points` + `locations` (chỉ dòng `created_by IS NULL` có marker nguồn),
+  idempotent, chạy hằng đêm.
+- **UI** `MapPopupContent.tsx`: popup `w-[260px]` (thay 420), tiêu đề `text-sm`,
+  mô tả `line-clamp-2 text-[11px]`, ảnh `h-24`; "Tiện ích xung quanh (≤1km)" →
+  "Gần đây" chỉ 3 dòng + nút `+N` mở rộng; nút "Dẫn đường" có icon, nguồn là link
+  "Nguồn ↗" nhỏ cùng hàng với bookmark. `nearbyPois` cap 12 → 6.
+
+### 49.5 Kiểm chứng
+
+- `cargo check --offline` 0 error; `py_compile` OK cho crawler + generator.
+- Binary trên PostGIS `eduF`:
+  - migration `post_likes` tạo bảng + trigger; chạy `all_migrations.sql` 2 lần
+    không lỗi `post_likes` (drift cũ khác vẫn warning như thiết kế §40.19).
+  - `POST /like` lần 1 → `like_count 1, already_liked false`; lần 2 →
+    `already_liked true` (count **không** đổi); feed trả `liked=true`;
+    `DELETE /like` → count 0, lần 2 vẫn 200 (idempotent); feed `liked=false`.
+  - `GET /api/volunteers/activities` → `{activities, total_hours,
+    certification_hours: 50}` (trước lỗi `uuid = text`).
+  - POI mô tả cũ dài 264 ký tự → `Quán/cafe có wifi · có chỗ ngồi ngoài trời`;
+    max độ dài mô tả trong 80 POI = 74 ký tự.
+  - 13/13 endpoint chính 200.
+- FE: parse OK toàn bộ file sửa; `tsc --noEmit` 406 file → **0 lỗi type thật**.
+- **Việc chủ repo phải làm**: chạy `add_post_likes.sql` (hoặc `all_migrations.sql`)
+  trên Supabase để có bảng + trigger; nếu không, like vẫn hoạt động nhưng trả
+  `liked` và **không** đếm được (bảng thiếu → `liked_post_ids` nuốt lỗi trả tập
+  rỗng, `like_post` trả 500). Backup trước như mọi migration.

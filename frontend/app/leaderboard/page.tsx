@@ -134,7 +134,7 @@ export default function LeaderboardPage() {
                     </div>
                     <div>
                         <p className="font-bold">{topThree[1].full_name}</p>
-                        <p className="text-xs text-muted-foreground/60">Level {topThree[1].level} • {topThree[1].points.toLocaleString()} XP</p>
+                        <p className="text-xs text-muted-foreground/60">Cấp {topThree[1].level} • {topThree[1].points.toLocaleString()} XP</p>
                     </div>
                 </div>)}
 
@@ -151,7 +151,7 @@ export default function LeaderboardPage() {
                     </div>
                     <div>
                         <p className="text-xl font-semibold text-foreground">{topThree[0].full_name}</p>
-                        <p className="text-sm text-muted-foreground/60">Level {topThree[0].level} • {topThree[0].points.toLocaleString()} XP</p>
+                        <p className="text-sm text-muted-foreground/60">Cấp {topThree[0].level} • {topThree[0].points.toLocaleString()} XP</p>
                     </div>
                 </div>)}
 
@@ -168,7 +168,7 @@ export default function LeaderboardPage() {
                     </div>
                     <div>
                         <p className="font-bold">{topThree[2].full_name}</p>
-                        <p className="text-xs text-muted-foreground/60">Level {topThree[2].level} • {topThree[2].points.toLocaleString()} XP</p>
+                        <p className="text-xs text-muted-foreground/60">Cấp {topThree[2].level} • {topThree[2].points.toLocaleString()} XP</p>
                     </div>
                 </div>)}
         </div>

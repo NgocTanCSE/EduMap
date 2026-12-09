@@ -4377,3 +4377,57 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'resource_matches defaults: %', SQLERRM;
 END $$;
+
+
+-- --------------------------------------------------------------------------
+-- SCHEMA — like bài viết một lần/người (post_likes)
+-- nguồn: add_post_likes.sql
+-- --------------------------------------------------------------------------
+-- `POST /api/community/posts/{id}/like` từng là
+-- `UPDATE posts SET like_count = like_count + 1` vô điều kiện (bấm 10 lần = 10
+-- like, không có đường bỏ thích). Bảng `post_likes` ghi (user_id, post_id) duy
+-- nhất; trigger đồng bộ `posts.like_count` để mọi chỗ đọc số like vẫn đúng.
+-- Idempotent — chạy lại vô hại.
+
+DO $$
+BEGIN
+    IF to_regclass('public.posts') IS NULL OR to_regclass('public.users') IS NULL THEN
+        RAISE WARNING 'post_likes: posts/users chưa tồn tại — bỏ qua';
+        RETURN;
+    END IF;
+
+    CREATE TABLE IF NOT EXISTS post_likes (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT uq_post_likes_user_post UNIQUE (user_id, post_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_post_likes_post ON post_likes(post_id);
+    CREATE INDEX IF NOT EXISTS idx_post_likes_user ON post_likes(user_id);
+
+    CREATE OR REPLACE FUNCTION sync_post_like_count() RETURNS TRIGGER AS $fn$
+    BEGIN
+        IF TG_OP = 'INSERT' THEN
+            UPDATE posts SET like_count = GREATEST(COALESCE(like_count, 0) + 1, 0)
+             WHERE id = NEW.post_id;
+            RETURN NEW;
+        ELSIF TG_OP = 'DELETE' THEN
+            UPDATE posts SET like_count = GREATEST(COALESCE(like_count, 0) - 1, 0)
+             WHERE id = OLD.post_id;
+            RETURN OLD;
+        END IF;
+        RETURN NULL;
+    END;
+    $fn$ LANGUAGE plpgsql;
+
+    DROP TRIGGER IF EXISTS trg_post_likes_sync ON post_likes;
+    CREATE TRIGGER trg_post_likes_sync
+        AFTER INSERT OR DELETE ON post_likes
+        FOR EACH ROW EXECUTE FUNCTION sync_post_like_count();
+
+    RAISE NOTICE 'post_likes: bảng + trigger sẵn sàng';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'post_likes setup: %', SQLERRM;
+END $$;

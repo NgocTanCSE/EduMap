@@ -161,6 +161,27 @@ class CommunityService {
             throw error;
         }
     }
+    async unlikePost(postId: string): Promise<any> {
+        const token = authService.getAccessToken();
+        if (!token)
+            throw new Error('Vui lòng đăng nhập');
+        try {
+            const response = await fetchWithRetry(`${this.API_URL}/posts/${postId}/like`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+            const data = await response.json();
+            if (!response.ok)
+                throw new Error(data.message || 'Thao tác thất bại');
+            return data;
+        }
+        catch (error) {
+            console.error("CommunityService.unlikePost Error:", error);
+            throw error;
+        }
+    }
     async getGroups(): Promise<Group[]> {
         try {
             const response = await fetchWithRetry(`${this.API_URL}/groups`);

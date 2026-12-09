@@ -327,3 +327,89 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'merge republished hackathons: %', SQLERRM;
 END $$;
+
+-- 1Q. Dọn mô tả POI bị nhồi tag OSM thô + dòng nguồn ---------------------------
+-- Popup bản đồ chỉ rộng 260px. Dữ liệu crawl cũ có mô tả kiểu
+-- "Quán/cafe có wifi — internet: wifi không dây · có chỗ ngồi ngoài trời · giờ
+-- mở cửa: … · món: coffee_shop, regional, bubble_tea Nguồn chính thức: … ·
+-- Kiểm chứng: …": chiếm 5 dòng, đẩy "Tiện ích xung quanh" ra khỏi khung.
+-- Nguồn đã nằm ở `source_url` (popup có link riêng), và "internet: wifi" trùng
+-- với "có wifi" ngay đầu câu.
+-- Chỉ sửa mô tả **crawler tạo** (có marker nguồn); mô tả người dùng/seed curated
+-- không có marker nên không bị đụng. Idempotent: chạy lại không thay gì.
+
+DO $$
+DECLARE n int;
+BEGIN
+    WITH cleaned AS (
+        SELECT p.id,
+               NULLIF(
+                   array_to_string(
+                       (array_agg(btrim(t.part) ORDER BY t.ord)
+                          FILTER (WHERE btrim(t.part) <> ''
+                                    AND btrim(t.part) !~* '^m[oó]n:.*_'
+                                    AND NOT (btrim(t.part) ~* '^internet:'
+                                             AND btrim(t.part) ~* 'wifi')) )[1:2],
+                       ' · '
+                   ), ''
+               ) AS desc_clean
+          FROM map_points p
+          CROSS JOIN LATERAL regexp_split_to_table(
+                   regexp_replace(
+                       regexp_replace(COALESCE(p.description, ''),
+                                      '\s*Nguồn chính thức:.*$', '', 'g'),
+                       '[—]', '·', 'g'
+                   ), '·'
+               ) WITH ORDINALITY AS t(part, ord)
+         WHERE p.description ~ 'Nguồn chính thức:'
+           AND COALESCE(p.created_by::text, '') = ''
+         GROUP BY p.id
+    )
+    UPDATE map_points mp
+       SET description = cleaned.desc_clean
+      FROM cleaned
+     WHERE mp.id = cleaned.id
+       AND mp.description IS DISTINCT FROM cleaned.desc_clean;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: cleaned % crawled descriptions', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean map_points description: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    WITH cleaned AS (
+        SELECT l.id,
+               NULLIF(
+                   array_to_string(
+                       (array_agg(btrim(t.part) ORDER BY t.ord)
+                          FILTER (WHERE btrim(t.part) <> ''
+                                    AND btrim(t.part) !~* '^m[oó]n:.*_'
+                                    AND NOT (btrim(t.part) ~* '^internet:'
+                                             AND btrim(t.part) ~* 'wifi')) )[1:2],
+                       ' · '
+                   ), ''
+               ) AS desc_clean
+          FROM locations l
+          CROSS JOIN LATERAL regexp_split_to_table(
+                   regexp_replace(
+                       regexp_replace(COALESCE(l.description, ''),
+                                      '\s*Nguồn chính thức:.*$', '', 'g'),
+                       '[—]', '·', 'g'
+                   ), '·'
+               ) WITH ORDINALITY AS t(part, ord)
+         WHERE l.description ~ 'Nguồn chính thức:'
+           AND COALESCE(l.created_by::text, '') = ''
+         GROUP BY l.id
+    )
+    UPDATE locations loc
+       SET description = cleaned.desc_clean
+      FROM cleaned
+     WHERE loc.id = cleaned.id
+       AND loc.description IS DISTINCT FROM cleaned.desc_clean;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: cleaned % crawled descriptions', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clean locations description: %', SQLERRM;
+END $$;

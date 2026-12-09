@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 export default function CommunityPage() {
     const [posts, setPosts] = useState<any[]>([]);
-    // Đánh dấu bài đã thích trong phiên (xem ghi chú ở `handleLike`).
+    // Phản ánh trạng thái like thật (khởi tạo từ cờ `liked` của API).
     const [likedPosts, setLikedPosts] = useState<Set<string>>(() => new Set());
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(1);
@@ -54,9 +54,22 @@ export default function CommunityPage() {
             const fetchedPosts = payload.posts || [];
             if (page === 1) {
                 setPosts(fetchedPosts);
+                // Nút thích phải đúng ngay sau khi tải lại: API trả `liked` cho
+                // người đang đăng nhập (đọc từ `post_likes`).
+                setLikedPosts(new Set(fetchedPosts
+                    .filter((p: any) => p.is_liked ?? p.liked)
+                    .map((p: any) => String(p.id))));
             }
             else {
                 setPosts(prev => [...prev, ...fetchedPosts]);
+                setLikedPosts((prev) => {
+                    const next = new Set(prev);
+                    fetchedPosts.forEach((p: any) => {
+                        if (p.is_liked ?? p.liked)
+                            next.add(String(p.id));
+                    });
+                    return next;
+                });
             }
             setHasMore(fetchedPosts.length === 10);
         }
@@ -136,26 +149,54 @@ export default function CommunityPage() {
             setIsSubmitting(false);
         }
     };
+    // Like/unlike thật: backend ghi `post_likes` (UNIQUE user+post) và trigger
+    // đồng bộ `posts.like_count`, nên thao tác lặp không còn cộng dồn và bấm lại
+    // là bỏ thích. `likedPosts` khởi tạo từ cờ `liked` của API.
     const handleLike = async (postId: string) => {
         if (!authService.isLoggedIn()) {
             toast.error('Bạn cần đăng nhập để thích bài viết.');
             return;
         }
-        if (likedPosts.has(postId)) {
-            // Backend chưa có bảng `post_likes`, mỗi request +1 vô điều kiện, nên
-            // bấm nhiều lần sẽ đẩy số like lên vô hạn. Chặn ở client theo phiên.
-            toast.info('Bạn đã thích bài viết này rồi.');
-            return;
-        }
+        const wasLiked = likedPosts.has(postId);
+        // Cập nhật lạc quan để nút phản hồi ngay.
+        setLikedPosts((prev) => {
+            const next = new Set(prev);
+            if (wasLiked)
+                next.delete(postId);
+            else
+                next.add(postId);
+            return next;
+        });
+        setPosts((prev) => prev.map((p) => p.id === postId
+            ? { ...p, like_count: Math.max(0, Number(p.like_count || 0) + (wasLiked ? -1 : 1)) }
+            : p));
         try {
-            await communityService.likePost(postId);
-            setLikedPosts((prev) => new Set(prev).add(postId));
-            setPosts(posts.map(p => p.id === postId ? { ...p, like_count: Number(p.like_count || 0) + 1 } : p));
+            const result = wasLiked
+                ? await communityService.unlikePost(postId)
+                : await communityService.likePost(postId);
+            const payload = result?.data ?? result;
+            if (typeof payload?.like_count === "number") {
+                const count = payload.like_count;
+                setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, like_count: count } : p)));
+            }
         }
         catch (error) {
-            toast.error('Không thể thích bài viết này.');
+            // Hoàn tác khi server từ chối.
+            setLikedPosts((prev) => {
+                const next = new Set(prev);
+                if (wasLiked)
+                    next.add(postId);
+                else
+                    next.delete(postId);
+                return next;
+            });
+            setPosts((prev) => prev.map((p) => p.id === postId
+                ? { ...p, like_count: Math.max(0, Number(p.like_count || 0) + (wasLiked ? 1 : -1)) }
+                : p));
+            toast.error(wasLiked ? 'Không thể bỏ thích bài viết.' : 'Không thể thích bài viết này.');
         }
     };
+    const isPostLiked = (post: any) => likedPosts.has(post.id) || Boolean(post.is_liked ?? post.liked);
     const formatHandle = (author: any) => {
         if (author?.username)
             return `@${author.username}`;
@@ -277,8 +318,8 @@ export default function CommunityPage() {
                                 <span className="font-medium">{post.comment_count || 0}</span>
                             </button>
 
-                            <button type="button" onClick={() => handleLike(post.id)} className="flex items-center gap-2 hover:text-destructive transition-colors py-1 px-2.5 rounded-lg hover:bg-destructive/10 group/btn">
-                                <Heart size={16} className="group-hover/btn:scale-110 group-active/btn:scale-75 transition-transform"/>
+                            <button type="button" onClick={() => handleLike(post.id)} aria-pressed={isPostLiked(post)} aria-label={isPostLiked(post) ? "Bỏ thích bài viết" : "Thích bài viết"} className={`flex items-center gap-2 py-1 px-2.5 rounded-lg transition-colors group/btn ${isPostLiked(post) ? "text-primary hover:bg-primary/10" : "hover:text-primary hover:bg-primary/10"}`}>
+                                <Heart size={16} className={`transition-transform group-hover/btn:scale-110 group-active/btn:scale-75 ${isPostLiked(post) ? "fill-current" : ""}`}/>
                                 <span className="font-medium">{post.like_count || 0}</span>
                             </button>
 
@@ -385,8 +426,8 @@ export default function CommunityPage() {
               </p>)}
 
             <div className="pt-3 border-t border-border flex items-center gap-4">
-              <button type="button" onClick={() => handleLike(selectedPost.id)} className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-destructive transition-colors">
-                <Heart size={15}/> {selectedPost.like_count || 0} thích
+              <button type="button" onClick={() => handleLike(selectedPost.id)} aria-pressed={isPostLiked(selectedPost)} className={`flex items-center gap-1.5 text-xs font-bold transition-colors ${isPostLiked(selectedPost) ? "text-primary" : "text-muted-foreground hover:text-primary"}`}>
+                <Heart size={15} className={isPostLiked(selectedPost) ? "fill-current" : ""}/> {selectedPost.like_count || 0} thích
               </button>
               <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
                 <MessageSquare size={15}/> {selectedPost.comment_count || 0} bình luận

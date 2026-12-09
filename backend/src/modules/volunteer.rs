@@ -35,7 +35,7 @@ use serde_json::Value;
 const DB_SELECT_ACTIVITIES: &str = r#"
     SELECT id, title, description, campaign_name, hours, date, status,
            CAST(created_at AS TEXT) AS created_at
-    FROM volunteer_activities WHERE volunteer_id = $1
+    FROM volunteer_activities WHERE volunteer_id::text = $1
     ORDER BY date DESC
 "#;
 
@@ -50,13 +50,13 @@ const DB_SELECT_ALL_ACTIVITIES: &str = r#"
 const DB_INSERT_ACTIVITY: &str = r#"
     INSERT INTO volunteer_activities (volunteer_id, title, description,
                                       campaign_name, hours, date, status)
-    VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+    VALUES ($1::uuid, $2, $3, $4, $5, $6, 'pending')
     RETURNING id::text AS id, title, description, campaign_name, hours, date, status,
               CAST(created_at AS TEXT) AS created_at
 "#;
 
 const DB_SUM_TOTAL_HOURS: &str = r#"
-    SELECT COALESCE(SUM(hours), 0) FROM volunteer_activities WHERE volunteer_id = $1
+    SELECT COALESCE(SUM(hours), 0) FROM volunteer_activities WHERE volunteer_id::text = $1
 "#;
 
 // ---------------------------------------------------------------------------
@@ -124,9 +124,19 @@ pub async fn get_activities(
         .map_err(AppError::from)?
         .get::<i64, _>(0);
 
+    // Mốc giờ để nhận chứng nhận tình nguyện. Trước đây frontend hardcode `50`
+    // (`totalHours / 50`), nên đổi mốc phải sửa code + build lại FE. Trả kèm để
+    // FE chỉ hiển thị; env-tunable cho ban tổ chức.
+    let certification_hours: i64 = std::env::var("VOLUNTEER_CERTIFICATION_HOURS")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|v: &i64| *v > 0)
+        .unwrap_or(50);
+
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "activities": activities,
         "total_hours": total_hours,
+        "certification_hours": certification_hours,
     }))))
 }
 

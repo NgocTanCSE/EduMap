@@ -189,7 +189,7 @@ export default function ProfilePage() {
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
                 <Shield className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground"/> Cấp độ (Level)
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-primary">Level {progress?.level || 1}</div>
+              <div className="text-xl sm:text-2xl font-bold text-primary">Cấp {progress?.level || 1}</div>
               <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Sinh viên tích cực</div>
             </div>
 
@@ -197,7 +197,7 @@ export default function ProfilePage() {
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
                 <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-accent"/> Điểm tích lũy (XP)
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-foreground">{progress?.points.toLocaleString() || '0'} <span className="text-xs font-normal text-muted-foreground">XP</span></div>
+              <div className="text-xl sm:text-2xl font-bold text-foreground">{typeof progress?.points === "number" ? progress.points.toLocaleString("vi-VN") : "—"} <span className="text-xs font-normal text-muted-foreground">XP</span></div>
               <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Còn {progress?.points_needed || 100} XP lên cấp</div>
             </div>
 
@@ -213,8 +213,18 @@ export default function ProfilePage() {
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
                 <Trophy className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-accent"/> Xếp hạng
               </div>
-              <div className="text-xl sm:text-2xl font-bold text-foreground">Top 10%</div>
-              <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">Toàn hệ thống EduMap</div>
+              {/* Trước đây hardcode "Top 10%" cho mọi người. API đã trả
+                  `rank` + `total_users` thật — hiển thị đúng, chưa có dữ liệu thì "—". */}
+              <div className="text-xl sm:text-2xl font-bold text-foreground">
+                {typeof progress?.rank === "number" && (progress?.total_users ?? 0) > 0
+                    ? `#${progress.rank}/${progress.total_users}`
+                    : "—"}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-muted-foreground mt-0.5 truncate">
+                {typeof progress?.rank === "number" && (progress?.total_users ?? 0) > 0
+                    ? "Theo điểm đóng góp"
+                    : "Chưa đủ dữ liệu xếp hạng"}
+              </div>
             </div>
           </div>
         </div>
@@ -281,7 +291,7 @@ export default function ProfilePage() {
                     <div className="h-full bg-primary rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(5, progress.progress_percent))}%` }}/>
                   </div>
                   <p className="text-[11px] text-muted-foreground text-center">
-                    Tích lũy thêm {progress.points_needed} XP nữa để thăng cấp Level {progress.level + 1}!
+                    Tích lũy thêm {progress.points_needed} XP nữa để thăng cấp {progress.level + 1}!
                   </p>
                 </div>)}
             </div>

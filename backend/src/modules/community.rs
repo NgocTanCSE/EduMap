@@ -268,7 +268,14 @@ fn group_to_json(row: &sqlx::postgres::PgRow) -> Value {
 }
 
 fn post_to_json(row: &sqlx::postgres::PgRow) -> Value {
-    serde_json::json!({
+    post_to_json_with_like(row, None)
+}
+
+/// `liked` chỉ có nghĩa khi biết người đang xem: `None` = khách (không thích
+/// được), `Some(true)` = đã thích. Được đọc từ `post_likes` nên nút thích phản
+/// ánh đúng trạng thái thật thay vì đoán ở client.
+fn post_to_json_with_like(row: &sqlx::postgres::PgRow, liked: Option<bool>) -> Value {
+    let mut value = serde_json::json!({
         "id": crate::db::text(&row, "id"),
         "title": crate::db::opt_text(&row, "title").unwrap_or_default(),
         "content": crate::db::opt_text(&row, "content").unwrap_or_default(),
@@ -289,7 +296,12 @@ fn post_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "published_at": crate::db::opt_text(&row, "published_at"),
         "author": author_to_json(row),
         "group": group_to_json(row),
-    })
+    });
+    if let (Some(obj), Some(liked)) = (value.as_object_mut(), liked) {
+        obj.insert("liked".to_string(), Value::Bool(liked));
+        obj.insert("is_liked".to_string(), Value::Bool(liked));
+    }
+    value
 }
 
 fn comment_to_json(row: &sqlx::postgres::PgRow) -> Value {
@@ -364,9 +376,31 @@ pub struct CreateGroupRequest {
 // Handlers
 // ---------------------------------------------------------------------------
 
+/// Tập `post_id` mà người dùng hiện tại đã thích (1 truy vấn cho cả trang).
+/// Khách hoặc bảng `post_likes` chưa được migrate → tập rỗng, không lỗi.
+async fn liked_post_ids(pool: &DbPool, user: Option<&AuthUser>, ids: &[String]) -> Vec<String> {
+    let Some(user) = user else { return Vec::new() };
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let rows = crate::db::query(
+        "SELECT post_id::text AS post_id FROM post_likes \
+          WHERE user_id::text = $1 AND post_id::text = ANY($2)",
+    )
+    .bind(&user.id)
+    .bind(ids)
+    .fetch_all(pool.db())
+    .await
+    .unwrap_or_default();
+    rows.iter()
+        .map(|row| crate::db::text(row, "post_id"))
+        .collect()
+}
+
 /// `GET /api/community/posts` — lấy danh sách các bài viết thảo luận.
 pub async fn get_posts(
     State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
     Query(q): Query<PostsQuery>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let page = q.page.unwrap_or(1).max(1);
@@ -410,7 +444,16 @@ pub async fn get_posts(
     .await
     .map_err(AppError::from)?;
 
-    let posts: Vec<Value> = rows.iter().map(post_to_json).collect();
+    let ids: Vec<String> = rows.iter().map(|row| crate::db::text(row, "id")).collect();
+    let liked = liked_post_ids(&pool, user.as_ref().map(|u| &u.0), &ids).await;
+    let posts: Vec<Value> = rows
+        .iter()
+        .map(|row| {
+            let id = crate::db::text(row, "id");
+            let is_liked = liked.iter().any(|l| *l == id);
+            post_to_json_with_like(row, user.as_ref().map(|_| is_liked))
+        })
+        .collect();
 
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "posts": posts,
@@ -464,6 +507,7 @@ pub async fn create_post(
 /// `GET /api/community/posts/:id` — lấy chi tiết một bài đăng.
 pub async fn get_post_by_id(
     State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let row = crate::db::query(DB_SELECT_POST_BY_ID)
@@ -477,7 +521,12 @@ pub async fn get_post_by_id(
         None => return Err(AppError::NotFound("Không tìm thấy bài viết".to_string())),
     };
 
-    Ok(Json(ApiResponse::ok(post_to_json(&row))))
+    let liked = liked_post_ids(&pool, user.as_ref().map(|u| &u.0), &[id.clone()]).await;
+    let is_liked = !liked.is_empty();
+    Ok(Json(ApiResponse::ok(post_to_json_with_like(
+        &row,
+        user.as_ref().map(|_| is_liked),
+    ))))
 }
 
 /// `POST /api/community/posts/:id/like` — thích một bài viết.
@@ -505,11 +554,35 @@ pub async fn like_post(
         ));
     }
 
-    crate::db::query("UPDATE posts SET like_count = like_count + 1 WHERE id::text = $1")
-        .bind(&id)
-        .execute(pool.db())
-        .await
-        .map_err(AppError::from)?;
+    // Ghi (user_id, post_id) vào `post_likes`; UNIQUE + ON CONFLICT DO NOTHING
+    // làm thao tác này **idempotent** — bấm nhiều lần vẫn chỉ một lượt thích.
+    // Trước đây câu này là `UPDATE posts SET like_count = like_count + 1` vô điều
+    // kiện, nên bấm 10 lần là 10 lượt thích và không có cách bỏ thích.
+    // `posts.like_count` được đồng bộ bởi trigger `trg_post_likes_sync`
+    // (migration `add_post_likes.sql`).
+    let inserted = crate::db::query(
+        "INSERT INTO post_likes (user_id, post_id) \
+         SELECT u.id, p.id FROM users u, posts p \
+          WHERE u.id::text = $1 AND p.id::text = $2 \
+         ON CONFLICT (user_id, post_id) DO NOTHING \
+         RETURNING 1",
+    )
+    .bind(&user.id)
+    .bind(&id)
+    .fetch_optional(pool.db())
+    .await
+    .map_err(AppError::from)?
+    .is_some();
+
+    // Đã thích từ trước → không cộng thêm, không bắn thông báo lần hai.
+    if !inserted {
+        return Ok(Json(ApiResponse::ok(serde_json::json!({
+            "success": true,
+            "liked": true,
+            "already_liked": true,
+            "message": "Bạn đã thích bài viết này",
+        }))));
+    }
 
     // Notify the author only when the liker is someone else. Fire-and-forget:
     // a failed notification must not fail the like itself.
@@ -528,9 +601,57 @@ pub async fn like_post(
         );
     }
 
+    let like_count = crate::db::query("SELECT like_count FROM posts WHERE id::text = $1")
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .map(|row| crate::db::int(&row, "like_count"))
+        .unwrap_or(0);
+
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "success": true,
+        "liked": true,
+        "already_liked": false,
+        "like_count": like_count,
         "message": "Đã thích bài viết",
+    }))))
+}
+
+/// `DELETE /api/community/posts/:id/like` — bỏ thích (idempotent: chưa thích thì
+/// không lỗi). `posts.like_count` do trigger của `post_likes` tự giảm.
+pub async fn unlike_post(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(id): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+
+    crate::db::query(
+        "DELETE FROM post_likes l \
+          USING users u, posts p \
+          WHERE u.id::text = $1 AND p.id::text = $2 \
+            AND l.user_id = u.id AND l.post_id = p.id",
+    )
+    .bind(&user.id)
+    .bind(&id)
+    .execute(pool.db())
+    .await
+    .map_err(AppError::from)?;
+
+    let like_count = crate::db::query("SELECT like_count FROM posts WHERE id::text = $1")
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?
+        .map(|row| crate::db::int(&row, "like_count"))
+        .unwrap_or(0);
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "success": true,
+        "liked": false,
+        "like_count": like_count,
+        "message": "Đã bỏ thích bài viết",
     }))))
 }
 

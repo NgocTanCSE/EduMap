@@ -348,7 +348,7 @@ export default function MapPage() {
         })
             .filter((x) => x.d <= NEARBY_LIMIT_M)
             .sort((x, y) => x.d - y.d)
-            .slice(0, 12)
+            .slice(0, 6)
             .map((x) => x.p);
     }, [selectedLocation, locations]);
     const fetchCategoriesOnce = useCallback(async () => {

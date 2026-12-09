@@ -21,6 +21,7 @@ export default function PostDetailPage({ params }: {
     const [newComment, setNewComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
     // Backend chưa có bảng `post_likes` (mỗi request +1) → chặn like lặp.
+    // Trạng thái like thật từ API (`liked` / `is_liked`) thay vì đoán theo phiên.
     const [liked, setLiked] = useState(false);
     useEffect(() => {
         if (postId) {
@@ -35,6 +36,7 @@ export default function PostDetailPage({ params }: {
                 communityService.getComments(postId)
             ]);
             setPost(postData);
+            setLiked(Boolean((postData as any)?.is_liked ?? (postData as any)?.liked));
             setComments(commentsData.comments || []);
         }
         catch (error: any) {
@@ -49,18 +51,26 @@ export default function PostDetailPage({ params }: {
             toast.error('Vui lòng đăng nhập để thích');
             return;
         }
-        if (liked) {
-            toast.info('Bạn đã thích bài viết này rồi.');
-            return;
-        }
+        // Like ↔ bỏ thích thật: backend ghi/xoá `post_likes` và trigger cập nhật
+        // `posts.like_count`, nên bấm lại là bỏ thích (trước đây chỉ cộng dồn).
+        const wasLiked = liked;
+        setLiked(!wasLiked);
+        setPost((prev) => (prev ? { ...prev, like_count: Math.max(0, Number(prev.like_count || 0) + (wasLiked ? -1 : 1)) } : prev));
         try {
-            await communityService.likePost(postId);
-            setLiked(true);
-            if (post)
-                setPost({ ...post, like_count: Number(post.like_count) + 1 });
+            const result = wasLiked
+                ? await communityService.unlikePost(postId)
+                : await communityService.likePost(postId);
+            const payload = result?.data ?? result;
+            if (typeof payload?.like_count === "number") {
+                const count = payload.like_count;
+                setPost((prev) => (prev ? { ...prev, like_count: count } : prev));
+            }
         }
         catch (error) {
-            toast.error('Không thể thích bài viết');
+            // Hoàn tác khi server từ chối.
+            setLiked(wasLiked);
+            setPost((prev) => (prev ? { ...prev, like_count: Math.max(0, Number(prev.like_count || 0) + (wasLiked ? 1 : -1)) } : prev));
+            toast.error(wasLiked ? 'Không thể bỏ thích bài viết' : 'Không thể thích bài viết');
         }
     };
     const handleComment = async (e: React.FormEvent) => {
@@ -138,9 +148,9 @@ export default function PostDetailPage({ params }: {
             </div>
 
             <div className="mt-8 pt-4 border-t border-border flex items-center gap-6">
-                <button onClick={handleLike} className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors font-bold group">
-                    <Heart size={20} className="group-active:scale-75 transition-transform"/>
-                    {post.like_count}
+                <button onClick={handleLike} aria-pressed={liked} aria-label={liked ? "Bỏ thích bài viết" : "Thích bài viết"} className={`group flex items-center gap-2 font-bold transition-colors ${liked ? "text-primary" : "text-muted-foreground/60 hover:text-primary"}`}>
+                    <Heart size={20} className={`transition-transform group-active:scale-75 ${liked ? "fill-current" : ""}`}/>
+                    {post.like_count ?? 0}
                 </button>
                 <div className="flex items-center gap-2 text-muted-foreground/60 font-bold">
                     <MessageSquare size={20}/>

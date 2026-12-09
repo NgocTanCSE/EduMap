@@ -173,31 +173,89 @@ def _address_from_tags(tags: dict) -> str:
     return ", ".join(parts)
 
 
+# Tên loại tiếng Việt cho mô tả ngắn. Mô tả của popup bản đồ phải đọc được như
+# một câu, không phải nhãn OSM thô ("coffee_shop, regional, bubble_tea").
+_CATEGORY_LABELS = {
+    "school": "Trường học",
+    "university": "Trường đại học / cao đẳng",
+    "library": "Thư viện",
+    "bookstore": "Nhà sách",
+    "lab": "Phòng thí nghiệm",
+    "wifi": "Điểm wifi công cộng",
+    "cafe": "Quán cà phê",
+    "restaurant": "Nhà hàng",
+    "market": "Chợ / siêu thị",
+    "convenience": "Cửa hàng tiện lợi",
+}
+
+# Các tag cuisine OSM là mã tiếng Anh; chỉ nhóm nào đọc được bằng tiếng Việt mới
+# đưa vào mô tả. Còn lại bỏ hẳn — danh sách "coffee_shop, tea, regional" không
+# giúp gì người đọc và chiếm chỗ trong popup nhỏ.
+_CUISINE_LABELS = {
+    "coffee_shop": "cà phê",
+    "vietnamese": "món Việt",
+    "regional": "món địa phương",
+    "tea": "trà",
+    "tea_house": "trà",
+    "bubble_tea": "trà sữa",
+    "juice": "nước ép",
+    "breakfast": "điểm tâm",
+    "fast_food": "đồ ăn nhanh",
+    "pizza": "pizza",
+    "burger": "burger",
+    "noodle": "mì / phở",
+    "pho": "phở",
+    "rice": "cơm",
+    "bakery": "bánh",
+    "dessert": "tráng miệng",
+    "ice_cream": "kem",
+    "seafood": "hải sản",
+    "vegetarian": "món chay",
+}
+
+
+def _cuisine_vi(raw: str) -> str:
+    items = []
+    for part in (raw or "").replace(";", ",").split(","):
+        key = part.strip().lower()
+        if not key:
+            continue
+        label = _CUISINE_LABELS.get(key)
+        if label and label not in items:
+            items.append(label)
+    return ", ".join(items[:3])
+
+
 def _build_description(category: str, tags: dict) -> str:
+    """Một câu mô tả ngắn cho popup bản đồ.
+
+    Trước đây hàm này nhồi mọi tag OSM ("internet: wifi không dây · có chỗ ngồi
+    ngoài trời · giờ mở cửa: Mo-Su 07:00-22:00 · món: coffee_shop, regional,
+    bubble_tea") rồi nối thêm dòng "Nguồn chính thức: … · Kiểm chứng: …". Trong
+    popup 420px, phần nguồn chiếm 3 dòng và tag thô chiếm 2 dòng, đẩy danh sách
+    tiện ích xuống dưới (ảnh chủ repo 2026-12-09). Nguồn đã có `source_url` riêng
+    (link "Nguồn chính thức ↗"), nên **không** lặp lại trong mô tả.
+    """
+    base = _CATEGORY_LABELS.get(category, "Địa điểm giáo dục")
     parts = []
-    access = (tags.get("internet_access") or "").strip()
-    label = _INTERNET_ACCESS_LABELS.get(access)
-    if label:
-        parts.append(f"internet: {label}")
-    if (tags.get("outdoor_seating") or "").strip() == "yes":
-        parts.append("có chỗ ngồi ngoài trời")
+    if category in ("wifi", "cafe"):
+        access = _INTERNET_ACCESS_LABELS.get((tags.get("internet_access") or "").strip())
+        if access:
+            parts.append(access)
     hours = (tags.get("opening_hours") or "").strip()
     if hours:
-        parts.append(f"giờ mở cửa: {hours}")
-    cuisine = (tags.get("cuisine") or "").strip()
-    if cuisine:
-        parts.append("món: " + cuisine.replace(";", ", "))
+        parts.append(f"mở cửa {hours}")
+    cuisine = _cuisine_vi(tags.get("cuisine") or "")
+    if cuisine and category in ("cafe", "restaurant", "fast_food"):
+        parts.append(cuisine)
+    if (tags.get("outdoor_seating") or "").strip() == "yes":
+        parts.append("có chỗ ngồi ngoài trời")
     operator = (tags.get("operator") or "").strip()
-    if operator and category not in ("wifi", "cafe"):
-        parts.append(f"đơn vị: {operator}")
-    body = " · ".join(parts)
-    if category in ("wifi", "cafe"):
-        return f"Quán/cafe có wifi — {body}" if body else "Quán/cafe có wifi"
-    if category == "library":
-        base = "Thư viện ghi nhận trên OpenStreetMap"
-    else:
-        base = "Trường học/cơ sở giáo dục ghi nhận trên OpenStreetMap"
-    return f"{base} — {body}" if body else base
+    if operator and category in ("library", "university", "school"):
+        parts.append(f"đơn vị {operator}")
+    if not parts:
+        return base
+    return f"{base} · " + " · ".join(parts[:3])
 
 
 # Đa giác vùng Đồng Nai mới (MULTIPOLYGON, lng lat). Nguồn:
@@ -340,12 +398,13 @@ def _to_poi(el: dict, date_str: str, scope: str):
         else:
             return None
 
+    # Giữ nguyên tên gốc: thêm "— Wifi" vào tên quán làm nhãn ghim dài và trùng
+    # với mô tả ("Quán cà phê · wifi không dây") — bản đồ đã có lớp Wifi riêng.
     display = name
-    # Giữ tên gốc cho trường/thư viện; chỉ gắn nhãn cho quán/cafe có wifi.
-    if category == "cafe" and "wifi" not in name.lower():
-        display = f"{name} — Wifi"
+    # Không nối "Nguồn chính thức: …" vào mô tả nữa: popup Leaflet đã hiển thị
+    # link riêng từ `source_url`, và dòng nguồn chiếm 3 dòng trong khung 260px
+    # (ảnh chủ repo 2026-12-09). Backend vẫn cắt phần nguồn ở dữ liệu cũ.
     description = _build_description(category, tags)
-    description += f" Nguồn chính thức: {OSM_COPYRIGHT_URL} · Kiểm chứng: {date_str}"
     return {
         "name": display,
         "lat": float(lat),

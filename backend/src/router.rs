@@ -272,7 +272,10 @@ pub fn create_router(pool: DbPool) -> Router {
     let community_routes = Router::new()
         .route("/api/community/posts", get(community::get_posts).post(community::create_post))
         .route("/api/community/posts/{id}", get(community::get_post_by_id))
-        .route("/api/community/posts/{id}/like", post(community::like_post))
+        .route(
+            "/api/community/posts/{id}/like",
+            post(community::like_post).delete(community::unlike_post),
+        )
         .route("/api/community/posts/{id}/comments", get(community::get_comments).post(community::add_comment))
         .route("/api/community/groups", get(community::get_groups).post(community::create_group))
         .route("/api/community/groups/{id}/join", post(community::join_group))

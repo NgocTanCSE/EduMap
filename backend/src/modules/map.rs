@@ -1934,6 +1934,7 @@ fn is_synthetic_poi_name(name: &str) -> bool {
 /// Point of interest from `map_points` (geometry in `location`.)
 fn map_point_to_poi_row(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     let location = crate::db::opt_text(&row, "location");
+    let description = crate::db::opt_text(&row, "description");
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
         "name": crate::db::text(&row, "name"),
@@ -1941,7 +1942,7 @@ fn map_point_to_poi_row(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "lat": lat_of_point(location.as_deref()),
         "lng": lng_of_point(location.as_deref()),
         "address": crate::db::opt_text(&row, "address"),
-        "description": crate::db::opt_text(&row, "description"),
+        "description": clean_poi_description(description.as_deref()),
         "rating_avg": crate::db::opt_num(&row, "rating_avg"),
         "rating_count": crate::db::opt_int(&row, "rating_count"),
         "status": crate::db::opt_text(&row, "status"),
@@ -1999,7 +2000,7 @@ fn location_to_poi_row(row: &sqlx::postgres::PgRow) -> Option<serde_json::Value>
         "lat": lat_of_point(location.as_deref()),
         "lng": lng_of_point(location.as_deref()),
         "address": crate::db::opt_text(&row, "address"),
-        "description": description,
+        "description": clean_poi_description(description.as_deref()),
         "rating_avg": crate::db::opt_num(&row, "rating_avg"),
         "rating_count": crate::db::opt_int(&row, "rating_count"),
         "status": crate::db::opt_text(&row, "status"),
@@ -2007,6 +2008,65 @@ fn location_to_poi_row(row: &sqlx::postgres::PgRow) -> Option<serde_json::Value>
         "photos": photos_of(row),
         "source_url": crate::db::opt_text(&row, "source_url"),
     }))
+}
+
+/// Rút mô tả POI về **một câu đọc được** cho popup bản đồ.
+///
+/// Dữ liệu cũ trong `map_points`/`locations` được crawler sinh với hai tạp chất:
+/// dòng "Nguồn chính thức: <url> · Kiểm chứng: <ngày>" (nguồn đã có ở
+/// `source_url`, popup đã có link riêng) và danh sách tag OSM thô
+/// ("món: coffee_shop, regional, bubble_tea"). Trong popup 420px chúng chiếm
+/// 4-5 dòng, đẩy phần "Tiện ích xung quanh" ra khỏi khung (ảnh 2026-12-09).
+/// Cắt ở tầng đọc để dữ liệu đã seed cũng sạch, không cần chạy lại crawler.
+fn clean_poi_description(raw: Option<&str>) -> Option<String> {
+    let text = raw?.trim();
+    if text.is_empty() {
+        return None;
+    }
+    // Tách theo cả '·' và '—': dữ liệu cũ nối "Quán/cafe có wifi — internet: …".
+    let mut kept: Vec<String> = Vec::new();
+    let mut says_wifi = text.to_lowercase().contains("wifi");
+    for chunk in text.split(['·', '—']) {
+        let mut piece = chunk.trim();
+        if piece.is_empty() {
+            continue;
+        }
+        let mut lower = piece.to_lowercase();
+        // Nguồn + ngày kiểm chứng: đã hiển thị dưới dạng link riêng.
+        if lower.starts_with("nguồn chính thức") || lower.contains("kiểm chứng:") {
+            continue;
+        }
+        // Tag cuisine OSM thô (mã tiếng Anh có dấu gạch dưới) không đọc được.
+        if lower.starts_with("món:") && piece.contains('_') {
+            continue;
+        }
+        // Bỏ tiền tố kỹ thuật, và bỏ thuộc tính internet nếu phần trước đã nói wifi.
+        if let Some(rest) = piece.strip_prefix("internet: ").or_else(|| piece.strip_prefix("internet:")) {
+            if says_wifi {
+                continue;
+            }
+            piece = rest.trim();
+            lower = piece.to_lowercase();
+        }
+        // Khử trùng lặp (ví dụ "wifi không dây" xuất hiện hai lần).
+        if kept.iter().any(|k| k.to_lowercase() == lower) {
+            continue;
+        }
+        if lower.contains("wifi") {
+            says_wifi = true;
+        }
+        kept.push(piece.to_string());
+        if kept.len() == 3 {
+            break;
+        }
+    }
+    let joined = kept.join(" · ");
+    let cleaned = joined.trim().to_string();
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
+    }
 }
 
 /// `photos` is jsonb (an array of URLs). Rows without it return `[]` so the

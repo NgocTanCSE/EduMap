@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 export default function VolunteerPage() {
     const [activities, setActivities] = useState<VolunteerActivity[]>([]);
     const [totalHours, setTotalHours] = useState(0);
+    // Mốc chứng nhận do backend trả (`certification_hours`), không hardcode 50.
+    const [certificationHours, setCertificationHours] = useState(50);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
     const [formData, setFormData] = useState({
@@ -38,6 +40,8 @@ export default function VolunteerPage() {
             const payload = (data as any)?.data ?? data;
             setActivities(payload.activities || []);
             setTotalHours(payload.total_hours || 0);
+            if (Number(payload.certification_hours) > 0)
+                setCertificationHours(Number(payload.certification_hours));
         }
         catch (error: any) {
             toast.error('Lỗi khi tải lịch sử tình nguyện');
@@ -86,7 +90,7 @@ export default function VolunteerPage() {
               </Link>
           </div>);
     }
-    const progress = Math.min(100, (totalHours / 50) * 100);
+    const progress = Math.min(100, (totalHours / Math.max(1, certificationHours)) * 100);
     return (<div className="relative min-h-dvh w-full">
       <HubTabBar hubId="community"/>
       {showForm && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
@@ -155,7 +159,7 @@ export default function VolunteerPage() {
              <div className="w-full mt-6 space-y-2">
                <div className="flex justify-between text-[10px] uppercase font-bold text-muted-foreground/60">
                  <span>Tiến độ chứng nhận</span>
-                 <span className="text-foreground">{totalHours}/50h</span>
+                 <span className="text-foreground">{totalHours}/{certificationHours}h</span>
                </div>
                <div className="h-2 w-full bg-card/40 rounded-full overflow-hidden border border-border">
                  <div className="h-full bg-primary transition-all duration-1000" style={{ width: `${progress}%` }}/>
