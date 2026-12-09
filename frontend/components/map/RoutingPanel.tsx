@@ -66,8 +66,9 @@ interface RoutingPanelProps {
     }) => void;
     onClearRoute: () => void;
     routeInfo?: {
-        duration: number;
-        distance: number;
+        // `undefined` khi router fallback không trả số liệu — panel ẩn dòng đó.
+        duration?: number;
+        distance?: number;
         segments?: Array<{
             name: string;
             duration: number;
@@ -170,18 +171,26 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
         maxWidth: 480,
         handleEdge: "left",
     });
-    const formatDuration = (seconds: number) => {
-        const mins = Math.round(seconds / 60);
+    // Chặn `undefined`/`NaN`: backend fallback (không có router) trước đây chỉ trả
+    // `distance_km`, nên panel in ra "NaN km" và "NaN NaN phút".
+    const formatDuration = (seconds?: number | null) => {
+        const value = Number(seconds);
+        if (!Number.isFinite(value) || value < 0)
+            return null;
+        const mins = Math.max(1, Math.round(value / 60));
         if (mins < 60)
             return `${mins} phút`;
         const hours = Math.floor(mins / 60);
         const remainingMins = mins % 60;
-        return `${hours}h ${remainingMins} phút`;
+        return remainingMins > 0 ? `${hours} giờ ${remainingMins} phút` : `${hours} giờ`;
     };
-    const formatDistance = (meters: number) => {
-        if (meters < 1000)
-            return `${Math.round(meters)} m`;
-        return `${(meters / 1000).toFixed(1)} km`;
+    const formatDistance = (meters?: number | null) => {
+        const value = Number(meters);
+        if (!Number.isFinite(value) || value < 0)
+            return null;
+        if (value < 1000)
+            return `${Math.round(value)} m`;
+        return `${(value / 1000).toFixed(1)} km`;
     };
     const getCongestionColor = (level: number) => {
         switch (level) {
@@ -349,17 +358,17 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
         </div>
 
         {routeInfo && (<div className="border-t border-border pt-3 space-y-2">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground/80">
-              <Clock className="w-4 h-4 text-primary"/>
-              <span>Thời gian: <strong className="text-foreground">{formatDuration(routeInfo.duration)}</strong></span>
-              {routeInfo.trafficAnalysis && routeInfo.trafficAnalysis.totalDelay > 60 && (<span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">
-                  +{formatDuration(routeInfo.trafficAnalysis.totalDelay)} do kẹt
-                </span>)}
-            </div>
-            <div className="flex items-center gap-2 text-sm text-muted-foreground/80">
-              <MapPin className="w-4 h-4 text-destructive"/>
-              <span>Quãng đường: <strong className="text-foreground">{formatDistance(routeInfo.distance)}</strong></span>
-            </div>
+            {formatDuration(routeInfo.duration) && (<div className="flex items-center gap-2 text-sm text-muted-foreground/80">
+                <Clock className="w-4 h-4 text-primary"/>
+                <span>Thời gian: <strong className="text-foreground">{formatDuration(routeInfo.duration)}</strong></span>
+                {routeInfo.trafficAnalysis && routeInfo.trafficAnalysis.totalDelay > 60 && (<span className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded">
+                    +{formatDuration(routeInfo.trafficAnalysis.totalDelay)} do kẹt
+                  </span>)}
+              </div>)}
+            {formatDistance(routeInfo.distance) && (<div className="flex items-center gap-2 text-sm text-muted-foreground/80">
+                <MapPin className="w-4 h-4 text-destructive"/>
+                <span>Quãng đường: <strong className="text-foreground">{formatDistance(routeInfo.distance)}</strong></span>
+              </div>)}
 
             {routeInfo.floodWarnings && routeInfo.floodWarnings.length > 0 && (<div className="bg-destructive/10 border border-destructive/20 rounded-lg p-2">
                 <div className="flex items-center gap-2 text-xs text-destructive mb-1">

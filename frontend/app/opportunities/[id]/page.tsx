@@ -10,6 +10,7 @@ import Thumb from '@/components/ui/Thumb';
 import { opportunityIllustration } from '@/src/lib/illustrations';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { opportunityTypeLabel } from "@/src/lib/labels";
+import { descriptionBody } from "@/src/lib/description";
 export default function OpportunityDetailPage({ params }: {
     params: {
         id: string;
@@ -125,7 +126,7 @@ export default function OpportunityDetailPage({ params }: {
                         <Compass className="w-5 h-5 text-muted-foreground"/> Chi tiết cơ hội
                     </h2>
                     <div className="prose prose-invert max-w-none text-foreground/70 leading-relaxed whitespace-pre-wrap">
-                        {opportunity.description}
+                        {descriptionBody(opportunity.description)}
                     </div>
                 </div>
             </div>

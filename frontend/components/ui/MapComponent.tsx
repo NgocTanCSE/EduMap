@@ -120,6 +120,43 @@ function DestinationMarker({ position }: {
  * Chỉ **pan** khi điểm đang nằm ngoài khung nhìn hiện tại (popup sẽ mở ngoài
  * màn hình), và giữ nguyên mức zoom người dùng đang xem.
  */
+/**
+ * "Gần đây" của một ghim — tính **tại chỗ** từ danh sách điểm đang vẽ.
+ *
+ * Trước đây popup nhận `showNearby={p.id === selectedPoint?.id}` và
+ * `nearbyPoints` từ page. Popup mở ngay khi bấm ghim còn `selectedPoint` chỉ
+ * cập nhật ở render sau, nên `showNearby` luôn `false` và khối tiện ích biến mất
+ * khỏi popup (ảnh chủ repo 2026-12-09). Tính trực tiếp ở đây thì không phụ thuộc
+ * thứ tự state: mọi popup đều có danh sách gần nó.
+ */
+function nearestTo(center: any, all: any[], iconFor: (c?: string) => React.ComponentType<{ className?: string }>, limit = 4): NearbyFacility[] {
+    const lat = Number(center?.lat);
+    const lng = Number(center?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Array.isArray(all))
+        return [];
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const out: Array<{ d: number; item: NearbyFacility }> = [];
+    for (const row of all) {
+        if (!row || row.id === center.id)
+            continue;
+        const rlat = Number(row.lat);
+        const rlng = Number(row.lng);
+        if (!Number.isFinite(rlat) || !Number.isFinite(rlng))
+            continue;
+        const dLat = toRad(rlat - lat);
+        const dLng = toRad(rlng - lng);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat)) * Math.cos(toRad(rlat)) * Math.sin(dLng / 2) ** 2;
+        const meters = 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+        if (meters > 1500)
+            continue;
+        out.push({
+            d: meters,
+            item: { id: String(row.id), name: String(row.name || ""), category: String(row.category || ""), lat: rlat, lng: rlng, icon: iconFor(row.category) },
+        });
+    }
+    return out.sort((x, y) => x.d - y.d).slice(0, limit).map((x) => x.item);
+}
+
 function MapController({ selectedPoint }: {
     selectedPoint: any;
 }) {
@@ -369,8 +406,10 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
     } | null>(null);
     const [routeGeometry, setRouteGeometry] = useState<any>(null);
     const [routeInfo, setRouteInfo] = useState<{
-        duration: number;
-        distance: number;
+        // `undefined` khi router không trả (fallback thiếu số liệu) — panel ẩn
+        // dòng tương ứng thay vì in "NaN".
+        duration?: number;
+        distance?: number;
         segments?: Array<{
             name: string;
             duration: number;
@@ -537,10 +576,28 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
             const payload = (data?.data ?? data) as any;
             if (payload.routes?.length > 0) {
                 const bestRoute = payload.routes[0];
+                // Chấp nhận cả 2 shape: OSRM (`distance` mét + `duration` giây) và
+                // fallback haversine cũ (`distance_km`). Trước đây chỉ đọc
+                // `distance`/`duration` nên nhánh fallback cho ra `undefined` →
+                // "NaN km", "NaN NaN phút".
+                const km = Number(bestRoute.distance_km);
+                const meters = Number(bestRoute.distance);
+                const secs = Number(bestRoute.duration);
+                const distance = Number.isFinite(meters)
+                    ? meters
+                    : Number.isFinite(km)
+                        ? km * 1000
+                        : undefined;
+                // Không có `duration` (fallback) → ước tính 30 km/h, đánh dấu ước tính.
+                const duration = Number.isFinite(secs)
+                    ? secs
+                    : distance !== undefined
+                        ? Math.round((distance / 1000 / 30) * 3600)
+                        : undefined;
                 setRouteGeometry(bestRoute.geometry);
                 setRouteInfo({
-                    duration: bestRoute.duration,
-                    distance: bestRoute.distance,
+                    duration,
+                    distance,
                     segments: payload.segments || [],
                     floodWarnings: payload.floodWarnings || [],
                     avoidedFloodZones: payload.avoidedFloodZones || [],
@@ -873,14 +930,7 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
                       <span className="font-bold text-xs">{p.name}</span>
                     </Tooltip>
                     <Popup>
-                      <MapPopupContent title={p.name} address={p.address} description={p.description} photos={p.photos} sourceUrl={p.source_url} amenities={p.amenities} showNearby={p.id === selectedPoint?.id} nearbyPoints={(nearbyPoints || []).map((f: any) => ({
-                        id: f.id,
-                        name: f.name,
-                        category: f.category,
-                        lat: Number(f.lat),
-                        lng: Number(f.lng),
-                        icon: facilityIconFor(f.category),
-                    })) as NearbyFacility[]} facilityIcons={facilityIcons} onRouteNearby={(f) => {
+                      <MapPopupContent title={p.name} address={p.address} description={p.description} photos={p.photos} sourceUrl={p.source_url} amenities={p.amenities} showNearby={true} nearbyPoints={nearestTo(p, points, facilityIconFor)} facilityIcons={facilityIcons} onRouteNearby={(f) => {
                         const lat = f.lat;
                         const lng = f.lng;
                         if (!Number.isFinite(lat) || !Number.isFinite(lng))

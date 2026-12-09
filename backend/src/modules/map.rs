@@ -1876,6 +1876,14 @@ async fn route_impl(lng1: f64, lat1: f64, lng2: f64, lat2: f64) -> Result<serde_
     }
 
     // 2. No router serving the coordinates: the haversine line.
+    //
+    // Trả **cùng shape** với OSRM (`distance` mét + `duration` giây +
+    // `distance_km`) và đánh dấu `estimated: true`. Trước đây nhánh này chỉ có
+    // `distance_km`, nên FE đọc `route.distance` / `route.duration` ra
+    // `undefined` → panel Chỉ đường hiện "NaN km" và "NaN NaN phút".
+    let km = haversine_km(lat1, lng1, lat2, lng2);
+    // 30 km/h là tốc độ đô thị hợp lý cho tuyến đường chim bay; ghi rõ là ước tính.
+    let seconds = (km / 30.0 * 3600.0).round();
     Ok(serde_json::json!({
         "code": "Ok",
         "routes": serde_json::json!([
@@ -1885,7 +1893,10 @@ async fn route_impl(lng1: f64, lat1: f64, lng2: f64, lat2: f64) -> Result<serde_
                     lng1, lat1, lng2, lat2
                 ),
                 "legs": Vec::<serde_json::Value>::new(),
-                "distance_km": haversine_km(lat1, lng1, lat2, lng2),
+                "distance": km * 1000.0,
+                "duration": seconds,
+                "distance_km": km,
+                "estimated": true,
             }
         ]),
         "waypoints": Vec::<serde_json::Value>::new(),

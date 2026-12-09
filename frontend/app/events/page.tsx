@@ -15,6 +15,7 @@ import Skeleton from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 import { eventIllustration } from '@/src/lib/illustrations';
+import { daysUntilLabel, descriptionBody } from "@/src/lib/description";
 export default function EventsListPage() {
     const [events, setEvents] = useState<Event[]>([]);
     const [loading, setLoading] = useState(true);
@@ -66,7 +67,9 @@ export default function EventsListPage() {
                 const capacity = Math.max(1, Number(event.capacity) || 100);
                 const progress = Math.min(100, Math.round(((Number(event.registered_count) || 0) / capacity) * 100));
                 const startDate = new Date(event.start_date);
-                const badge = event.status === 'active' ? 'SẮP DIỄN RA' : 'ĐÃ KẾT THÚC';
+                // Nhãn tính từ ngày thật: backend mặc định `status = 'upcoming'`, nên
+                // điều kiện `=== 'active'` cũ gắn "ĐÃ KẾT THÚC" cho mọi sự kiện sắp tới.
+                const badge = (daysUntilLabel(event.start_date) || 'SẮP DIỄN RA').toUpperCase();
                 return (<button key={event.id} onClick={() => setSelectedEvent(event)} className="group text-left w-full">
                 <Card className="flex flex-col h-full">
                   <div className="relative">
@@ -148,8 +151,11 @@ export default function EventsListPage() {
                 </span>
               </div>
             </div>
-            {selectedEvent.description && (<p className="text-foreground/80 leading-relaxed">
-                {selectedEvent.description}
+            {daysUntilLabel(selectedEvent.start_date) && (<p className="text-xs font-semibold text-primary">
+                {daysUntilLabel(selectedEvent.start_date)}
+              </p>)}
+            {descriptionBody(selectedEvent.description) && (<p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">
+                {descriptionBody(selectedEvent.description)}
               </p>)}
             {(selectedEvent as any).apply_url && (<div className="pt-2 border-t border-border">
                 <a href={(selectedEvent as any).apply_url} target="_blank" rel="noopener noreferrer" className="text-foreground/70 hover:text-foreground hover:underline inline-flex items-center gap-1 text-xs font-medium">

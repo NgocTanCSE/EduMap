@@ -4848,3 +4848,39 @@ nguồn chính thức… cái tab này bị nhỏ… làm lại giao diện cho 
 
 Verify local: 5/5 file parse OK; `tsc --noEmit` 406 file → **0 lỗi type thật**.
 Runtime truth = host sau khi deploy.
+
+### 49.7 Sửa 3 lỗi thật sau ảnh chủ repo (2026-12-09)
+
+Chủ repo: *"bỏ dòng chú thích bạn lại đi bỏ cái gì vậy… cái chú thích vẫn còn mà mấy
+cái điểm tiện ích xung quanh lại mất… đập đi xây lại"*. Ba lỗi tôi làm sai/hỏng:
+
+1. **"Gần đây" trong popup biến mất** — KHÔNG phải do tôi xoá UI mà do logic:
+   `MapPopupContent` nhận `showNearby={p.id === selectedPoint?.id}` và
+   `nearbyPoints` do trang truyền xuống. Popup của Leaflet mở **ngay** khi marker
+   được bấm, còn `selectedPoint` chỉ cập nhật ở render kế tiếp → `showNearby` luôn
+   `false` → khối tiện ích không bao giờ render. Sửa: `nearestTo()` tính danh sách
+   "gần đây" **tại chỗ** từ `points` đang vẽ (haversine ≤1.5 km, tối đa 4), `showNearby`
+   luôn `true`; bỏ phụ thuộc vào prop `nearbyPoints` từ page.
+2. **Dòng "Nguồn chính thức: … · Kiểm chứng: …" vẫn nằm trong mô tả** — tôi chỉ bỏ
+   *link* trong popup, còn câu provenance vẫn là một phần của `description` (crawler
+   nối vào), nên trang chi tiết hackathon / cơ hội / sự kiện vẫn hiện. Sửa:
+   `src/lib/description.ts` (`descriptionBody`, `descriptionSource`,
+   `descriptionVerifiedAt`, `daysUntilLabel`) tách khối nguồn khỏi câu, dùng ở
+   `/hackathon/[id]`, `/opportunities/[id]`, `/events` (cả popup chi tiết). Nguồn vẫn
+   hiện dưới dạng **link "Trang chính thức ↗"** — dữ liệu kiểm chứng không mất.
+3. **Panel Chỉ đường hiện "NaN km" / "NaN NaN phút"** — nhánh fallback
+   `route_impl` (không có OSRM) chỉ trả `distance_km`, thiếu `distance`/`duration`,
+   trong khi FE đọc `bestRoute.distance` + `bestRoute.duration`. Sửa 2 phía:
+   backend trả đủ `distance` (mét) + `duration` (giây) + `estimated: true`;
+   FE đọc được cả `distance_km` lẫn `distance`, `formatDuration`/`formatDistance`
+   trả `null` khi thiếu (`undefined`/`NaN`) và panel **ẩn** dòng đó thay vì in NaN.
+   Verify: 38.58 km → "77 phút / 38.6 km".
+
+**Trang chi tiết hackathon viết lại** (`app/hackathon/[id]/page.tsx`): `ContentShell`
++ `HubTabBar`, hero card có aura + badge trạng thái + số ngày thi, phần Thể lệ trong
+panel riêng với link "Trang chính thức", sidebar sticky chứa đăng ký đội / nộp bài /
+thông tin cuộc thi. Trước đây dùng `prose prose-invert` (chữ tối trên nền tối) và
+`min-h-screen`, bố cục không có điểm nhấn.
+
+Verify: `cargo check` 0 error; route fallback trả đúng shape; `tsc --noEmit` 406 file
+→ 0 lỗi type thật.
