@@ -1,6 +1,7 @@
 import { authService } from './auth.service';
 import { fetchWithRetry } from '@/src/lib/fetch-with-retry';
 import { unwrapApiResponse } from '@/src/lib/api-utils';
+import { compressImage, MAX_UPLOAD_BYTES } from '@/src/lib/image-compress';
 export interface UserFile {
     id: string;
     original_name: string;
@@ -33,8 +34,19 @@ class StorageService {
         const token = authService.getAccessToken();
         if (!token)
             throw new Error('Vui lòng đăng nhập để tải lên');
+        // Nén tại trình duyệt trước khi gửi: ảnh điện thoại 3–12 MB vượt giới
+        // hạn ~4.5 MB của Vercel Functions, nên nếu để nguyên sẽ 413 dù backend
+        // cho phép 10 MB. Không nén được (PDF/GIF/ảnh nhỏ) thì giữ nguyên file.
+        const prepared = await compressImage(file);
+        if (prepared.size > MAX_UPLOAD_BYTES) {
+            const mb = (prepared.size / (1024 * 1024)).toFixed(1);
+            throw new Error(
+                `Tập tin sau khi nén vẫn còn ${mb} MB (tối đa 4 MB). ` +
+                'Ảnh sẽ tự nén, còn PDF/tài liệu bạn cần giảm dung lượng trước khi tải lên.',
+            );
+        }
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', prepared);
         try {
             const response = await fetchWithRetry(`${this.API_URL}/upload`, {
                 method: 'POST',

@@ -4969,3 +4969,30 @@ Không dựa vào file SVG ngoài → không thể 404. Áp dụng: ảnh công 
 
 Verify local: `cargo check` 0 error; `cargo test` **22/22**; `tsc --noEmit` 406 file
 → 0 lỗi type thật.
+
+### 49.10 Nén ảnh phía client (giới hạn body Vercel) + fallback ảnh bìa (2026-12-09)
+
+**Lỗi thật phát hiện sau §49.9:** Vercel Functions giới hạn body ~4.5 MB, nên ảnh
+điện thoại 5–12 MB bị **413 tại Vercel** trước khi tới Render — backend cho phép
+10 MB nhưng không bao giờ nhận được request. Nén ở backend (§49.9) là quá muộn vì
+file đã vượt biên.
+
+- `frontend/src/lib/image-compress.ts` (mới) — nén **tại trình duyệt**:
+  `createImageBitmap` → canvas, cạnh dài ≤1600 px, JPEG q0.82 (hạ tới 0.5 nếu
+  >2 MB), PNG giữ PNG (alpha), GIF/SVG/bộ <250 KB đi qua, bản nén lớn hơn bản gốc
+  → trả bản gốc, không bao giờ ném lỗi. Hằng số `MAX_UPLOAD_BYTES = 4 MB`
+  (ngưỡng body Vercel) và `MAX_SOURCE_BYTES = 20 MB` (ngưỡng chọn tệp ở UI).
+- `storage.service.ts::uploadFile` nén trước khi `FormData`, rồi chặn nếu **sau
+  nén** vẫn >4 MB với thông điệp tiếng Việt rõ (thay vì 413 mù mờ của platform).
+  Mọi đường upload (avatar `/profile`, `PersonalStorage`) đều đi qua hàm này nên
+  tự động hưởng.
+- UI: `/profile` 5 MB → 20 MB nguồn; `PersonalStorage` 10 MB → 20 MB nguồn; lỗi
+  nêu rõ ảnh tự nén còn PDF thì phải giảm dung lượng.
+- Ảnh bìa dùng fallback vector: `/scholarships` (thẻ + hero) và media bài
+  `/community` chuyển từ `<img onError=display:none>` (khung biến mất, thẻ lệch
+  chiều cao) sang `Thumb` với `ILLUSTRATIONS.learning`/`.community` → khung giữ
+  nguyên tỉ lệ, gradient + chữ cái đầu khi thiếu ảnh/ảnh lỗi.
+
+Kết quả: ảnh chụp 8 MB → ~200–400 KB trước khi rời trình duyệt; không còn 413;
+không còn thẻ trống ảnh. Verify local: `tsc --noEmit` 406 file → 0 lỗi type thật;
+`cargo test` 22/22 (phần backend không đổi).

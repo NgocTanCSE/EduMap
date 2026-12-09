@@ -2,7 +2,7 @@
 import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+import { avatarFallback, ILLUSTRATIONS, onImageError } from '@/src/lib/illustrations';
 import { MessageSquare, Heart, Share2, Search, Users, Flame, ShieldAlert, FileText, X, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { communityService } from '../../src/services/community.service';
@@ -13,6 +13,7 @@ import { CardSkeleton } from '../../src/components/ui/Skeleton';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { Input } from '@/components/ui/input';
 import { DetailPopup } from '@/components/ui/DetailPopup';
+import Thumb from "@/components/ui/Thumb";
 export default function CommunityPage() {
     const [posts, setPosts] = useState<any[]>([]);
     // Phản ánh trạng thái like thật (khởi tạo từ cờ `liked` của API).
@@ -305,7 +306,7 @@ export default function CommunityPage() {
                             <p className="text-sm text-foreground/80 leading-relaxed line-clamp-4 whitespace-pre-line">
                                 {post.content}
                             </p>
-                            {post.media_urls && post.media_urls.length > 0 && (<img src={post.media_urls[0]} alt={post.title} loading="lazy" className="mt-2 h-44 w-full rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
+                            {post.media_urls && post.media_urls.length > 0 && (<Thumb src={post.media_urls[0]} fallbackSrc={ILLUSTRATIONS.community} alt={post.title} aspect="16/9" className="mt-2 h-44 w-full rounded-xl"/>)}
                             {post.source_url && (<a href={post.source_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="inline-block text-xs font-semibold text-foreground/70 hover:text-foreground hover:underline">
                                 Nguồn chính thức ↗
                               </a>)}
@@ -417,7 +418,7 @@ export default function CommunityPage() {
             <p className="text-foreground/90 leading-relaxed whitespace-pre-line text-sm">
               {selectedPost.content}
             </p>
-            {selectedPost.media_urls && selectedPost.media_urls.length > 0 && (<img src={selectedPost.media_urls[0]} alt={selectedPost.title} loading="lazy" className="h-56 w-full rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
+            {selectedPost.media_urls && selectedPost.media_urls.length > 0 && (<Thumb src={selectedPost.media_urls[0]} fallbackSrc={ILLUSTRATIONS.community} alt={selectedPost.title} aspect="16/9" className="h-56 w-full rounded-xl"/>)}
             {selectedPost.source_url && (<a href={selectedPost.source_url} target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-foreground/70 hover:text-foreground hover:underline">
                 Nguồn chính thức ↗
               </a>)}

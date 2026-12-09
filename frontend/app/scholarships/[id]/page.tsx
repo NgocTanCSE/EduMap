@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import Thumb from "@/components/ui/Thumb";
+import { ILLUSTRATIONS } from "@/src/lib/illustrations";
 export default function ScholarshipDetailPage({ params }: {
     params: {
         id: string;
@@ -195,7 +197,7 @@ export default function ScholarshipDetailPage({ params }: {
                 Hạn nộp: {deadline.getTime() > 0 ? deadline.toLocaleDateString('vi-VN') : 'Xem trang chính thức'}
               </span>
             </div>
-            {scholarship.image_url && (<img src={scholarship.image_url} alt={scholarship.title} className="mt-6 h-56 w-full rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
+            <Thumb src={scholarship.image_url} fallbackSrc={ILLUSTRATIONS.learning} alt={scholarship.title} aspect="16/7" className="mt-6 h-56 w-full rounded-lg"/>
           </div>
         </div>
 

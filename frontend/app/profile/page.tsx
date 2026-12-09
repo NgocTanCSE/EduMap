@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/src/lib/toast";
 import Link from 'next/link';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+import { MAX_SOURCE_BYTES } from "@/src/lib/image-compress";
 export default function ProfilePage() {
     const [user, setUser] = useState<CurrentUser | null>(null);
     const [progress, setProgress] = useState<UserProgress | null>(null);
@@ -133,8 +134,8 @@ export default function ProfilePage() {
                 toast.error('Chỉ chấp nhận file ảnh (jpg, png, gif...)');
                 return;
             }
-            if (file.size > 5 * 1024 * 1024) {
-                toast.error('Kích thước ảnh không được vượt quá 5MB');
+            if (file.size > MAX_SOURCE_BYTES) {
+                toast.error('Ảnh quá lớn (tối đa 20MB). Vui lòng chọn ảnh nhỏ hơn.');
                 return;
             }
             try {

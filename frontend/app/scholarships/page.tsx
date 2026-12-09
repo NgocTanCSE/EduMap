@@ -19,6 +19,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import Skeleton from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import { DetailPopup } from '@/components/ui/DetailPopup';
+import Thumb from "@/components/ui/Thumb";
+import { ILLUSTRATIONS } from "@/src/lib/illustrations";
 export default function ScholarshipPage() {
     const [scholarships, setScholarships] = useState<Scholarship[]>([]);
     const [loading, setLoading] = useState(true);
@@ -273,7 +275,7 @@ export default function ScholarshipPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {paginatedScholarships.map(item => (<Card key={item.id} className="group flex h-full flex-col justify-between rounded-[22px] border border-border/80 bg-card p-5 shadow-orvel hover:shadow-pop transition-all hover:border-foreground/20">
                 <div>
-                  {item.image_url && (<img src={item.image_url} alt={item.title} loading="lazy" className="mb-4 h-32 w-full rounded-[14px] object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }}/>)}
+                  <Thumb src={item.image_url} fallbackSrc={ILLUSTRATIONS.learning} alt={item.title} aspect="16/10" className="mb-4 h-32 w-full rounded-[14px]"/>
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-[14px] bg-secondary border border-border flex items-center justify-center text-lg font-bold text-foreground/70 shrink-0 shadow-xs">

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Cloud, UploadCloud, File, FileText, Image as ImageIcon, Trash2, Search, Loader2, HardDrive, RefreshCw, } from 'lucide-react';
 import { storageService, type UserFile } from '@/src/services/storage.service';
 import { toast } from "@/src/lib/toast";
+import { MAX_SOURCE_BYTES } from "@/src/lib/image-compress";
 function formatSize(sizeKb: number): string {
     if (!Number.isFinite(sizeKb) || sizeKb <= 0)
         return '0 KB';
@@ -47,8 +48,8 @@ export function PersonalStorage() {
         if (!e.target.files || e.target.files.length === 0)
             return;
         const file = e.target.files[0];
-        if (file.size > 10 * 1024 * 1024) {
-            toast.error('Kích thước file không được vượt quá 10MB');
+        if (file.size > MAX_SOURCE_BYTES) {
+            toast.error('Tập tin quá lớn (tối đa 20MB). Vui lòng chọn tệp nhỏ hơn.');
             return;
         }
         try {
