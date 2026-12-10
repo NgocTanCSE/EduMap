@@ -5306,10 +5306,16 @@ sách bị từ chối. Sửa: `crawlers/openlibrary_seed.py::to_row` → `"eboo
 
 ### 53.4 Việc chủ repo phải làm
 
-1. **Backup trước** (xem hướng dẫn §53.5), rồi dán `all_migrations.sql` vào
-   Supabase SQL Editor → Run. Nếu Editor vẫn báo 1 lỗi lạ: chạy lại cả file lần 2
-   (idempotent) hoặc tách theo khối `-- ===...` và bỏ khối lỗi.
-2. Deploy Rust (không đổi trong đợt này nhưng để chắc) + FE nếu cần.
+- **Cách nhanh (khuyến nghị):** chạy `backend/src/database/migrations/fix_2026-12-10.sql`
+  — file **nhỏ, idempotent**, chỉ gồm 7 nhóm câu đã sửa (tags jsonb→text[],
+  type book→ebook, 2 unique index `*_categories`, badge category, `user_skills`
+  unique, `post_likes` + trigger, 4 cột payment `bookings`). Dán vào Supabase SQL
+  Editor là xong; chạy lại vô hại; KHÔNG cần backup (mọi câu bọc `DO … EXCEPTION`).
+  Lỗi `42710` bản chất là "file gộp chạy lại", không phải lỗi dữ liệu → không cần
+  câu nào riêng cho nó.
+- **Cách đầy đủ:** dán `all_migrations.sql` (bản mới đã idempotent) nếu muốn áp
+  luôn seed sách/scholarship/… — nhưng chỉ cần thiết khi muốn nạp lại toàn bộ seed.
+- Deploy Rust (không đổi trong đợt này nhưng để chắc) + FE nếu cần.
 
 ### 53.5 Hướng dẫn backup Supabase (chi tiết)
 
