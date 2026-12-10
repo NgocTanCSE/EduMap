@@ -389,6 +389,7 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                 <div className="flex items-center gap-2 text-xs text-accent mb-2">
                   <Car className="w-4 h-4"/>
                   <strong>PHÂN TÍCH KẾT XE:</strong>
+                  <span className="text-[10px] font-normal text-accent/80">(ước tính theo khung giờ cao điểm)</span>
                   <span className="ml-auto">
                     {routeInfo.trafficAnalysis.congestionSummary.free} thoáng •
                     {routeInfo.trafficAnalysis.congestionSummary.light} khá •
@@ -396,11 +397,12 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                     {routeInfo.trafficAnalysis.congestionSummary.heavy} kẹt
                   </span>
                 </div>
-                <button onClick={() => setShowDetails(!showDetails)} className="text-xs text-primary hover:underline flex items-center gap-1">
-                  <Info className="w-3 h-3"/>
-                  {showDetails ? 'Ẩn chi tiết' : 'Xem chi tiết từng đoạn'}
-                </button>
-                {showDetails && routeInfo.trafficAnalysis.segments && (<ul className="mt-2 text-xs space-y-1 max-h-40 overflow-y-auto scrollbar-thin">
+                {routeInfo.trafficAnalysis.segments && routeInfo.trafficAnalysis.segments.length > 0 && (<>
+                  <button onClick={() => setShowDetails(!showDetails)} className="text-xs text-primary hover:underline flex items-center gap-1">
+                    <Info className="w-3 h-3"/>
+                    {showDetails ? 'Ẩn chi tiết' : 'Xem chi tiết từng đoạn'}
+                  </button>
+                  {showDetails && (<ul className="mt-2 text-xs space-y-1 max-h-40 overflow-y-auto scrollbar-thin">
                     {routeInfo.trafficAnalysis.segments.map((seg, i) => (<li key={i} className="flex items-center justify-between p-1 bg-muted/20 rounded">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${getCongestionColor(seg.congestionLevel)}`}/>
@@ -416,6 +418,7 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                         </div>
                       </li>))}
                   </ul>)}
+                </>)}
               </div>)}
 
             {routeInfo.segments && routeInfo.segments.length > 0 && (<details className="text-xs text-muted-foreground/60">
@@ -485,6 +488,15 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                         Tắc: {route.safetyFactors.trafficRisk}%
                       </span>
                     </div>
+
+                    {(route as any).floodWarnings?.length > 0 && (<div className="mt-1 flex items-start gap-1 text-[10px] text-destructive">
+                        <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0"/>
+                        <span className="line-clamp-2">
+                          Đi qua: {((route as any).floodWarnings as Array<{
+                            name: string;
+                        }>).map((fw) => fw.name).join(', ')}
+                        </span>
+                      </div>)}
 
                     {route.explanation && (<p className="text-xs text-muted-foreground/70 mt-1 line-clamp-2">
                         {route.explanation}

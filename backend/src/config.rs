@@ -25,7 +25,7 @@ pub static GOOGLE_CLIENT_ID: Lazy<String> = Lazy::new(|| env_var_or("GOOGLE_CLIE
 
 pub static AI_SERVICE_URL: Lazy<String> = Lazy::new(|| env_var_or("AI_SERVICE_URL", "http://127.0.0.1:8000"));
 
-pub static ROUTING_SERVICE_URL: Lazy<String> = Lazy::new(|| env_var_or("ROUTING_SERVICE_URL", "http://127.0.0.1:5000"));
+pub static ROUTING_SERVICE_URL: Lazy<String> = Lazy::new(|| env_var_or("ROUTING_SERVICE_URL", "https://router.project-osrm.org"));
 
 impl Config {
     pub fn from_env() -> Self {

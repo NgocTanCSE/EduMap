@@ -5341,3 +5341,71 @@ sách bị từ chối. Sửa: `crawlers/openlibrary_seed.py::to_row` → `"eboo
   <bảng-quan-trọng>` export CSV cho các bảng dữ liệu thật (scholarships, events,
   community posts…), còn cấu trúc thì `all_migrations.sql` đã idempotent nên rủi
   ro thấp.
+
+## 54. Lộ trình an toàn thật — tránh ngập + ước tính kẹt xe (2026-12-10)
+
+User chốt "triển khai thật" cho 2 ô *Tránh khu vực ngập* / *Tránh kẹt xe* ở tab
+**Chỉ đường** của `/map`. Trước đây `get_safe_route` chỉ copy tuyến OSRM và gắn
+nhãn `preferences` — không chấm điểm, không cảnh báo.
+
+### 54.1 Ba lỗi thật đã sửa
+
+1. **Định tuyến trả đường thẳng** vì `ROUTING_SERVICE_URL` mặc định là
+   `http://127.0.0.1:5000` (không có OSRM trong container Render). Đổi default
+   sang `https://router.project-osrm.org` (`config.rs`); `render.yaml` đã set sẵn.
+2. **OSRM trả 403 cho `reqwest`** (thiếu User-Agent; `curl` thì 200). Thêm
+   `.user_agent("EduMap/1.0 (+https://github.com/NgocTanCSE/EduMap)")` vào
+   `build_client`. Đồng thời `proxy_get_routing` rút ngắn còn **2 lần thử, chờ 1s**
+   (trước 5×3s → fallback chậm 15s, nay ~1s).
+3. **`SafeRouteQuery` thiếu `serde(alias)`** — FE gửi `avoidFlood`/`avoidTraffic`/
+   `safetyWeight` (camelCase) nhưng struct chỉ đọc snake_case → 2 ô chọn **vô tác
+   dụng**. Thêm alias.
+
+Kèm: `route_impl` giờ xin OSRM `overview=full&geometries=geojson&alternatives=true`
+nên `geometry` là GeoJSON LineString thật (trước đây là polyline string /
+`LineFeature(...)` → `RoutePolyline` không vẽ được đường nào).
+
+### 54.2 Chấm điểm thật (`backend/src/modules/map.rs`)
+
+- Tải `flood_zones` thật từ Postgres (`ST_AsText` → parse WKT polygon, ray-casting
+  point-in-polygon).
+- Lấy tuyến (có alternatives) từ OSRM; lấy mẫu dọc polyline mỗi **120 m**, đếm
+  điểm nằm trong vùng ngập.
+- `floodRisk` (0–100) = tỉ lệ mẫu trong vùng ngập × trọng số mức độ
+  (high 1.0 / medium-seasonal 0.6 / low 0.3).
+- `floodWarnings` = từng vùng bị cắt (tên, riskLevel, chiều dài km).
+- `trafficRisk` = **mô hình khung giờ** (giờ VN): cao điểm T2–T6 6–9h & 16–19h =
+  100%, trưa 11–13h = 60%, còn lại 25%. Không có nguồn giao thông thời gian thực
+  (không key) nên FE ghi rõ **"(ước tính theo khung giờ cao điểm)"**.
+- `safetyScore = 100 − floodRisk·avoidFlood − trafficRisk·0.5·avoidTraffic −
+  hiệu chỉnh thời gian/quãng đường theo `safetyWeight``, clamp 0–100.
+- Sắp xếp giảm dần theo `safetyScore` (tie → thời gian ngắn hơn), gắn `isPrimary`
+  cho tuyến đầu. Trả `provider` ("osrm"/"estimated") + `estimated`.
+
+### 54.3 FE
+
+`RoutingPanel`: chỉ hiện nút "Xem chi tiết từng đoạn" khi có segments thật, thêm
+nhãn "(ước tính theo khung giờ cao điểm)" cho khối kẹt xe, và hiện dòng cảnh báo
+tên vùng ngập ngay trên thẻ mỗi tuyến.
+
+### 54.4 Kiểm chứng (local, PostGIS `eduF` + binary Rust)
+
+- `cargo check` 0 error; `cargo test` **22/22**.
+- OSRM thật: `provider=osrm`, `estimated=false`, GeoJSON 598 điểm cho tuyến
+  Biên Hòa→(lân cận); tuyến Biên Hòa→Vũng Tàu trả **2 alternatives**, tuyến ít
+  ngập (13%) xếp trên tuyến nhiều ngập (16%).
+- Fallback (OSRM tắt): `provider=estimated`, **~1s** (trước 15s), vẫn phát hiện
+  vùng ngập trên đường thẳng (45%).
+- `avoidFlood=false&avoidTraffic=false` → điểm 100 (không phạt) nhưng vẫn báo
+  floodRisk thật 17%; `safetyWeight=0.9` phạt thời gian mạnh hơn.
+- `tsc` toàn bộ frontend: 0 lỗi type thật (chỉ TS2307 môi trường).
+- Runtime truth = host sau deploy (Render có ra được router.project-osrm.org không).
+
+### 54.5 Việc user nên làm
+
+- Kiểm `ROUTING_SERVICE_URL=https://router.project-osrm.org` đã có trên dashboard
+  Render `edumap-api` (nếu chưa, default mới trong code đã lo).
+- Sau deploy: `/map` → Chỉ đường → "Tính lộ trình an toàn" phải vẽ **đường theo
+  phố** (không còn đường thẳng) và thẻ tuyến hiện `Ngập: x%` / `Tắc: y%`.
+- Giao thông chỉ là **ước tính theo giờ** (không có nguồn realtime miễn phí); nếu
+  muốn thật cần key TomTom/HERE/Google (trả phí).

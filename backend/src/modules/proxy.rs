@@ -9,10 +9,13 @@ pub const AI_PROXY_TIMEOUT: u64 = 45;
 
 pub const ROUTING_PROXY_TIMEOUT: u64 = 60;
 
+const SERVICE_USER_AGENT: &str = "EduMap/1.0 (+https://github.com/NgocTanCSE/EduMap)";
+
 fn build_client(timeout: u64) -> Client {
     Client::builder()
         .timeout(Duration::from_secs(timeout))
         .connect_timeout(Duration::from_secs(10))
+        .user_agent(SERVICE_USER_AGENT)
         .build()
         .expect("build proxy request client")
 }
@@ -78,7 +81,37 @@ pub async fn proxy_get_aiservice_response(path: &str) -> Result<Response<Body>, 
 pub async fn proxy_get_routing(path: &str) -> Result<Value, AppError> {
     let client = build_client(ROUTING_PROXY_TIMEOUT);
     let target = format!("{}{}", crate::config::ROUTING_SERVICE_URL.as_str(), path);
-    proxy_get_with_retries(&client, &target).await
+    for attempt in 0..2 {
+        let request = client
+            .get(&target)
+            .timeout(Duration::from_secs(ROUTING_PROXY_TIMEOUT));
+        match request.send().await {
+            Ok(response) => match response.status().is_success() {
+                true => return response.json::<Value>().await.map_err(AppError::from),
+                false => {
+                    if attempt + 1 >= 2 {
+                        let status = response.status();
+                        let text = response.text().await.unwrap_or_default();
+                        return Err(AppError::Internal(format!(
+                            "routing error {}: {}",
+                            status,
+                            text
+                        )));
+                    }
+                    tracing::warn!("routing returned non-success (retry {}/2)", attempt + 1);
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
+            },
+            Err(error) => {
+                if attempt + 1 >= 2 || !is_retryable(&error) {
+                    return Err(AppError::Io(error.to_string()));
+                }
+                tracing::warn!("routing request failed (retry {}/2)", attempt + 1);
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+        }
+    }
+    Err(AppError::Io("routing request exhaustion".to_string()))
 }
 
 async fn proxy_post_with_retries(

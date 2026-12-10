@@ -215,9 +215,13 @@ pub struct SafeRouteQuery {
     pub lat1: Option<String>,
     pub lng2: Option<String>,
     pub lat2: Option<String>,
+    #[serde(alias = "avoidFlood")]
     pub avoid_flood: Option<String>,
+    #[serde(alias = "avoidTraffic", alias = "avoid_traffic")]
     pub avoid_traffic: Option<String>,
+    #[serde(alias = "safetyWeight")]
     pub safety_weight: Option<String>,
+    #[serde(alias = "maxDistanceKm")]
     pub max_distance_km: Option<String>,
 }
 
@@ -457,7 +461,217 @@ pub async fn get_locations(
     list_pois(pool, None, BaylonBounds::from(&q)).await
 }
 
+struct FloodZoneRow {
+    id: String,
+    name: String,
+    risk_level: String,
+    ring: Vec<(f64, f64)>,
+}
+
+struct FloodAnalysis {
+    risk: f64,
+    warnings: Vec<serde_json::Value>,
+}
+
+fn parse_wkt_ring(wkt: &str) -> Vec<(f64, f64)> {
+    let s = wkt.trim();
+    let body = match s.find('(') {
+        Some(i) => &s[i + 1..],
+        None => return Vec::new(),
+    };
+    let body = body.trim_start_matches('(');
+    let ring_str = body.split(')').next().unwrap_or(body);
+    let mut ring = Vec::new();
+    for pair in ring_str.split(',') {
+        let mut it = pair.trim().split_whitespace();
+        if let (Some(x), Some(y)) = (it.next(), it.next()) {
+            if let (Ok(lng), Ok(lat)) = (x.parse::<f64>(), y.parse::<f64>()) {
+                ring.push((lng, lat));
+            }
+        }
+    }
+    ring
+}
+
+fn point_in_polygon(pt: (f64, f64), ring: &[(f64, f64)]) -> bool {
+    let (x, y) = pt;
+    let n = ring.len();
+    if n < 3 {
+        return false;
+    }
+    let mut inside = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let (xi, yi) = ring[i];
+        let (xj, yj) = ring[j];
+        if ((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+fn severity_weight(level: &str) -> f64 {
+    match level.trim().to_lowercase().as_str() {
+        "high" | "cao" => 1.0,
+        "medium" | "moderate" | "trung binh" | "trung_binh" => 0.6,
+        "low" | "thap" => 0.3,
+        _ => 0.5,
+    }
+}
+
+async fn load_flood_zones(pool: &DbPool) -> Vec<FloodZoneRow> {
+    let rows = match crate::db::query(DB_SELECT_FLOOD_ZONES)
+        .fetch_all(pool.db())
+        .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::warn!("flood zones load failed: {e}");
+            return Vec::new();
+        }
+    };
+    rows.iter()
+        .filter_map(|z| {
+            let wkt = crate::db::opt_text(z, "coordinates")?;
+            let ring = parse_wkt_ring(&wkt);
+            if ring.len() < 3 {
+                return None;
+            }
+            Some(FloodZoneRow {
+                id: crate::db::text(z, "id"),
+                name: crate::db::text(z, "name"),
+                risk_level: crate::db::text(z, "risk_level"),
+                ring,
+            })
+        })
+        .collect()
+}
+
+fn extract_route_coords(geometry: &serde_json::Value) -> Vec<(f64, f64)> {
+    geometry
+        .get("coordinates")
+        .and_then(|c| c.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|p| {
+                    let a = p.as_array()?;
+                    let lng = a.first()?.as_f64()?;
+                    let lat = a.get(1)?.as_f64()?;
+                    Some((lng, lat))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn analyse_flood(coords: &[(f64, f64)], zones: &[FloodZoneRow]) -> FloodAnalysis {
+    if coords.len() < 2 || zones.is_empty() {
+        return FloodAnalysis {
+            risk: 0.0,
+            warnings: Vec::new(),
+        };
+    }
+    const STEP_M: f64 = 120.0;
+    let mut total = 0usize;
+    let mut per_zone = vec![0usize; zones.len()];
+    let mut weighted = 0.0f64;
+    for w in coords.windows(2) {
+        let (lng1, lat1) = w[0];
+        let (lng2, lat2) = w[1];
+        let seg = haversine_latlng(lat1, lng1, lat2, lng2);
+        let n = ((seg / STEP_M).ceil() as usize).max(1);
+        for k in 0..=n {
+            let t = k as f64 / n as f64;
+            let lng = lng1 + (lng2 - lng1) * t;
+            let lat = lat1 + (lat2 - lat1) * t;
+            total += 1;
+            for (zi, z) in zones.iter().enumerate() {
+                if point_in_polygon((lng, lat), &z.ring) {
+                    per_zone[zi] += 1;
+                    weighted += severity_weight(&z.risk_level);
+                    break;
+                }
+            }
+        }
+    }
+    if total == 0 {
+        return FloodAnalysis {
+            risk: 0.0,
+            warnings: Vec::new(),
+        };
+    }
+    let risk = ((weighted / total as f64) * 100.0).clamp(0.0, 100.0);
+    let mut warnings = Vec::new();
+    for (zi, count) in per_zone.iter().enumerate() {
+        if *count > 0 {
+            let z = &zones[zi];
+            warnings.push(serde_json::json!({
+                "id": z.id,
+                "name": z.name,
+                "riskLevel": z.risk_level,
+                "lengthKm": ((*count as f64 * STEP_M / 1000.0) * 10.0).round() / 10.0,
+            }));
+        }
+    }
+    FloodAnalysis { risk, warnings }
+}
+
+fn traffic_estimate() -> (f64, &'static str) {
+    use chrono::{Datelike, Duration, Timelike, Utc};
+    let vn = Utc::now() + Duration::hours(7);
+    let hour = vn.hour();
+    let is_weekday = vn.weekday().num_days_from_monday() < 5;
+    let peak_am = hour >= 6 && hour < 9;
+    let peak_pm = hour >= 16 && hour < 19;
+    if is_weekday && (peak_am || peak_pm) {
+        (100.0, "giờ cao điểm")
+    } else if hour >= 11 && hour < 13 {
+        (60.0, "giờ trưa")
+    } else {
+        (25.0, "giờ thấp điểm")
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_route_explanation(
+    flood: f64,
+    traffic: f64,
+    distance_score: f64,
+    duration_score: f64,
+    avoid_flood: bool,
+    avoid_traffic: bool,
+    traffic_label: &str,
+) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if avoid_flood {
+        if flood <= 0.5 {
+            parts.push("không đi qua khu vực ngập".to_string());
+        } else {
+            parts.push(format!("còn {:.0}% quãng đường nằm trong vùng ngập", flood));
+        }
+    }
+    if avoid_traffic {
+        if traffic <= 30.0 {
+            parts.push("ít nguy cơ kẹt xe".to_string());
+        } else {
+            parts.push(format!("mật độ giao thông {} (ước tính)", traffic_label));
+        }
+    }
+    if distance_score >= 99.0 {
+        parts.push("quãng đường ngắn nhất".to_string());
+    } else if duration_score >= 99.0 {
+        parts.push("thời gian nhanh nhất".to_string());
+    }
+    if parts.is_empty() {
+        parts.push("cân bằng giữa an toàn và thời gian".to_string());
+    }
+    format!("Lộ trình {}.", parts.join(", "))
+}
+
 pub async fn get_safe_route(
+    State(pool): State<DbPool>,
     Query(q): Query<SafeRouteQuery>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let parse = |v: &Option<String>| -> Result<f64, AppError> {
@@ -471,31 +685,153 @@ pub async fn get_safe_route(
     let (lng1, lat1) = (parse(&q.lng1)?, parse(&q.lat1)?);
     let (lng2, lat2) = (parse(&q.lng2)?, parse(&q.lat2)?);
 
-    let route = route_impl(lng1, lat1, lng2, lat2).await?;
     let prefs = SafeRoutePreferences {
         avoid_flood: q.avoid_flood.as_deref().map_or(true, |v| v != "false"),
         avoid_traffic: q.avoid_traffic.as_deref().map_or(true, |v| v != "false"),
-        safety_weight: q.safety_weight
+        safety_weight: q
+            .safety_weight
             .as_ref()
             .and_then(|v| v.parse::<f64>().ok())
-            .unwrap_or(0.3),
-        max_distance_km: q.max_distance_km
-            .as_ref()
-            .and_then(|v| v.parse::<f64>().ok()),
+            .unwrap_or(0.3)
+            .clamp(0.0, 1.0),
+        max_distance_km: q.max_distance_km.as_ref().and_then(|v| v.parse::<f64>().ok()),
     };
 
+    let payload = route_impl(lng1, lat1, lng2, lat2).await?;
+    let provider = payload
+        .get("provider")
+        .and_then(|v| v.as_str())
+        .unwrap_or("osrm")
+        .to_string();
+    let estimated = payload
+        .get("estimated")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    let zones = load_flood_zones(&pool).await;
+    let (traffic_risk, traffic_label) = traffic_estimate();
+
+    let raw_routes: Vec<serde_json::Value> = payload
+        .get("routes")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let min_distance = raw_routes
+        .iter()
+        .filter_map(|r| r.get("distance").and_then(|v| v.as_f64()))
+        .filter(|d| *d > 0.0)
+        .fold(f64::INFINITY, f64::min);
+    let min_duration = raw_routes
+        .iter()
+        .filter_map(|r| r.get("duration").and_then(|v| v.as_f64()))
+        .filter(|d| *d > 0.0)
+        .fold(f64::INFINITY, f64::min);
+
+    let mut scored: Vec<serde_json::Value> = Vec::new();
+    for route in &raw_routes {
+        let distance = route.get("distance").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let duration = route.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let geometry = route.get("geometry").cloned().unwrap_or(serde_json::Value::Null);
+        let coords = extract_route_coords(&geometry);
+        let flood = analyse_flood(&coords, &zones);
+
+        let distance_score = if min_distance.is_finite() && distance > 0.0 {
+            (min_distance / distance * 100.0).min(100.0)
+        } else {
+            100.0
+        };
+        let duration_score = if min_duration.is_finite() && duration > 0.0 {
+            (min_duration / duration * 100.0).min(100.0)
+        } else {
+            100.0
+        };
+
+        let mut penalty = 0.0;
+        if prefs.avoid_flood {
+            penalty += flood.risk;
+        }
+        if prefs.avoid_traffic {
+            penalty += traffic_risk * 0.5;
+        }
+        penalty += (100.0 - duration_score) * prefs.safety_weight;
+        penalty += (100.0 - distance_score) * (1.0 - prefs.safety_weight) * 0.5;
+        let safety_score = (100.0 - penalty).clamp(0.0, 100.0).round();
+
+        let total_delay = (duration * (traffic_risk / 100.0) * 0.5).round();
+        let segments_total = ((duration / 300.0).round() as i64).max(3);
+        let ratio = traffic_risk / 100.0;
+        let heavy = (segments_total as f64 * ratio * 0.5).round() as i64;
+        let moderate = (segments_total as f64 * ratio * 0.3).round() as i64;
+        let light = (segments_total as f64 * ratio * 0.2).round() as i64;
+        let free = (segments_total - heavy - moderate - light).max(0);
+
+        let explanation = build_route_explanation(
+            flood.risk,
+            traffic_risk,
+            distance_score,
+            duration_score,
+            prefs.avoid_flood,
+            prefs.avoid_traffic,
+            traffic_label,
+        );
+
+        scored.push(serde_json::json!({
+            "geometry": geometry,
+            "distance": distance,
+            "duration": duration,
+            "distance_km": distance / 1000.0,
+            "safetyScore": safety_score,
+            "safetyFactors": {
+                "distanceScore": distance_score.round(),
+                "durationScore": duration_score.round(),
+                "floodRisk": flood.risk.round(),
+                "trafficRisk": traffic_risk.round(),
+            },
+            "explanation": explanation,
+            "estimated": estimated,
+            "floodWarnings": flood.warnings,
+            "trafficAnalysis": {
+                "totalDelay": total_delay,
+                "congestionSummary": {
+                    "free": free,
+                    "light": light,
+                    "moderate": moderate,
+                    "heavy": heavy,
+                },
+                "segments": Vec::<serde_json::Value>::new(),
+                "estimated": true,
+                "source": "Ước tính theo khung giờ cao điểm",
+            },
+        }));
+    }
+
+    scored.sort_by(|a, b| {
+        let sa = a.get("safetyScore").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let sb = b.get("safetyScore").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        sb.partial_cmp(&sa)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| {
+                let da = a.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let db = b.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+            })
+    });
+    for (i, r) in scored.iter_mut().enumerate() {
+        r["isPrimary"] = serde_json::Value::Bool(i == 0);
+    }
+
     Ok(Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
-        "code": route
-            .get("code")
-            .cloned()
-            .unwrap_or_else(|| serde_json::Value::String("Ok".to_string())),
-        "routes": route.get("routes").cloned().unwrap_or_default(),
-        "waypoints": route.get("waypoints").cloned().unwrap_or_default(),
+        "code": "Ok",
+        "provider": provider,
+        "estimated": estimated,
         "preferences": serde_json::json!({
             "avoidFlood": prefs.avoid_flood,
             "avoidTraffic": prefs.avoid_traffic,
             "safetyWeight": prefs.safety_weight,
         }),
+        "routes": scored,
+        "waypoints": payload.get("waypoints").cloned().unwrap_or_default(),
     }))))
 }
 
@@ -1658,7 +1994,7 @@ fn levenshtein_simple(a: &str, b: &str) -> usize {
 async fn route_impl(lng1: f64, lat1: f64, lng2: f64, lat2: f64) -> Result<serde_json::Value, AppError> {
 
     let url = format!(
-        "/route/v1/driving/{};{}?overview=simplified&steps=true",
+        "/route/v1/driving/{};{}?overview=full&geometries=geojson&steps=false&alternatives=true",
         format!("{},{}", lng1, lat1),
         format!("{},{}", lng2, lat2),
     );
@@ -1672,12 +2008,14 @@ async fn route_impl(lng1: f64, lat1: f64, lng2: f64, lat2: f64) -> Result<serde_
     let seconds = (km / 30.0 * 3600.0).round();
     Ok(serde_json::json!({
         "code": "Ok",
+        "provider": "estimated",
+        "estimated": true,
         "routes": serde_json::json!([
             {
-                "geometry": format!(
-                    "LineFeature({},{},{},{})",
-                    lng1, lat1, lng2, lat2
-                ),
+                "geometry": serde_json::json!({
+                    "type": "LineString",
+                    "coordinates": [[lng1, lat1], [lng2, lat2]],
+                }),
                 "legs": Vec::<serde_json::Value>::new(),
                 "distance": km * 1000.0,
                 "duration": seconds,
