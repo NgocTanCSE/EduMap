@@ -5576,3 +5576,89 @@ Thay bằng khung chờ/đăng nhập:
 - `profile`: "Bạn cần đăng nhập để xem hồ sơ." + nút Đăng nhập.
 Cũng đổi nốt `min-h-screen` → `min-h-dvh` ở `knowledge-graph`, `career/jobs/[id]`
 (admin/auth/error giữ nguyên theo §31).
+
+## 57. Dò lại toàn site sau phản hồi (2026-12-11)
+
+Chủ repo báo 3 ảnh lỗi + yêu cầu dò từng trang. Tìm được **4 lỗi thật** (§56 bỏ sót):
+
+### 57.1 `/career/predictive` trắng trang — `e.slice(...).map is not a function`
+
+**Root cause ở backend, không phải FE.** `backend/src/modules/career.rs::suggest_career`
+nhánh semantic dựng JSON bằng:
+
+```rust
+"missing_skills": c.get("missing_skills").map(|v| v.to_string()),
+```
+
+`serde_json::Value::to_string()` **serialize** giá trị: mảng `["Python","MLOps"]`
+→ chuỗi literal `"[\"Python\",\"MLOps\"]"`. FE gọi
+`paths[0]?.missing_skills?.slice(0,3).map(...)` → `.slice()` trên string trả
+string → `.map` không tồn tại → **crash cả trang** (React error boundary).
+
+Cùng lỗi với `radar_chart` (object → chuỗi) và `match_score` (number → string).
+Đã sửa: `.cloned().unwrap_or(Value::Null)` / `json!([])` — giữ nguyên kiểu JSON.
+`source` đổi sang `.and_then(|v| v.as_str())`; `impact_match.rs::reason` cũng vậy
+(trước trả `"\"...\""` có nháy kép).
+
+**Kiểm chứng thật** (binary + PostGIS `eduF` + stub ai-service trả `top_careers`):
+`missing_skills` → `list`, `radar_chart` → `dict`, `match_score` → `88`.
+Test `toSkillList()` 8/8 case (array / JSON string / csv / null / undefined /
+empty / broken json / object) đều ra `string[]` an toàn.
+
+**Phòng thủ FE:** `app/career/predictive/page.tsx` thêm `toSkillList()` chuẩn hoá
+mọi shape về `string[]` + `Number(match_score) || 0`, nên dữ liệu cũ (string) vẫn
+hiển thị thay vì trắng trang.
+
+### 57.2 Dock điều hướng che nội dung đáy (Image 2 — nút "Gửi" bị khuất)
+
+`QuickDock` là `fixed md:bottom-5` cao `h-14` (56 px) ⇒ chiếm dải **20–76 px**
+tính từ đáy trên desktop. `AppLayout` chỉ đệm `pb-16 md:pb-0` ⇒ **trên desktop
+padding = 0**, mọi nội dung cuối trang nằm dưới dock.
+
+Sửa:
+- `AppLayout`: `pb-28 md:pb-24` (112/96 px) cho mọi trang trừ `/map`.
+- `ai-chat`: `h-dvh p-3 pb-28 sm:p-5 sm:pb-24` (thanh nhập không còn bị che).
+- `offline-tutor`: khung `pb-40 sm:pb-36` + thanh nhập `sticky bottom-0 pb-24 sm:pb-20`.
+- Kiểm CSS host: `.z-dock{z-index:40}` < `.z-popover{z-index:80}` → dock không che
+  dropdown/legend; chỉ che nội dung tĩnh, đã xử lý bằng padding.
+
+### 57.3 `/impact` biểu đồ sai thang + tiêu đề trục chồng (Image 3)
+
+`app/impact/page.tsx::BarChartSvg`:
+- tick trục y in `fmtPct(t)` = 25%/50%/75%/100% trong khi chiều cao cột tính theo
+  `maxBar = max(trước, sau, 0.0001)` ⇒ nhãn nói 25% nhưng cột chiếm 100% chiều cao;
+- `text` tiêu đề trục "Tỉ lệ tiếp cận" xoay -90 đặt tại `y = pad-6` **cắt lên trên**
+  khung (thấy trong ảnh: chữ dọc đè lên nhãn 1.8%);
+- `barW = innerW/2.4` và `gap = innerW/2.4` ⇒ cột lệch trái, nhãn "Sau" bị cắt ở đáy.
+
+Sửa: tick in `fmtPct(t * yMax, 2)` (đúng giá trị thật), bỏ tiêu đề trục xoay,
+`pad=30/padBottom=22`, `slot=innerW/2`, cột canh giữa slot, nhãn cột `Math.max(..., pad+8)`.
+
+Đồng thời xoá 3 khối "Chọn khu vực / Đối chiếu trước sau / Đọc kết quả" ở đầu trang
+(chiếm 1 màn hình, trùng với chính các ô nhập ngay bên dưới).
+
+### 57.4 Rò chữ tiếng Anh + `min-h-screen` còn sót
+
+- `app/mentor/[id]/page.tsx`: "Loading profile..." → spinner, "Mentor not found."
+  → "Không tìm thấy cố vấn."; `min-h-screen` → `min-h-dvh`.
+- `app/admin/data-quality/page.tsx` (2 chỗ), `app/global-error.tsx`: `min-h-screen`
+  → `min-h-dvh`.
+- `ErrorBoundary` (chính là màn hình trong Image 1): `min-h-screen` → `min-h-dvh`,
+  "Lỗi ứng dụng" → "Không thể tải trang", `text-black` → `text-primary-foreground`,
+  message `break-words`.
+
+### 57.5 Bọc ErrorBoundary toàn site
+
+`AppLayout` bọc `<ErrorBoundary key={pathname}>{children}</ErrorBoundary>`. Trước đây
+một lỗi render ở bất kỳ trang nào làm **trắng cả app** (ảnh 1: chỉ còn khung lỗi giữa
+màn hình). Nay lỗi cô lập trong 1 trang, đổi trang là reset (`key={pathname}`).
+
+### 57.6 Kiểm chứng
+
+- `cargo check --offline`: **0 error**. `cargo build` OK.
+- Binary + PostGIS `eduF` + stub ai-service: nhánh semantic trả `missing_skills: list`,
+  `radar_chart: dict`; template path vẫn `list`.
+- `toSkillList` 8/8 case an toàn (kể cả JSON string từ backend cũ).
+- `tsc --noEmit` 406 file: **412** (không tăng so với baseline); 0 lỗi type thật trong
+  file sửa.
+- CSS host: `.z-dock 40`, `.z-popover 80` — dock không che popover.

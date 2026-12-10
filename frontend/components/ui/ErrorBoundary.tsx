@@ -25,17 +25,17 @@ export class ErrorBoundary extends Component<Props, State> {
             if (this.props.fallback) {
                 return this.props.fallback;
             }
-            return (<div className="min-h-screen flex items-center justify-center bg-background text-foreground p-8">
-          <div className="max-w-md w-full text-center space-y-6 bg-card border border-border/10 rounded-[40px] p-10">
+            return (<div className="flex min-h-dvh items-center justify-center bg-background p-8 text-foreground">
+          <div className="max-w-md w-full text-center space-y-6 bg-card border border-border/10 rounded-3xl p-8 sm:p-10">
             <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto">
               <AlertTriangle className="w-8 h-8 text-destructive"/>
             </div>
-            <h2 className="text-2xl font-bold">Lỗi ứng dụng</h2>
-            <p className="text-foreground/60 text-sm">
+            <h2 className="text-xl font-bold sm:text-2xl">Không thể tải trang</h2>
+            <p className="break-words text-sm text-muted-foreground">
               {this.state.error?.message || 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.'}
             </p>
             <div className="flex gap-4 justify-center">
-              <button onClick={() => this.setState({ hasError: false, error: null })} className="flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary text-black font-bold rounded-xl transition-all">
+              <button onClick={() => this.setState({ hasError: false, error: null })} className="flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl transition-all">
                 <RefreshCw className="w-4 h-4"/> Thử lại
               </button>
               <button onClick={() => window.location.href = '/map'} className="flex items-center gap-2 px-6 py-3 border border-border/10 hover:bg-muted/20 font-bold rounded-xl transition-all">

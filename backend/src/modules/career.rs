@@ -1361,14 +1361,14 @@ pub async fn suggest_career(
                 let suggestions = top_careers
                     .iter()
                     .map(|c| serde_json::json!({
-                        "career_id": c.get("career_id").map(|v| v.to_string()),
-                        "title": c.get("title").map(|v| v.to_string()),
-                        "field": c.get("field").map(|v| v.to_string()),
-                        "match_score": c.get("match_score").map(|v| v.to_string()),
-                        "explanation": c.get("explanation").map(|v| v.to_string()),
-                        "missing_skills": c.get("missing_skills").map(|v| v.to_string()),
-                        "demand_level": c.get("demand_level").map(|v| v.to_string()),
-                        "radar_chart": c.get("radar_chart").map(|v| v.to_string()),
+                        "career_id": c.get("career_id").cloned().unwrap_or(serde_json::Value::Null),
+                        "title": c.get("title").cloned().unwrap_or(serde_json::Value::Null),
+                        "field": c.get("field").cloned().unwrap_or(serde_json::Value::Null),
+                        "match_score": c.get("match_score").cloned().unwrap_or(serde_json::Value::Null),
+                        "explanation": c.get("explanation").cloned().unwrap_or(serde_json::Value::Null),
+                        "missing_skills": c.get("missing_skills").cloned().unwrap_or(serde_json::json!([])),
+                        "demand_level": c.get("demand_level").cloned().unwrap_or(serde_json::Value::Null),
+                        "radar_chart": c.get("radar_chart").cloned().unwrap_or(serde_json::Value::Null),
                     }))
                     .collect::<Vec<serde_json::Value>>();
                 return Ok(Json(ApiResponse::ok(serde_json::json!({
@@ -1380,8 +1380,8 @@ pub async fn suggest_career(
                     "degraded": data.get("degraded").map(|v| v.is_boolean()).unwrap_or(false),
                     "source": data
                         .get("source")
-                        .map(|v| v.to_string())
-                        .unwrap_or_else(|| "semantic".to_string()),
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("semantic"),
                 }))));
             }
         }

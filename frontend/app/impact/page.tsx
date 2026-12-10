@@ -108,32 +108,33 @@ export default function ImpactMeasurementPage() {
     const BarChartSvg = () => {
         const baseW = 220;
         const baseH = 150;
-        const pad = 24;
-        const innerW = baseW - pad * 2;
-        const innerH = baseH - pad - 12;
-        const barW = innerW / 2.4;
-        const gap = innerW / 2.4;
+        const pad = 30;
+        const padBottom = 22;
+        const innerW = baseW - pad - 14;
+        const innerH = baseH - pad - padBottom;
+        const slot = innerW / 2;
+        const barW = Math.min(34, slot * 0.55);
         const beforeH = (b?.access_rate ?? 0) / maxBar * innerH;
         const afterH = (a?.access_rate ?? 0) / maxBar * innerH;
         const yMax = maxBar;
+        const baseY = pad + innerH;
         const ticks = [0, 0.25, 0.5, 0.75, 1.0];
         return (<svg width={baseW} height={baseH} viewBox={`0 0 ${baseW} ${baseH}`} className="w-full h-auto">
         {ticks.map(t => {
-                const y = pad + innerH - t * innerH;
+                const y = baseY - t * innerH;
                 return (<g key={t}>
               <line x1={pad} y1={y} x2={pad + innerW} y2={y} className="stroke-border" strokeWidth={1}/>
-              <text x={pad - 4} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[11px]">{fmtPct(t)}</text>
+              <text x={pad - 5} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[10px]">{fmtPct(t * yMax, 2)}</text>
             </g>);
             })}
-        <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} className="stroke-muted-foreground" strokeWidth={1}/>
-        <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} className="stroke-muted-foreground" strokeWidth={1}/>
-        <rect x={pad} y={pad + innerH - beforeH} width={barW} height={beforeH} rx={3} className="fill-warning/80"/>
-        <text x={pad + barW / 2} y={pad + innerH - beforeH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(b?.access_rate)}</text>
-        <text x={pad + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Trước</text>
-        <rect x={pad + gap} y={pad + innerH - afterH} width={barW} height={afterH} rx={3} className="fill-info/90"/>
-        <text x={pad + gap + barW / 2} y={pad + innerH - afterH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(a?.access_rate)}</text>
-        <text x={pad + gap + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Sau</text>
-        <text x={pad - 8} y={pad - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]" transform={`rotate(-90 ${pad - 8} ${pad - 6})`}>Tỉ lệ tiếp cận</text>
+        <line x1={pad} y1={baseY} x2={pad + innerW} y2={baseY} className="stroke-muted-foreground" strokeWidth={1}/>
+        <line x1={pad} y1={pad} x2={pad} y2={baseY} className="stroke-muted-foreground" strokeWidth={1}/>
+        <rect x={pad + slot / 2 - barW / 2} y={baseY - beforeH} width={barW} height={Math.max(beforeH, 1)} rx={3} className="fill-warning/80"/>
+        <text x={pad + slot / 2} y={Math.max(baseY - beforeH - 5, pad + 8)} textAnchor="middle" className="fill-foreground text-[10px] font-medium">{fmtPct(b?.access_rate)}</text>
+        <text x={pad + slot / 2} y={baseY + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">Trước</text>
+        <rect x={pad + slot + slot / 2 - barW / 2} y={baseY - afterH} width={barW} height={Math.max(afterH, 1)} rx={3} className="fill-info/90"/>
+        <text x={pad + slot + slot / 2} y={Math.max(baseY - afterH - 5, pad + 8)} textAnchor="middle" className="fill-foreground text-[10px] font-medium">{fmtPct(a?.access_rate)}</text>
+        <text x={pad + slot + slot / 2} y={baseY + 14} textAnchor="middle" className="fill-muted-foreground text-[10px]">Sau</text>
       </svg>);
     };
     const TrendSvg = () => {
@@ -216,36 +217,6 @@ export default function ImpactMeasurementPage() {
               </span>)}
           </button>
           <BookmarkButton targetType="impact_report" targetId={report?.region || "bien-hoa"} size="sm" showLabel/>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground/70">1</span>
-            Chọn khu vực
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Nhập khung toạ độ (hoặc bấm “Biên Hòa mặc định”) cùng mốc ngày triển khai cơ sở giáo dục.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground/70">2</span>
-            Đối chiếu trước / sau
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            So sánh số cơ sở, dân số trong bán kính 5 km và tỉ lệ tiếp cận trước và sau mốc triển khai.
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground/70">3</span>
-            Đọc kết quả
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            Điểm tác động 0–100, khoảng tin cậy và nhận định AI cho biết mức cải thiện tiếp cận thực tế.
-          </p>
         </div>
       </div>
 

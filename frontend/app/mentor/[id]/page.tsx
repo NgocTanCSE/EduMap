@@ -4,7 +4,7 @@ import { avatarFallback, onImageError } from '@/src/lib/illustrations';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { mentorService } from '../../../src/services/mentor.service';
 import { authService } from '../../../src/services/auth.service';
-import { Star, Calendar, Clock, Award, Briefcase, ArrowLeft, CheckCircle2, X, Video } from 'lucide-react';
+import { Star, Calendar, Clock, Award, Briefcase, ArrowLeft, CheckCircle2, X, Video, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from "@/src/lib/toast";
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
@@ -81,9 +81,9 @@ export default function MentorDetailPage() {
         }
     };
     if (loading)
-        return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground/65">Loading profile...</div>;
+        return <div className="min-h-dvh bg-background flex items-center justify-center text-muted-foreground/65"><Loader2 className="h-6 w-6 animate-spin"/></div>;
     if (!mentor)
-        return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground/65">Mentor not found.</div>;
+        return <div className="min-h-dvh bg-background flex items-center justify-center text-muted-foreground/65">Không tìm thấy cố vấn.</div>;
     return (<div className="page-shell">
       <Link href="/mentor" className="flex w-fit items-center gap-2 text-sm font-bold text-muted-foreground/60 transition-colors hover:text-foreground">
         <ArrowLeft size={16}/> Quay lại danh sách

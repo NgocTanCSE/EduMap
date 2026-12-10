@@ -20,6 +20,30 @@ export default function PredictiveCareerPage() {
     const [paths, setPaths] = useState<CareerPath[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const toSkillList = (value: unknown): string[] => {
+        if (Array.isArray(value))
+            return value.filter((s): s is string => typeof s === "string" && s.trim().length > 0);
+        if (typeof value === "string" && value.trim()) {
+            const raw = value.trim();
+            if (raw.startsWith("[")) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed))
+                        return parsed.filter((s): s is string => typeof s === "string" && s.trim().length > 0);
+                }
+                catch {
+                    /* chuỗi JSON hỏng — cắt tay bên dưới */
+                }
+            }
+            return raw
+                .replace(/^\[|\]$/g, "")
+                .split(",")
+                .map((s) => s.replace(/"/g, "").replace(/'/g, "").trim())
+                .filter(Boolean);
+        }
+        return [];
+    };
     useEffect(() => {
         if (authLoading)
             return;
@@ -39,6 +63,8 @@ export default function PredictiveCareerPage() {
             if (Array.isArray(suggestions) && suggestions.length > 0) {
                 setPaths(suggestions.map((p: any, idx: number) => ({
                     ...p,
+                    missing_skills: toSkillList(p?.missing_skills),
+                    match_score: Number(p?.match_score) || 0,
                     status: p.match_score > 80 ? 'Phù hợp cao' : p.match_score > 60 ? 'Cần học thêm' : 'Còn thiếu kỹ năng',
                     color: idx === 0 ? 'text-muted-foreground' : idx === 1 ? 'text-muted-foreground' : 'text-muted-foreground'
                 })));

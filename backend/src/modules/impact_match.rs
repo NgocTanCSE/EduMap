@@ -760,7 +760,7 @@ pub async fn rank(
     }
 
     let degraded = ai_result.get("degraded").and_then(|v| v.as_bool()).unwrap_or(false);
-    let reason = ai_result.get("reason").map(|v| v.to_string());
+    let reason = ai_result.get("reason").and_then(|v| v.as_str()).map(|s| s.to_string());
 
     ranked.sort_by(|a, b| f64::partial_cmp(
         &b.get("match_score").and_then(|v| v.as_f64()).unwrap_or(0.0),

@@ -99,14 +99,14 @@ export default function AdminDataQualityPage() {
         }))
         : [], [filteredAnomalies, report]);
     if (loading && !report) {
-        return (<div className="min-h-screen bg-background flex items-center justify-center">
+        return (<div className="min-h-dvh bg-background flex items-center justify-center">
         <div className="flex items-center gap-3 text-muted-foreground">
           <RefreshCw className="w-5 h-5 animate-spin"/>
           <span>Đang phân tích chất lượng dữ liệu...</span>
         </div>
       </div>);
     }
-    return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
+    return (<div className="min-h-dvh bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex flex-wrap gap-3 justify-between items-end">
           <div className="flex items-center gap-4">

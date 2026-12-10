@@ -213,7 +213,7 @@ export default function OfflineTutorPage() {
     return (<div className="flex h-dvh flex-col bg-background">
       <HubTabBar hubId="ai"/>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-5 sm:px-6 sm:py-6">
+        <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-40 pt-5 sm:px-6 sm:pb-36 sm:pt-6">
           <div className="flex items-center justify-between gap-3">
             <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
               <CloudOff className="h-5 w-5 text-muted-foreground"/>
@@ -282,7 +282,7 @@ export default function OfflineTutorPage() {
               </div>)))}
           <div ref={messagesEndRef}/>
 
-          <div className="sticky bottom-0 -mx-4 border-t border-border bg-card/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6">
+          <div className="sticky bottom-0 -mx-4 border-t border-border bg-card/95 px-4 pb-24 pt-3 backdrop-blur-sm sm:-mx-6 sm:px-6 sm:pb-20">
             <div className="mb-3 flex gap-2">
             <button onClick={() => setSelectedAction('explain')} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${selectedAction === 'explain'
             ? 'bg-primary text-primary-foreground'

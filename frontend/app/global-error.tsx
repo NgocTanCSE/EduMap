@@ -9,7 +9,7 @@ export default function GlobalError({ error, reset, }: {
     const buttonBase = 'inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors';
     return (<html lang="vi" className="dark">
       <body className="bg-background text-foreground">
-        <div className="flex min-h-screen items-center justify-center p-6">
+        <div className="flex min-h-dvh items-center justify-center p-6">
           <div className="w-full max-w-md space-y-5 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-destructive/30 bg-destructive/10">
               <AlertOctagon className="h-7 w-7 text-destructive"/>
