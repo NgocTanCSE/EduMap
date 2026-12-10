@@ -6,7 +6,6 @@ import { surveyService, Survey } from '../../src/services/survey.service';
 import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 import { Button } from '@/components/ui/button';
@@ -93,7 +92,6 @@ export default function SurveysPage() {
 
     return (<ContentShell>
       <HubTabBar hubId="community"/>
-      <SectionHeader title="Ý kiến đóng góp" subtitle="Lắng nghe tiếng nói của học sinh, sinh viên để cải thiện chất lượng giáo dục và hoạt động cộng đồng." icon={ClipboardList} right={<span className="text-xs text-muted-foreground">{surveys.length} khảo sát</span>}/>
 
       {loading ? (<div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/></div>) : surveys.length > 0 ? (
         <div className="card-grid">

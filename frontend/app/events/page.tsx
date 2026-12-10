@@ -5,7 +5,6 @@ import { Calendar, MapPin, Users, ArrowRight, Plus, ExternalLink } from 'lucide-
 import { eventsService, Event } from '../../src/services/events.service';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import Thumb from '@/components/ui/Thumb';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
@@ -52,9 +51,9 @@ export default function EventsListPage() {
     const totalPages = Math.max(1, Math.ceil(filteredEvents.length / pageSize));
     return (<ContentShell>
       <HubTabBar hubId="community"/>
-      <SectionHeader title="Workshop & Sự kiện" subtitle="Nâng cao kiến thức và kết nối cùng cộng đồng EduMap." icon={Calendar} right={<a href="/events/create" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/85">
+      <div className="flex flex-wrap items-center justify-end gap-2"><a href="/events/create" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/85">
             <Plus className="h-4 w-4"/> Tạo sự kiện
-          </a>}/>
+          </a></div>
 
       <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Tìm kiếm sự kiện, địa điểm..."/>
 

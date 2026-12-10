@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { RoleConsoleStrip } from "@/components/ui/RoleConsoleStrip";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -478,21 +477,16 @@ function SchoolConsolePageInner() {
     return (
         <ContentShell>
             <HubTabBar hubId="learn" />
-            <SectionHeader
-                    title="Quản lý Nhà trường"
-                    subtitle="Đăng và cập nhật học bổng, sự kiện của đơn vị. Dữ liệu hiển thị ngay trên trang công khai."
-                    icon={SchoolIcon}
-                    right={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Link href="/map" className="form-button px-3">
-                                <MapPin className="h-4 w-4" /> Xem trên bản đồ
-                            </Link>
-                            <Button variant="outline" size="sm" onClick={loadAll} loading={loading}>
-                                <RefreshCw className="h-4 w-4" /> Làm mới
-                            </Button>
-                        </div>
-                    }
-                />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link href="/map" className="form-button px-3">
+                            <MapPin className="h-4 w-4" /> Xem trên bản đồ
+                        </Link>
+                        <Button variant="outline" size="sm" onClick={loadAll} loading={loading}>
+                            <RefreshCw className="h-4 w-4" /> Làm mới
+                        </Button>
+                    </div>
+                </div>
 
                 <RoleConsoleStrip
                     icon={SchoolIcon}

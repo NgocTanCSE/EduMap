@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
-import { BrainCircuit, RefreshCw, AlertCircle, Info, Target, MapPin, Star, List, Settings2, } from "lucide-react";
+import { BrainCircuit, RefreshCw, AlertCircle, Info, Target, MapPin, Star, List, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
@@ -196,21 +196,10 @@ export function SurveyPlannerPanel({ viewport, result, onResult, loading, setLoa
                   </span>
                 </div>
                 {props.info_value != null && (<div className="text-muted-foreground/60 mt-0.5">
-                    info_value: {Number(props.info_value).toFixed(4)} · cost: {Number(props.cost).toFixed(2)}
+                    Giá trị thông tin: {Number(props.info_value).toFixed(4)} · Chi phí: {Number(props.cost).toFixed(2)}
                   </div>)}
               </div>);
             })}
-        </div>)}
-
-      {result && (<div className="p-3 rounded-lg bg-muted/20 border border-border text-[10px] text-muted-foreground/80">
-          <div className="flex items-center gap-2 font-semibold text-foreground mb-1">
-            <Settings2 className="w-3.5 h-3.5"/>
-            <span>Tham số</span>
-          </div>
-          <div>• priority_score = info_value / cost</div>
-          <div>• info_value = entropy reduction (uncertainty = entropy of gap-density p_exist)</div>
-          <div>• cost = distance_km / speed + survey_time (default {surveyTimeHours}h, {surveyorSpeedKmh}km/h)</div>
-          <div>• Influence radius: 2 km</div>
         </div>)}
 
       {error && (<div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm flex items-start gap-2">

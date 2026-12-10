@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { toast } from "@/src/lib/toast";
  "../../src/services/auth.service";
 import { useAuth } from "@/src/contexts/AuthContext";
@@ -116,7 +115,6 @@ export default function KnowledgeGraphPage() {
     }
     return (<ContentShell>
       <HubTabBar hubId="ai"/>
-      <SectionHeader title="AI Knowledge Graph" subtitle="Liên kết trường học, nhu cầu, học bổng, nhà tài trợ và tài nguyên. Nhấp vào một node để khám phá mối quan hệ 1-degree." icon={Network}/>
 
       <Card className="p-4">
         <div className="flex gap-2">
@@ -198,12 +196,12 @@ export default function KnowledgeGraphPage() {
 
               {queryLoading && (<div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin"/>
-                  Đang truy vấn lân cận 1-degree...
+                  Đang truy vấn quan hệ trực tiếp...
                 </div>)}
 
               {queryResult && (<div className="mt-4 space-y-2">
                   <h4 className="text-sm font-medium">
-                    Lân cận 1-degree ({queryResult.neighbors.length} nodes)
+                    Quan hệ trực tiếp ({queryResult.neighbors.length} nodes)
                   </h4>
                   {queryResult.neighbors.map((nb: KnowledgeNode) => (<div key={nb.id} className="flex items-center justify-between rounded border px-2 py-1">
                       <span className="text-sm">{nb.name?.slice(0, 30) || nb.id.slice(0, 8)}</span>
@@ -216,8 +214,7 @@ export default function KnowledgeGraphPage() {
                 <div>
                   <h3 className="font-semibold">Chọn một node</h3>
                   <p className="text-sm text-muted-foreground">
-                    Nhấp vào bất kỳ node nào trên đồ thị để xem mối quan hệ
-                    1-degree và thông tin chi tiết.
+                    Nhấp vào bất kỳ node nào trên đồ thị để xem quan hệ trực tiếp và thông tin chi tiết.
                   </p>
                 </div>
               </div>

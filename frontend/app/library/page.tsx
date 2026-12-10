@@ -6,11 +6,9 @@ import Link from 'next/link';
 import { libraryService } from '../../src/services/library.service';
 import { CardSkeleton } from '../../src/components/ui/Skeleton';
 import { toast } from "@/src/lib/toast";
-import SectionHeader from '@/components/ui/SectionHeader';
 import ContentShell from '@/components/ui/ContentShell';
 import EmptyState from '@/components/ui/EmptyState';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
-import Pagination from '@/components/ui/Pagination';
 import MediaImage from "@/components/ui/MediaImage";
 const TYPE_LABEL: Record<string, string> = {
     video: 'Video',
@@ -25,6 +23,13 @@ const TYPE_LABEL: Record<string, string> = {
     course: 'Khoá học',
     reference: 'Tham khảo',
 };
+function coverSrc(url?: string | null): string | undefined {
+    if (!url)
+        return undefined;
+    if (/covers\.openlibrary\.org/.test(url) && !url.includes('?'))
+        return `${url}?default=false`;
+    return url;
+}
 export default function LibraryPage() {
     const [resources, setResources] = useState<any[]>([]);
 
@@ -39,6 +44,9 @@ export default function LibraryPage() {
     useEffect(() => {
         fetchResources(1);
     }, [activeTab]);
+    useEffect(() => {
+        loadCategories();
+    }, []);
     const fetchResources = async (pageNum: number) => {
         try {
             if (pageNum === 1)
@@ -55,10 +63,6 @@ export default function LibraryPage() {
                 setResources(prev => [...prev, ...(Array.isArray(resourcesData) ? resourcesData : [])]);
             }
             const items = Array.isArray(resourcesData) ? resourcesData : [];
-            if (pageNum === 1) {
-                const subjects = Array.from(new Set(items.map((it: any) => String(it.subject || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"));
-                setCategories(["Tất cả", ...subjects]);
-            }
             setTotalResults(meta.totalItems ?? meta.total ?? items.length);
             setHasMore(meta.currentPage < meta.totalPages);
             setPage(pageNum);
@@ -70,6 +74,22 @@ export default function LibraryPage() {
         finally {
             setLoading(false);
             setLoadingMore(false);
+        }
+    };
+    const loadCategories = async () => {
+        try {
+            const first = await libraryService.searchMaterials('', undefined, undefined, 1, 100);
+            const firstItems: any[] = first.data?.items || first.items || first || [];
+            const meta = first.data?.meta || first.meta || {};
+            const totalItems = Number(meta.totalItems) || firstItems.length;
+            const pages = Math.min(6, Math.max(1, Math.ceil(totalItems / 100)));
+            const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => libraryService.searchMaterials('', undefined, undefined, i + 2, 100).catch(() => null)));
+            const all = [...firstItems, ...rest.flatMap(r => (r?.data?.items || r?.items || []) as any[])];
+            const subjects = Array.from(new Set(all.map((it: any) => String(it.subject || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
+            setCategories(['Tất cả', ...subjects]);
+        }
+        catch {
+            return;
         }
     };
     const handleLoadMore = () => {
@@ -88,9 +108,11 @@ export default function LibraryPage() {
     };
     return (<ContentShell>
       <HubTabBar hubId="learn"/>
-      <SectionHeader icon={Library} title="Thư viện học liệu" subtitle="Sách, video và tài liệu mở cho học sinh, sinh viên Thành phố Đồng Nai." right={<Link href="/dashboard#da-luu" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground/80 transition-colors hover:border-foreground/20 hover:text-foreground">
-            <Bookmark className="h-4 w-4"/> Đã lưu
-          </Link>}/>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Link href="/dashboard#da-luu" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground/80 transition-colors hover:border-foreground/20 hover:text-foreground">
+          <Bookmark className="h-4 w-4"/> Đã lưu
+        </Link>
+      </div>
 
       <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
@@ -126,7 +148,7 @@ export default function LibraryPage() {
                 const isOpenLibrary = res.source === 'open-library' || /openlibrary\.org/i.test(String(res.file_url || res.source_url || ""));
                 return (<div key={res.id} className="card-surface card-equal group overflow-hidden transition-colors hover:border-foreground/20">
                 <div className="relative flex aspect-[16/10] shrink-0 items-center justify-center overflow-hidden bg-background">
-                  <MediaImage src={res.thumbnail_url || res.cover_image_url} alt={res.title} kind="cover" aspect="16/10" glyph={res.type === "video" ? "🎬" : res.type === "pdf" ? "📄" : "📘"} className="opacity-95 transition-opacity group-hover:opacity-100"/>
+                  <MediaImage src={coverSrc(res.thumbnail_url || res.cover_image_url)} alt={res.title} kind="cover" aspect="16/10" glyph={res.type === "video" ? "🎬" : res.type === "pdf" ? "📄" : "📘"} className="opacity-95 transition-opacity group-hover:opacity-100"/>
                   <span className="absolute left-3 top-3 rounded-full border border-border bg-background/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-foreground/70">
                     {TYPE_LABEL[res.type] || res.type || 'Tài liệu'}
                   </span>

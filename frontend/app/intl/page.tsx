@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { PlaneTakeoff, MapPin, Users, Loader2, ArrowRight, Navigation, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import EmptyState from '@/components/ui/EmptyState';
 import { DetailPopup } from '@/components/ui/DetailPopup';
@@ -129,7 +128,6 @@ export default function IntlPage() {
     const paginatedAlumni = filteredAlumni.slice((alumniPage - 1) * alumniPageSize, alumniPage * alumniPageSize);
     return (<ContentShell>
       <HubTabBar hubId="learn"/>
-      <SectionHeader title="Du học & Trao đổi" subtitle="Chương trình trao đổi, học bổng quốc tế và mạng lưới lưu học sinh Việt Nam trên toàn cầu." icon={PlaneTakeoff}/>
 
       {showJoinModal && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
             <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 max-w-md w-full relative shadow-xl">

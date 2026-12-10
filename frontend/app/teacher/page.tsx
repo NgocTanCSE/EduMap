@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { RoleConsoleStrip } from "@/components/ui/RoleConsoleStrip";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -432,16 +431,11 @@ function TeacherConsolePageInner() {
     return (
         <ContentShell>
             <HubTabBar hubId="learn" />
-                <SectionHeader
-                    title="Không gian Giảng viên"
-                    subtitle="Đăng học liệu lên thư viện và quản lý lịch mentoring của bạn."
-                    icon={BookOpen}
-                    right={
-                        <Button variant="outline" size="sm" onClick={loadAll} loading={loading}>
-                            <RefreshCw className="h-4 w-4" /> Làm mới
-                        </Button>
-                    }
-                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Button variant="outline" size="sm" onClick={loadAll} loading={loading}>
+                        <RefreshCw className="h-4 w-4" /> Làm mới
+                    </Button>
+                </div>
 
                 <RoleConsoleStrip
                     icon={BookOpen}

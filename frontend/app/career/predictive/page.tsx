@@ -6,7 +6,6 @@ import { authService } from '../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import { statusLabel } from "@/src/lib/labels";
 interface CareerPath {
     title: string;
@@ -76,7 +75,6 @@ export default function PredictiveCareerPage() {
     }
     return (<ContentShell>
       <HubTabBar hubId="career" />
-      <SectionHeader title="Dự báo nghề nghiệp AI" subtitle="AI mô phỏng kịch bản nghề nghiệp dựa trên hồ sơ học tập và kỹ năng của bạn." icon={BrainCircuit}/>
 
       <div className="rounded-[22px] bg-card border border-border/80 p-6 sm:p-8 flex flex-col md:flex-row gap-8 items-center shadow-orvel">
            <div className="relative">

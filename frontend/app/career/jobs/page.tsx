@@ -7,7 +7,6 @@ import { CardSkeleton } from '../../../src/components/ui/Skeleton';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import EmptyState from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/button';
@@ -150,7 +149,6 @@ export default function JobsPage() {
 
     return (<ContentShell>
       <HubTabBar hubId="career"/>
-      <SectionHeader title="Việc làm & Khoá học" subtitle="Khám phá vị trí việc làm, khoá học phù hợp với định hướng nghề nghiệp của bạn." icon={Briefcase} right={<span className="text-xs text-muted-foreground">{filteredJobs.length} vị trí</span>}/>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex-1"><SearchInput value={keyword} onChange={setKeyword} placeholder="Tìm vị trí, công ty, kỹ năng..."/></div>

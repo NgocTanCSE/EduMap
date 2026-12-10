@@ -2,7 +2,6 @@
 import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
 import { avatarFallback, ILLUSTRATIONS, onImageError } from '@/src/lib/illustrations';
 import { MessageSquare, Heart, Share2, Search, Users, Flame, ShieldAlert, FileText, X, CheckCircle2 } from 'lucide-react';

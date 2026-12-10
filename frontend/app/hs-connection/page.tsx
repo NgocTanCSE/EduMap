@@ -1,7 +1,6 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
 import { Users, UserPlus, Check, X, Search, Loader2, Sparkles } from 'lucide-react';
 import { hsConnectionService, NetworkResponse } from '../../src/services/hs-connection.service';
@@ -68,7 +67,6 @@ export default function HSConnectionPage() {
     }
     return (<ContentShell>
       <HubTabBar hubId="community"/>
-      <SectionHeader title="Kết nối & Học hỏi" subtitle="Mở rộng mạng lưới bạn bè, chia sẻ kinh nghiệm học tập và cùng nhau phát triển trên EduMap." icon={Users}/>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 

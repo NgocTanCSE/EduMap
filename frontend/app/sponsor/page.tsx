@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { RoleConsoleStrip } from "@/components/ui/RoleConsoleStrip";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -431,21 +430,16 @@ function SponsorConsolePageInner() {
     return (
         <ContentShell>
             <HubTabBar hubId="contribute" />
-                <SectionHeader
-                    title="Bảng điều khiển Tài trợ"
-                    subtitle="Đăng nhu cầu cần tài trợ, theo dõi kết quả ghép nối AI và các chiến dịch gây quỹ đang mở."
-                    icon={HandHeart}
-                    right={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Link href="/impact-match" className="form-button px-3">
-                                <ExternalLink className="h-4 w-4" /> ImpactMatch
-                            </Link>
-                            <Button variant="outline" size="sm" onClick={loadAll} loading={loading}>
-                                <RefreshCw className="h-4 w-4" /> Làm mới
-                            </Button>
-                        </div>
-                    }
-                />
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link href="/impact-match" className="form-button px-3">
+                            <ExternalLink className="h-4 w-4" /> ImpactMatch
+                        </Link>
+                        <Button variant="outline" size="sm" onClick={loadAll} loading={loading}>
+                            <RefreshCw className="h-4 w-4" /> Làm mới
+                        </Button>
+                    </div>
+                </div>
 
                 <RoleConsoleStrip
                     icon={HandHeart}

@@ -1,9 +1,8 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
-import { Trophy, Medal, Crown, Users, Loader2 } from 'lucide-react';
+import { Medal, Crown, Users, Loader2 } from 'lucide-react';
 import { gamificationService, LeaderboardUser, UserProgress } from '../../src/services/gamification.service';
 import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
@@ -66,7 +65,6 @@ export default function LeaderboardPage() {
     const others = users.slice(3);
     return (<ContentShell>
       <HubTabBar hubId="community"/>
-      <SectionHeader title="Bảng xếp hạng" subtitle="Càng học tập, quyên góp và tham gia hoạt động cộng đồng, thứ hạng của bạn càng cao." icon={Trophy}/>
 
         {progress && currentUser && (<div className="rounded-[22px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel flex flex-col md:flex-row items-center gap-8">
             <div className="relative">

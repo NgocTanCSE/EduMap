@@ -2,8 +2,7 @@
 import { InteractiveGridPattern } from '@/components/ui/magic/InteractiveGridPattern';
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Layers, Search, X } from "lucide-react";
-import SectionHeader from "@/components/ui/SectionHeader";
+import { ArrowUpRight, Search, X } from "lucide-react";
 import EmptyState from "@/components/ui/EmptyState";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
@@ -28,9 +27,6 @@ export default function FeaturesHubPage() {
       <div className="relative overflow-hidden rounded-[24px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel space-y-6">
         <InteractiveGridPattern className="opacity-30 [mask-image:radial-gradient(500px_circle_at_top,white,transparent)]"/>
         <div className="relative z-10 space-y-6">
-          <SectionHeader icon={Layers} title="Tất cả tính năng" subtitle="Một danh mục duy nhất cho toàn bộ EduMap — tìm theo tên, mô tả hoặc nhóm." right={<span className="inline-flex items-center rounded-full border border-border bg-secondary/80 px-3 py-1 text-xs font-semibold text-foreground/80">
-                {features.length} tính năng
-              </span>}/>
 
           <div className="space-y-3">
         <div className="relative">

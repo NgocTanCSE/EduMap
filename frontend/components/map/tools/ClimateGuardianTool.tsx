@@ -1,6 +1,6 @@
 "use client";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { CloudRain, MapPin, RefreshCw, AlertCircle, Info, CheckCircle2, } from "lucide-react";
+import { CloudRain, MapPin, RefreshCw, AlertCircle, Info, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
@@ -180,29 +180,6 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
       {riskRanking.length === 0 && riskResult && (<div className="flex items-start gap-2 p-3 rounded-lg bg-muted/20 border border-border text-xs text-muted-foreground">
           <Info className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>Chưa có ô rủi ro nổi bật trong vùng này.</span>
-        </div>)}
-
-      {riskResult && (<div className="p-3 rounded-lg bg-muted/20 border border-border">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground mb-1">
-            <Info className="w-3.5 h-3.5"/>
-            <span>Công thức rủi ro</span>
-          </div>
-          <div className="text-[10px] text-muted-foreground/80 space-y-0.5">
-            <div>risk_score = 0.35·flood_risk + 0.35·weather_risk + 0.30·access_risk</div>
-            <div>• flood_risk: khoảng cách đến vùng ngập + mùa lũ</div>
-            <div>• weather_risk: cường độ mưa/gió (OpenWeatherMap, nếu có key)</div>
-            <div>• access_risk: khoảng cách đến cơ sở giáo dục gần nhất</div>
-            <div className="pt-1">
-              Cache: {meta.cached ? "cache" : "mới"} · Nguồn: {meta.data_source || "static"} ·
-              Tháng: {meta.month} ({meta.season}) · Vùng ngập: {meta.flood_zones_loaded || 0}
-            </div>
-            {meta.has_weather && (<div className="flex items-center gap-1 pt-1 text-accent">
-                <CheckCircle2 className="h-3 w-3"/> Weather API (OpenWeatherMap) đang hoạt động
-              </div>)}
-            {!meta.has_weather && (<div className="flex items-center gap-1 pt-1 text-primary">
-                <AlertCircle className="h-3 w-3"/> Dùng bản đồ ngập tĩnh (thiếu OWM_API_KEY)
-              </div>)}
-          </div>
         </div>)}
 
       <div className="space-y-1">

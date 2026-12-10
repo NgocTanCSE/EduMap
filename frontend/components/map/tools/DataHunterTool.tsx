@@ -176,16 +176,6 @@ export function DataHunterPanel({ viewport, result, onResult, loading, setLoadin
           </div>)}
       </div>
 
-      {result && (<div className="p-3 rounded-lg bg-muted/20 border border-border text-[10px] text-muted-foreground/80">
-          <div className="flex items-center gap-2 font-semibold text-foreground mb-1">
-            <Info className="w-3.5 h-3.5"/>
-            <span>Phương pháp</span>
-          </div>
-          <div>• Grid-based coverage: ô {summary.grid_size_km}km²</div>
-          <div>• Attribute gap: kiểm tra name, address, city, description, rating, website, hours, …</div>
-          <div>• Cache: {meta.cached ? "cache" : "mới"} · {summary.gap_cells} ô thiếu hụt / {summary.total_cells} tổng ô</div>
-        </div>)}
-
       {error && !result && (<div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{error}</span>

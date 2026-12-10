@@ -8,7 +8,6 @@ import { fetchWithRetry } from '@/src/lib/fetch-with-retry';
 import { unwrapApiResponse } from '@/src/lib/api-utils';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import Skeleton from '@/components/ui/skeleton';
@@ -255,7 +254,7 @@ export default function OpportunityRadarPage() {
     return (<>
       <HubTabBar hubId="career" />
       <ContentShell>
-      <SectionHeader title="Opportunity Radar" subtitle="Tìm học bổng, khóa học miễn phí, cuộc thi phù hợp với hồ sơ của bạn. AI phân tích điều kiện và đưa ra lý do + checklist hồ sơ."/>
+
 
       {degraded && (<div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning flex items-start gap-2">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0"/>
@@ -263,7 +262,7 @@ export default function OpportunityRadarPage() {
             <strong>Chế độ ngoại tuyến:</strong>
             {degradedReason ? ` ${degradedReason}` : ''}
             <span className="block mt-1">
-              Kết quả dựa trên điểm số từ khóa. Đăng nhập với API key đầy đủ để nhận điểm số AI chính xác hơn.
+              Kết quả dựa trên điểm số từ khóa. Đăng nhập để nhận điểm số AI chính xác hơn.
             </span>
           </div>
         </div>)}

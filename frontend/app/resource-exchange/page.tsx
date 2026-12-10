@@ -1,14 +1,13 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from "react";
-import { Package, PackageOpen, ClipboardList, Users, BrainCircuit, Sparkles, MapPin, Clock, Tag, TrendingUp, CheckCircle, AlertCircle, Loader2, Plus, ExternalLink, CalendarDays, Phone, Mail, RefreshCw, } from "lucide-react";
+import { Package, PackageOpen, ClipboardList, BrainCircuit, Sparkles, MapPin, Clock, Tag, TrendingUp, CheckCircle, AlertCircle, Loader2, Plus, CalendarDays, Phone, Mail, RefreshCw, } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import ContentShell from "@/components/ui/ContentShell";
-import SectionHeader from "@/components/ui/SectionHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { toast } from "@/src/lib/toast";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
@@ -517,14 +516,16 @@ export default function ResourceExchangePage() {
     });
     return (<ContentShell>
       <HubTabBar hubId="contribute"/>
-      <SectionHeader title="Resource Exchange AI — Kết nối cung ↔ cầu nguồn lực" subtitle="AI ghép nối sách, máy thiết bị và giờ tình nguyện dư thừa với nơi cần hỗ trợ trên toàn Việt Nam, kèm kế hoạch vận chuyển tối ưu." icon={Package} right={<div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex items-center gap-3">
             <Button onClick={() => setShowResourceModal(true)} variant="outline" size="sm">
               <Plus className="w-4 h-4 mr-1"/> Đăng nguồn lực
             </Button>
             <Button onClick={() => setShowRequestModal(true)} variant="outline" size="sm">
               <Plus className="w-4 h-4 mr-1"/> Đăng yêu cầu
             </Button>
-          </div>}/>
+          </div>
+        </div>
 
       <div className="flex gap-2 mb-4 border-b border-border">
         {[

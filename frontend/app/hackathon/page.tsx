@@ -5,7 +5,6 @@ import { Calendar, Trophy, ArrowRight } from 'lucide-react';
 import { hackathonService, Hackathon } from '../../src/services/hackathon.service';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import Skeleton from '@/components/ui/skeleton';
@@ -51,7 +50,6 @@ export default function HackathonListPage() {
     const totalPages = Math.max(1, Math.ceil(filteredHackathons.length / pageSize));
     return (<ContentShell>
       <HubTabBar hubId="community"/>
-      <SectionHeader title="Sân chơi Hackathon" subtitle="Nơi hội tụ những ý tưởng đột phá và giải pháp công nghệ." icon={Trophy}/>
 
       <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Tìm kiếm cuộc thi..."/>
 

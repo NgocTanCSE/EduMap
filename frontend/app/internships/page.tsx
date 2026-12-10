@@ -4,7 +4,6 @@ import { Briefcase, MapPin, DollarSign, Clock, ArrowUpRight, Building2, Send, Lo
 import { internshipService, Internship } from '../../src/services/internship.service';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import SearchInput from '@/components/ui/SearchInput';
 import { Card, CardContent } from '@/components/ui/card';
 import Skeleton from '@/components/ui/skeleton';
@@ -76,7 +75,6 @@ export default function InternshipPage() {
     const paginatedInternships = filteredInternships.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     return (<ContentShell>
       <HubTabBar hubId="career"/>
-      <SectionHeader title="Cơ hội Thực tập" subtitle="Tìm kiếm các vị trí thực tập tốt nhất từ các đối tác doanh nghiệp của EduMap." icon={Briefcase} right={<span className="text-xs text-muted-foreground">{filteredInternships.length} vị trí khả dụng</span>}/>
 
       <SearchInput value={searchTerm} onChange={(val) => {
             setSearchTerm(val);

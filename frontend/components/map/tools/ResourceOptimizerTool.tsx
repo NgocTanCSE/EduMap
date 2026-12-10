@@ -1,6 +1,6 @@
 "use client";
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { Banknote, RefreshCw, AlertCircle, Info, Layers, Users } from "lucide-react";
+import { Banknote, RefreshCw, AlertCircle, Layers, Users } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
@@ -97,10 +97,8 @@ export function ResourceOptimizerPanel({ viewport, result, onResult, loading, se
     }, [active]);
     const plans = useMemo(() => result?.plans || {}, [result]);
     const summary = useMemo(() => result?.summary || {}, [result]);
-    const meta = useMemo(() => result?.metadata || {}, [result]);
     const degraded = !!(result?.degraded || result?.status === "degraded" || summary?.error);
     const degradedReason = result?.reason || summary.error || "Chưa có dữ liệu nhu cầu trong vùng.";
-    const solver = plans?.C?.solver || plans?.A?.solver || "unknown";
     const planIds = useMemo(() => Object.keys(PLAN_META).filter((id) => plans[id]), [plans]);
     return (<div className="space-y-4">
       <p className="text-xs text-muted-foreground">
@@ -205,17 +203,6 @@ export function ResourceOptimizerPanel({ viewport, result, onResult, loading, se
           <p className="text-[10px] text-muted-foreground/60">
             Kế hoạch A/B/C lần lượt dùng 40% / 70% / 100% ngân sách (C là toàn diện nhất).
           </p>
-        </div>)}
-
-      {result && (<div className="p-3 rounded-lg bg-muted/20 border border-border text-[10px] text-muted-foreground/80 space-y-1">
-          <div className="flex items-center gap-2 font-semibold text-foreground">
-            <Info className="w-3.5 h-3.5"/>
-            <span>Phương pháp</span>
-          </div>
-          <div>• MCLP: tối đa hoá số điểm nhu cầu được phủ trong ngân sách.</div>
-          <div>• Điểm nhu cầu = POI giáo dục thật (trọng số theo đánh giá); ứng viên = vị trí POI.</div>
-          <div>• Đơn giá mỗi cơ sở theo loại hình; bán kính phủ theo cấu hình ở trên.</div>
-          <div>• Kết quả: {meta.cached ? "lấy từ cache" : "tính mới"} · bộ giải: {solver}.</div>
         </div>)}
 
       {error && (<div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm flex items-start gap-2">

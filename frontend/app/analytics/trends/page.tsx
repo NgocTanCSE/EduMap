@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, Briefcase, Download, Info, Layers, Lightbulb, MessageSquare, Minus, RefreshCw, Route, Sparkles, TrendingUp, Zap, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { analyticsService } from "../../../src/services/analytics.service";
@@ -518,22 +517,20 @@ export default function AITrendsPage() {
     }
     return (<ContentShell>
       <HubTabBar hubId="career"/>
-      <SectionHeader title="Xu hướng thị trường" subtitle="Nhu cầu kỹ năng tổng hợp từ các tin tuyển dụng đang hoạt động và chỉ số giáo dục có nguồn chính thức." icon={TrendingUp} right={<div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => fetchData(true)} disabled={refreshing}>
-              <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")}/>
-              {refreshing ? "Đang tải…" : "Tải lại"}
-            </Button>
-
-            <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!hasData}>
-              <Download className="h-4 w-4"/>
-              Xuất CSV
-            </Button>
-
-            <Link href="/career/roadmap" className={cn(ACTION_LINK, "bg-primary text-primary-foreground hover:bg-primary/90")}>
-              <Route className="h-4 w-4"/>
-              Xem lộ trình
-            </Link>
-          </div>}/>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => fetchData(true)} disabled={refreshing}>
+          <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")}/>
+          {refreshing ? "Đang tải…" : "Tải lại"}
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={!hasData}>
+          <Download className="h-4 w-4"/>
+          Xuất CSV
+        </Button>
+        <Link href="/career/roadmap" className={cn(ACTION_LINK, "bg-primary text-primary-foreground hover:bg-primary/90")}>
+          <Route className="h-4 w-4"/>
+          Xem lộ trình
+        </Link>
+      </div>
 
       
       <div className="flex items-start gap-3 rounded-xl border border-border bg-card/60 px-4 py-3">
@@ -790,9 +787,7 @@ export default function AITrendsPage() {
           
           <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-4 text-xs text-muted-foreground">
             <span>
-              Nguồn:{" "}
-              <span className="text-foreground/70">jobs</span> (tin tuyển dụng
-              đang hoạt động)
+              Nguồn: tin tuyển dụng đang hoạt động
             </span>
             <span>Giai đoạn: {yearsLabel}</span>
             <span>{fmtInt(dataPoints)} điểm dữ liệu</span>

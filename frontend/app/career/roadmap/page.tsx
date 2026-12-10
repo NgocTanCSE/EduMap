@@ -1,11 +1,10 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { Users, ChevronRight, Clock, BookOpen, CheckCircle2, GraduationCap, Map as MapIcon, TrendingUp, BrainCircuit, Loader2, Sparkles } from 'lucide-react';
+import { Clock, BookOpen, Map as MapIcon, TrendingUp, Loader2, Sparkles } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
 import { authService } from '../../../src/services/auth.service';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import { aiService } from '../../../src/services/ai.service';
 export default function CareerRoadmapPage() {
     const [roadmap, setRoadmap] = useState<any>(null);
@@ -42,7 +41,6 @@ export default function CareerRoadmapPage() {
     };
     return (<ContentShell>
       <HubTabBar hubId="career" />
-      <SectionHeader title="Lộ trình nghề nghiệp" subtitle="AI tạo lộ trình học tập cá nhân hoá theo mục tiêu và trình độ hiện tại của bạn." icon={BrainCircuit}/>
 
       <div className="rounded-[22px] bg-card/50 border border-border/80 p-6 sm:p-8 shadow-orvel">
            <h2 className="mb-8 text-xl font-bold text-foreground">Bạn muốn trở thành ai?</h2>

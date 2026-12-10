@@ -210,17 +210,6 @@ export function GeoVisionPanel({ viewport, result, onResult, loading, setLoading
         </div>)}
 
       
-      {result && (<div className="p-3 rounded-lg bg-muted/20 border border-border text-[10px] text-muted-foreground/80">
-          <div className="flex items-center gap-2 font-semibold text-foreground mb-1">
-            <Info className="w-3.5 h-3.5"/>
-            <span>Thông tin</span>
-          </div>
-          <div>• Model: google/owlv2-base-patch16-ensemble (zero-shot detection)</div>
-          <div>• Lưới tile: ≤ 8×8 = 64 ô (max 2048×2048 px tại z=18)</div>
-          <div>• Cache ảnh: 24h</div>
-          <div>• Phát hiện trong 80m của POI → "đã biết", còn lại → "mới"</div>
-        </div>)}
-
       {error && (<div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
           <span>{error}</span>

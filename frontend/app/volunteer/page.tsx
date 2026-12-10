@@ -1,6 +1,5 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
-import SectionHeader from "@/components/ui/SectionHeader";
 import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { HeartHandshake, Clock, ShieldCheck, Plus, Calendar, FileText, Loader2, Award, X } from 'lucide-react';
@@ -135,7 +134,6 @@ export default function VolunteerPage() {
         </div>)}
 
       <div className="space-y-8">
-        <SectionHeader title="Sổ tay Tình nguyện" subtitle="Ghi nhận giờ tình nguyện, theo dõi tiến độ tới mốc chứng nhận." icon={HeartHandshake}/>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="md:col-span-2 bg-card p-8 md:p-6 rounded-xl border border-border relative overflow-hidden flex flex-col justify-center">
              <div className="relative z-10">

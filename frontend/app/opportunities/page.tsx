@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useMemo, useState } from 'react';
-import { Target, Search, MapPin, Calendar, Users, ArrowRight, Loader2, Compass } from 'lucide-react';
+import { Target, Search, MapPin, Calendar, Users, ArrowRight, Loader2 } from 'lucide-react';
 import { opportunityService, Opportunity } from '../../src/services/opportunity.service';
 import { toast } from "@/src/lib/toast";
 import Thumb from '@/components/ui/Thumb';
@@ -11,7 +11,6 @@ import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import { opportunityTypeLabel } from "@/src/lib/labels";
 export default function OpportunitiesPage() {
     const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
@@ -46,7 +45,6 @@ export default function OpportunitiesPage() {
     }, [opportunities, searchTerm]);
     return (<ContentShell>
       <HubTabBar hubId="career" />
-      <SectionHeader title="Cơ hội & Cuộc thi" subtitle="Khám phá khoá học miễn phí, cuộc thi và hoạt động ngoại khóa để mở rộng giới hạn của bạn." icon={Compass}/>
 
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-card border border-border p-4 rounded-xl">
           <div className="flex overflow-x-auto w-full md:w-auto gap-2 pb-2 md:pb-0 scrollbar-hide">

@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from db_utils import get_conn, upsert_rows, make_session
 
 BASE = "https://openlibrary.org"
-COVERS = "https://covers.openlibrary.org/b/olid"
+COVERS_BY_ID = "https://covers.openlibrary.org/b/id"
 
 # subject OpenLibrary -> (nhãn tiếng Việt, độ khó)
 SUBJECTS = {
@@ -114,7 +114,7 @@ def to_row(work: dict, subject: str, label: str, level: str, day: str) -> dict |
     year = work.get("first_publish_year")
     source_url = f"{BASE}{key}"
     cover = work.get("cover_id")
-    image = f"{COVERS}/{olid}-M.jpg" if cover else f"{COVERS}/{olid}-M.jpg"
+    image = f"{COVERS_BY_ID}/{cover}-M.jpg?default=false" if cover else None
     desc = f"{title}"
     if author:
         desc += f" — {author}"
@@ -159,7 +159,7 @@ def main():
     print(f"[openlibrary] total rows: {len(rows)}")
     if args.dry_run:
         for r in rows[:3]:
-            print("  sample:", r["title"][:70], "|", r["subject"], "|", r["thumbnail_url"][:60])
+            print("  sample:", r["title"][:70], "|", r["subject"], "|", (r.get("thumbnail_url") or "—")[:60])
         return
     if not rows:
         print("[openlibrary] 0 rows — bỏ qua ghi DB")

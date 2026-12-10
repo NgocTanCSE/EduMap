@@ -6,7 +6,6 @@ import { Target, BrainCircuit, Sparkles, DollarSign, MapPin, Clock, TrendingUp, 
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { toast } from "@/src/lib/toast";
 import { impactMatchService, SponsorNeed, SponsorProfile, MatchResult, RankMatchesResponse, NeedLifecycleStatus } from '../../src/services/impact-match.service';
@@ -46,8 +45,8 @@ export default function ImpactMatchPage() {
     const [regionFilter, setRegionFilter] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('Tất cả');
     const [maxCostFilter, setMaxCostFilter] = useState('');
-    const [needPage, setNeedPage] = useState(1);
-    const [sponsorPage, setSponsorPage] = useState(1);
+    const [listTab, setListTab] = useState<'needs' | 'sponsors'>('needs');
+    const [listPage, setListPage] = useState(1);
     const pageSize = 6;
     const [rankedMatches, setRankedMatches] = useState<MatchResult[]>([]);
     const [rankResponse, setRankResponse] = useState<RankMatchesResponse | null>(null);
@@ -365,18 +364,21 @@ export default function ImpactMatchPage() {
         </CardContent>
       </Card>);
     };
+    const activeList = listTab === 'needs' ? needs : sponsors;
+    const listTotalPages = Math.max(1, Math.ceil(activeList.length / pageSize));
+    const safeListPage = Math.min(listPage, listTotalPages);
     return (<ContentShell>
       <HubTabBar hubId="contribute"/>
-      <SectionHeader title="ImpactMatch — Ghép nhu cầu ↔ Nhà tài trợ" subtitle="Hệ thống AI giúp nguồn lực đến đúng nơi cần: kết nối nhu cầu giáo dục với nhà tài trợ phù hợp dựa trên chi phí, khu vực và lĩnh vực." icon={Target} right={<div className="flex items-center gap-3">
-            <Button onClick={() => setShowNeedModal(true)} variant="outline" size="sm">
-              <Plus className="w-4 h-4 mr-1"/>
-              Thêm nhu cầu
-            </Button>
-            <Button onClick={() => setShowSponsorModal(true)} variant="outline" size="sm">
-              <Plus className="w-4 h-4 mr-1"/>
-              Thêm nhà tài trợ
-            </Button>
-          </div>}/>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button onClick={() => setShowNeedModal(true)} variant="outline" size="sm">
+          <Plus className="w-4 h-4 mr-1"/>
+          Thêm nhu cầu
+        </Button>
+        <Button onClick={() => setShowSponsorModal(true)} variant="outline" size="sm">
+          <Plus className="w-4 h-4 mr-1"/>
+          Thêm nhà tài trợ
+        </Button>
+      </div>
 
       <div className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
@@ -430,37 +432,25 @@ export default function ImpactMatchPage() {
 
       {showResults && !loadingRanking && rankedMatches.length === 0 && !rankResponse?.degraded && (<EmptyState title="Chưa tìm thấy cặp ghép" description="Cặp nhu cầu ↔ nhà tài trợ phù hợp chưa được tìm thấy. Hãy thử điều chỉnh bộ lọc hoặc thêm nhu cầu/nhà tài trợ mới." icon={<Target className="w-8 h-8 text-foreground/30"/>}/>)}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div>
-          <h3 className="text-lg font-semibold mb-4 pb-2 border-b border-border flex items-center gap-2">
-            <Target className="w-5 h-5 text-muted-foreground"/>
-            Nhu cầu ({needs.length})
-          </h3>
-          {loading ? (<div className="space-y-3">
-              {[1, 2, 3].map(i => <Card key={i} className="border-border h-28 animate-pulse rounded-2xl"/>)}
-            </div>) : needs.length > 0 ? (<div className="space-y-3">
-              {needs.slice((needPage - 1) * pageSize, needPage * pageSize).map(need => <NeedCard key={need.id} need={need}/>)}
-              {needs.length > pageSize && (<div className="pt-3">
-                  <Pagination currentPage={needPage} totalPages={Math.ceil(needs.length / pageSize)} onPageChange={setNeedPage}/>
-                </div>)}
-            </div>) : (<EmptyState title="Chưa có nhu cầu nào" description="Hãy thêm nhu cầu đầu tiên để bắt đầu ghép nối." icon={<Target className="w-8 h-8 text-foreground/30"/>}/>)}
-        </div>
-
-        <div>
-          <h3 className="text-lg font-semibold mb-4 pb-2 border-b border-border flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-muted-foreground"/>
-            Nhà tài trợ ({sponsors.length})
-          </h3>
-          {loading ? (<div className="space-y-3">
-              {[1, 2, 3].map(i => <Card key={i} className="border-border h-28 animate-pulse rounded-2xl"/>)}
-            </div>) : sponsors.length > 0 ? (<div className="space-y-3">
-              {sponsors.slice((sponsorPage - 1) * pageSize, sponsorPage * pageSize).map(sponsor => <SponsorCard key={sponsor.id} sponsor={sponsor}/>)}
-              {sponsors.length > pageSize && (<div className="pt-3">
-                  <Pagination currentPage={sponsorPage} totalPages={Math.ceil(sponsors.length / pageSize)} onPageChange={setSponsorPage}/>
-                </div>)}
-            </div>) : (<EmptyState title="Chưa có nhà tài trợ nào" description="Hãy thêm hồ sơ nhà tài trợ đầu tiên để bắt đầu." icon={<TrendingUp className="w-8 h-8 text-foreground/30"/>}/>)}
-        </div>
+      <div className="rounded-xl border border-border bg-card p-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => { setListTab('needs'); setListPage(1); }} aria-pressed={listTab === 'needs'} className={`inline-flex min-w-[150px] flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${listTab === 'needs' ? 'bg-primary text-primary-foreground' : 'text-foreground/70 hover:bg-muted'}`}>
+          <Target className="w-4 h-4"/> Nhu cầu ({needs.length})
+        </button>
+        <button type="button" onClick={() => { setListTab('sponsors'); setListPage(1); }} aria-pressed={listTab === 'sponsors'} className={`inline-flex min-w-[150px] flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${listTab === 'sponsors' ? 'bg-primary text-primary-foreground' : 'text-foreground/70 hover:bg-muted'}`}>
+          <TrendingUp className="w-4 h-4"/> Nhà tài trợ ({sponsors.length})
+        </button>
       </div>
+
+      {loading ? (<div className="space-y-3">
+          {[1, 2, 3].map(i => <Card key={i} className="border-border h-28 animate-pulse rounded-2xl"/>)}
+        </div>) : activeList.length > 0 ? (<div className="space-y-3">
+          {listTab === 'needs'
+            ? needs.slice((safeListPage - 1) * pageSize, safeListPage * pageSize).map(need => <NeedCard key={need.id} need={need}/>)
+            : sponsors.slice((safeListPage - 1) * pageSize, safeListPage * pageSize).map(sponsor => <SponsorCard key={sponsor.id} sponsor={sponsor}/>)}
+          {activeList.length > pageSize && (<div className="pt-3">
+              <Pagination currentPage={safeListPage} totalPages={listTotalPages} onPageChange={setListPage}/>
+            </div>)}
+        </div>) : listTab === 'needs' ? (<EmptyState title="Chưa có nhu cầu nào" description="Hãy thêm nhu cầu đầu tiên để bắt đầu ghép nối." icon={<Target className="w-8 h-8 text-foreground/30"/>}/>) : (<EmptyState title="Chưa có nhà tài trợ nào" description="Hãy thêm hồ sơ nhà tài trợ đầu tiên để bắt đầu." icon={<TrendingUp className="w-8 h-8 text-foreground/30"/>}/>)}
 
       {showNeedModal && (<div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-modal">
           <div className="bg-card border border-border rounded-xl p-6 w-full max-w-lg mx-4">

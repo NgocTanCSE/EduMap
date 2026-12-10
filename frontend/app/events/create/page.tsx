@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, CalendarPlus, Image as ImageIcon, MapPin } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
-import SectionHeader from '@/components/ui/SectionHeader';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select } from '@/components/ui/select';
@@ -115,8 +114,6 @@ export default function CreateEventPage() {
       <Link href="/events" className="flex w-fit items-center gap-2 text-sm font-bold text-muted-foreground/60 transition-colors hover:text-foreground">
         <ArrowLeft className="h-4 w-4"/> QUAY LẠI DANH SÁCH
       </Link>
-
-      <SectionHeader title="Tạo sự kiện mới" subtitle="Chia sẻ workshop, hội thảo hoặc cuộc thi với cộng đồng EduMap. Ảnh bìa bạn tải lên sẽ được dùng ở danh sách và trang chi tiết." icon={CalendarPlus}/>
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">

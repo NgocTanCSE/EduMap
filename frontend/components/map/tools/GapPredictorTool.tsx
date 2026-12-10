@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
-import { BrainCircuit, RefreshCw, AlertCircle, Info, ExternalLink, CheckCircle2, Flame, BarChart3, MapPin, } from "lucide-react";
+import { BrainCircuit, RefreshCw, AlertCircle, ExternalLink, CheckCircle2, Flame, BarChart3, MapPin, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
@@ -72,7 +72,7 @@ export function GapPredictorPanel({ viewport, result, onResult, loading, setLoad
     const geoFeatures = useMemo(() => result?.features || [], [result]);
     return (<div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Kết hợp dự báo Holt's Linear (chuỗi thời gian) + DBSCAN (mật độ trường) để đưa ra bản đồ rủi ro và khu vực cần khảo sát sớm.
+        Dự báo nhu cầu giáo dục theo thời gian và chỉ ra khu vực cần bổ sung cơ sở giáo dục sớm.
       </p>
 
       <div className="space-y-3">
@@ -106,20 +106,6 @@ export function GapPredictorPanel({ viewport, result, onResult, loading, setLoad
         </div>)}
 
       
-      {result && (<div className="p-3 rounded-lg bg-muted/20 border border-border">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground mb-1">
-            <Info className="w-3.5 h-3.5"/>
-            <span>Công thức rủi ro</span>
-          </div>
-          <div className="text-[10px] text-muted-foreground/80 space-y-0.5">
-            <div>risk_score = 0.4·growth_risk + 0.3·density_gap + 0.3·access_risk</div>
-            <div>• growth_risk: giảm trưởng dương tính (Holt's Linear, α=0.3, β=0.1)</div>
-            <div>• density_gap: nghịch đảo mật độ cơ sở giáo dục trong vùng</div>
-            <div>• access_risk: khoảng cách đến cơ sở giáo dục gần nhất</div>
-            <div>Cache: {meta.cached ? "cache" : "mới"} · DBSCAN ≤2000 pts · dự báo {meta.steps_ahead} năm</div>
-          </div>
-        </div>)}
-
       {trends.length > 0 && (<div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
             <BarChart3 className="w-3.5 h-3.5"/>
@@ -316,8 +302,8 @@ const GapPredictorTool = {
     label: "Dự báo khoảng trống",
     longLabel: "Dự báo Khoảng trống Giáo dục",
     icon: Flame,
-    description: "Dự báo Holt's Linear + DBSCAN, bản đồ rủi ro và xu hướng.",
-    longDescription: "Kết hợp dự báo Holt's Linear (chuỗi thời gian) + DBSCAN (mật độ trường) để đưa ra bản đồ rủi ro và khu vực cần khảo sát sớm.",
+    description: "Dự báo nhu cầu giáo dục theo thời gian, bản đồ rủi ro và xu hướng.",
+    longDescription: "Dự báo nhu cầu giáo dục theo thời gian và chỉ ra khu vực cần bổ sung cơ sở giáo dục sớm.",
     authRequired: true,
     hideBaseLayers: false,
     defaultCenter: { lat: 10.957, lng: 106.843 },
