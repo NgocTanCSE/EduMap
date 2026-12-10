@@ -10,26 +10,35 @@ export async function GET(req: NextRequest) {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (authHeader)
         headers['Authorization'] = authHeader;
-    try {
-        const burl = new URL(`${getBackendUrl()}/map/pois`);
-        if (category && category !== 'all')
-            burl.searchParams.set('category', category);
-        burl.searchParams.set('minLat', String(minLat));
-        burl.searchParams.set('maxLat', String(maxLat));
-        burl.searchParams.set('minLng', String(minLng));
-        burl.searchParams.set('maxLng', String(maxLng));
-        const bres = await fetch(burl.toString(), { headers, next: { revalidate: 0 } });
-        if (bres.ok) {
-            const bjson = await bres.json();
-            const payload = unwrapApiResponse<any>(bjson);
-            const list = Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
-            const items = list.filter((p: any) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))).slice(0, 5000);
-            if (items.length > 0)
+    const burl = new URL(`${getBackendUrl()}/map/pois`);
+    if (category && category !== 'all')
+        burl.searchParams.set('category', category);
+    burl.searchParams.set('minLat', String(minLat));
+    burl.searchParams.set('maxLat', String(maxLat));
+    burl.searchParams.set('minLng', String(minLng));
+    burl.searchParams.set('maxLng', String(maxLng));
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            const bres = await fetch(burl.toString(), {
+                headers,
+                cache: 'no-store',
+                signal: AbortSignal.timeout(20_000),
+            });
+            if (bres.ok) {
+                const bjson = await bres.json();
+                const payload = unwrapApiResponse<any>(bjson);
+                const list = Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
+                const items = list.filter((p: any) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))).slice(0, 5000);
                 return NextResponse.json({ data: items });
+            }
+            if (bres.status < 500)
+                return NextResponse.json({ data: [] });
         }
-    }
-    catch (error) {
-        console.error('[api/map/pois] backend DB unavailable:', error);
+        catch (error) {
+            console.error(`[api/map/pois] attempt ${attempt + 1} failed:`, error);
+        }
+        if (attempt < 2)
+            await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
     }
     return NextResponse.json({ data: [], message: 'Không tải được dữ liệu bản đồ' }, { status: 502 });
 }

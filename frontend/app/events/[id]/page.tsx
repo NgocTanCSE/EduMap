@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Calendar, MapPin, Ticket, ArrowLeft, Share2, ShieldCheck, Loader2, CheckCircle2, Download, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { eventsService, Event, EventRegistrationResponse } from '../../../src/services/events.service';
-import { authService } from '../../../src/services/auth.service';
+import { useAuth } from '@/src/contexts/AuthContext';
 import { shareLink } from '@/src/lib/share';
 import { toast } from "@/src/lib/toast";
 import Thumb from '@/components/ui/Thumb';
@@ -20,7 +20,7 @@ export default function EventDetailPage({ params }: {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [ticket, setTicket] = useState<EventRegistrationResponse | null>(null);
-    const isLoggedIn = authService.isLoggedIn();
+    const { isLoggedIn } = useAuth();
     useEffect(() => {
         if (eventId) {
             fetchEventDetails();

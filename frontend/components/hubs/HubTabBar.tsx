@@ -11,11 +11,11 @@ interface HubTabBarProps {
 
 export function HubTabBar({ hubId }: HubTabBarProps) {
     const pathname = usePathname() || "";
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
 
     const tabs = useMemo(
-        () => featuresForGroup(hubId).filter((tab) => canAccessFeature(tab, user?.role)),
-        [hubId, user?.role],
+        () => featuresForGroup(hubId).filter((tab) => authLoading || canAccessFeature(tab, user?.role)),
+        [hubId, user?.role, authLoading],
     );
     if (tabs.length < 2) {
         return null;

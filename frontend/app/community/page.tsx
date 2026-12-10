@@ -216,10 +216,9 @@ export default function CommunityPage() {
         <div className="flex-1 w-full space-y-6 min-w-0">
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-border/80 shadow-sm">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider mb-2">
-                <Users className="w-3.5 h-3.5"/> EduMap Community
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight">Cộng Đồng Giáo Dục & Học Thuật</h1>
+              <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+                <Users className="h-6 w-6 text-muted-foreground"/> Cộng đồng giáo dục
+              </h1>
               <p className="text-xs text-muted-foreground mt-1">
                 {selectedGroupId
             ? `Đang lọc theo nhóm: ${groups.find(g => g.id === selectedGroupId)?.name || '...'}`

@@ -586,7 +586,7 @@ function SponsorConsolePageInner() {
                                                                 disabled={updatingNeedId === need.id}
                                                                 onChange={(e) => void changeNeedStatus(need, e.target.value)}
                                                                 aria-label={`Đổi trạng thái nhu cầu ${need.title}`}
-                                                                className={`h-9 min-w-[10rem] rounded-lg border px-2 text-[11px] font-bold outline-none focus:border-primary disabled:opacity-50 ${NEED_STATUS_TONES[String(need.status || "open").toLowerCase()] || NEED_STATUS_TONES.open}`}
+                                                                className={`form-select form-select-compact h-9 min-w-[10rem] font-bold ${NEED_STATUS_TONES[String(need.status || "open").toLowerCase()] || NEED_STATUS_TONES.open}`}
                                                             >
                                                                 {NEED_STATUS_OPTIONS.map((option) => (
                                                                     <option key={option.value} value={option.value}>{option.label}</option>

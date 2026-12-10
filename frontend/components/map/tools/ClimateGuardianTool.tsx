@@ -154,7 +154,7 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
 
         <div>
           <label className="text-sm font-medium text-foreground">Ngày (tùy chọn)</label>
-          <input type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} className="form-select mt-1 text-base sm:text-sm"/>
+          <input type="date" value={dateStr} onChange={(e) => setDateStr(e.target.value)} className="form-date mt-1"/>
         </div>
 
         <button onClick={fetchRisk} disabled={loading} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 disabled:opacity-60">

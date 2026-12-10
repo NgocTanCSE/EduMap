@@ -27,7 +27,7 @@ export const useAuth = (): AuthContextValue => {
 export function AuthProvider({ children }: {
     children: ReactNode;
 }) {
-    const [user, setUser] = useState<CurrentUser | null>(authService.getUser());
+    const [user, setUser] = useState<CurrentUser | null>(null);
     const [loading, setLoading] = useState(true);
     useEffect(() => {
         setUser(authService.isLoggedIn() ? authService.getUser() : null);

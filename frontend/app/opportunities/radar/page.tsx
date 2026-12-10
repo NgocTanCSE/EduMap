@@ -174,7 +174,6 @@ export default function OpportunityRadarPage() {
     const [filteredCount, setFilteredCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const [degraded, setDegraded] = useState(false);
-    const [degradedReason, setDegradedReason] = useState<string | null>(null);
     const [profile, setProfile] = useState<UserProfileLite | null>(null);
     const [gpa, setGpa] = useState<string>('');
     const [filterType, setFilterType] = useState<string>('');
@@ -233,7 +232,6 @@ export default function OpportunityRadarPage() {
             setTotal(result.total || 0);
             setFilteredCount(result.filtered_count || 0);
             setDegraded(result.degraded || false);
-            setDegradedReason(result.reason || null);
         }
         catch (error: any) {
             toast.error(error?.message || 'Lỗi kết nối tới Opportunity Radar');
@@ -259,10 +257,10 @@ export default function OpportunityRadarPage() {
       {degraded && (<div className="mb-4 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning flex items-start gap-2">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0"/>
           <div>
-            <strong>Chế độ ngoại tuyến:</strong>
-            {degradedReason ? ` ${degradedReason}` : ''}
+            <strong>Chế độ xếp hạng dự phòng</strong>
             <span className="block mt-1">
-              Kết quả dựa trên điểm số từ khóa. Đăng nhập để nhận điểm số AI chính xác hơn.
+              AI đang tạm bận nên kết quả được xếp theo mức khớp từ khóa, chưa phải
+              điểm số AI. Bấm “Áp dụng” để thử lại.
             </span>
           </div>
         </div>)}
@@ -271,8 +269,8 @@ export default function OpportunityRadarPage() {
         <CardContent className="pt-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1 block">Loại cơ hộp</label>
-              <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-full text-sm border rounded px-2 py-1.5 bg-background">
+              <label className="text-xs font-medium text-muted-foreground mb-1 block">Loại cơ hội</label>
+              <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="form-select form-select-compact h-10 w-full">
                 <option value="">Tất cả</option>
                 <option value="scholarship">Học bổng</option>
                 <option value="internship">Thực tập</option>
@@ -282,11 +280,11 @@ export default function OpportunityRadarPage() {
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Từ khóa (ngành/kỹ năng)</label>
-              <input type="text" value={filterField} onChange={(e) => setFilterField(e.target.value)} placeholder="ví dụ: CNTT, AI, thiết kế..." className="w-full text-sm border rounded px-2 py-1.5 bg-background"/>
+              <input type="text" value={filterField} onChange={(e) => setFilterField(e.target.value)} placeholder="ví dụ: CNTT, AI, thiết kế..." className="form-input h-10 text-base sm:text-sm"/>
             </div>
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1 block">GPA (tùy chọn)</label>
-              <input type="number" step="0.01" min="0" max="4" value={gpa} onChange={(e) => setGpa(e.target.value)} placeholder="ví dụ: 3.5" className="w-full text-sm border rounded px-2 py-1.5 bg-background"/>
+              <input type="number" step="0.01" min="0" max="4" value={gpa} onChange={(e) => setGpa(e.target.value)} placeholder="ví dụ: 3.5" className="form-input h-10 text-base sm:text-sm"/>
             </div>
             <div className="flex items-end gap-2">
               <Button onClick={handleApplyFilters} disabled={loading} className="flex-1">
@@ -304,14 +302,14 @@ export default function OpportunityRadarPage() {
           {[...Array(3)].map((_, i) => (<Card key={i}><CardContent className="pt-4"><Skeleton className="h-6 w-3/4 mb-2"/><Skeleton className="h-4 w-1/2"/></CardContent></Card>))}
         </div>) : matches.length > 0 ? (<>
           <div className="mb-3 text-sm text-muted-foreground">
-            {total} cơ hộp phù hợp · {filteredCount} đã lọc (hết hạn)
+            {total} cơ hội phù hợp · {filteredCount} đã lọc (hết hạn)
           </div>
           <div className="space-y-0">
             {matches.map((item) => <OpportunityCard key={item.id} item={item}/>)}
           </div>
-        </>) : (<EmptyState title="Chưa có cơ hộp phù hợp" description={degraded
+        </>) : (<EmptyState title="Chưa có cơ hội phù hợp" description={degraded
                 ? "AI đang ở chế độ ngoại tuyến. Điều chỉnh từ khóa hoặc GPA và thử lại."
-                : "Không tìm thấy cơ hộp nào phù hợp với hồ sơ hiện tại. Hãy thử mở rộng từ khóa tìm kiếm."} icon={<Target className="w-8 h-8"/>}/>)}
+                : "Không tìm thấy cơ hội nào phù hợp với hồ sơ hiện tại. Hãy thử mở rộng từ khóa tìm kiếm."} icon={<Target className="w-8 h-8"/>}/>)}
     </ContentShell>
     </>);
 }

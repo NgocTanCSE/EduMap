@@ -4,10 +4,10 @@ import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { Medal, Crown, Users, Loader2 } from 'lucide-react';
 import { gamificationService, LeaderboardUser, UserProgress } from '../../src/services/gamification.service';
-import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import Pagination from '@/components/ui/Pagination';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+import { useAuth } from '@/src/contexts/AuthContext';
 export default function LeaderboardPage() {
     const [users, setUsers] = useState<LeaderboardUser[]>([]);
     const [progress, setProgress] = useState<UserProgress | null>(null);
@@ -16,16 +16,18 @@ export default function LeaderboardPage() {
     const [scopeTab, setScopeTab] = useState<'province' | 'school' | 'friends'>('province');
     const [page, setPage] = useState(1);
     const pageSize = 10;
-    const currentUser = authService.getUser();
+    const { user: currentUser, isLoggedIn, loading: authLoading } = useAuth();
     useEffect(() => {
+        if (authLoading)
+            return;
         fetchData();
-    }, []);
+    }, [authLoading]);
     const fetchData = async () => {
         try {
             setLoading(true);
             const [leaderboardResult, progressResult] = await Promise.allSettled([
                 gamificationService.getLeaderboard(),
-                authService.isLoggedIn() ? gamificationService.getMyProgress() : Promise.resolve(null)
+                isLoggedIn ? gamificationService.getMyProgress() : Promise.resolve(null)
             ]);
             if (leaderboardResult.status === 'fulfilled') {
                 setUsers(leaderboardResult.value || []);

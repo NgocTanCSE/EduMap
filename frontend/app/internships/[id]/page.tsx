@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Briefcase, MapPin, DollarSign, ArrowLeft, Clock, Send, CheckCircle2, Loader2, X } from 'lucide-react';
 import Link from 'next/link';
 import { internshipService, Internship } from '../../../src/services/internship.service';
-import { authService } from '../../../src/services/auth.service';
+import { useAuth } from '@/src/contexts/AuthContext';
 import { toast } from "@/src/lib/toast";
 import { Card, CardContent } from '@/components/ui/card';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
@@ -20,7 +20,7 @@ export default function InternshipDetailPage({ params }: {
     const [submitting, setSubmitting] = useState(false);
     const [applicationResult, setApplicationResult] = useState<any>(null);
     const [showApplyModal, setShowApplyModal] = useState(false);
-    const isLoggedIn = authService.isLoggedIn();
+    const { isLoggedIn } = useAuth();
     useEffect(() => {
         if (internshipId) {
             fetchInternshipDetails();

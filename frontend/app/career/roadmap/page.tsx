@@ -52,7 +52,7 @@ export default function CareerRoadmapPage() {
               </div>
               <div className="space-y-2">
                  <label className="text-[10px] uppercase font-bold text-muted-foreground/60 ml-2">Trình độ hiện tại</label>
-                 <select value={currentLevel} onChange={(e) => setCurrentLevel(e.target.value)} className="w-full bg-card/40 border border-border rounded-lg py-4 px-6 outline-none focus:ring-1 focus:ring-primary transition-all text-sm appearance-none">
+                 <select value={currentLevel} onChange={(e) => setCurrentLevel(e.target.value)} className="form-select h-12">
                     <option value="Beginner">Beginner</option>
                     <option value="Intermediate">Intermediate</option>
                     <option value="Advanced">Advanced</option>

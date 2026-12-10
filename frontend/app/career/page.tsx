@@ -2,10 +2,10 @@
 import { useState, useEffect } from 'react';
 import { Rocket, Search, UserCircle, Sparkles, ChevronRight, Briefcase, Target, TrendingUp, LogIn, } from 'lucide-react';
 import { careerService } from '../../src/services/career.service';
-import { authService } from '../../src/services/auth.service';
 import { StatSkeleton, CardSkeleton } from '../../src/components/ui/Skeleton';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import ContentShell from '@/components/ui/ContentShell';
+import { useAuth } from '@/src/contexts/AuthContext';
 function CareerDashboard() {
     const [stats, setStats] = useState({
         skillsCount: 0,
@@ -15,14 +15,17 @@ function CareerDashboard() {
     const [latestJobs, setJobs] = useState<any[]>([]);
     const [suggestions, setSuggestions] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const { isLoggedIn, loading: authLoading } = useAuth();
     useEffect(() => {
-        if (!authService.isLoggedIn()) {
+        if (authLoading)
+            return;
+        if (!isLoggedIn) {
             setLoading(false);
         }
         else {
             fetchDashboardData();
         }
-    }, []);
+    }, [authLoading, isLoggedIn]);
     const fetchDashboardData = async () => {
         try {
             setLoading(true);
@@ -58,7 +61,7 @@ function CareerDashboard() {
         }
     };
     return (<div className="w-full mx-auto space-y-12">
-      {!loading && !authService.isLoggedIn() && (<section className="bg-card border border-border rounded-xl p-8 text-center space-y-6">
+      {!loading && !authLoading && !isLoggedIn && (<section className="bg-card border border-border rounded-xl p-8 text-center space-y-6">
           <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mx-auto">
             <UserCircle size={32} className="text-foreground/70"/>
           </div>

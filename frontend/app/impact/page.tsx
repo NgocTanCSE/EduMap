@@ -200,15 +200,11 @@ export default function ImpactMeasurementPage() {
       <HubTabBar hubId="contribute"/>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card p-6 rounded-2xl border border-border/80 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider mb-2">
-            <BarChart3 className="w-3.5 h-3.5"/> Impact Analytics AI
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Đo Lường Tác Động Triển Khai
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <BarChart3 className="h-6 w-6 text-muted-foreground"/> Đo lường tác động triển khai
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl">
-            Đánh giá việc triển khai cơ sở giáo dục (wifi, thư viện, phòng lab STEM…) có cải thiện
-            tiếp cận thực tế không — so sánh trước/sau, phân tích xu hướng và khoảng tin cậy thống kê.
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            So sánh trước/sau khi triển khai wifi, thư viện, phòng lab STEM để biết mức tiếp cận có thật sự tăng.
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">

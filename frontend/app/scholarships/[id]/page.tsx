@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { GraduationCap, MapPin, DollarSign, Clock, ArrowLeft, Share2, Loader2, CheckCircle2, AlertTriangle, FileText, UploadCloud, X } from 'lucide-react';
 import { scholarshipService, Scholarship, EligibilityResponse } from '../../../src/services/scholarship.service';
 import { authService } from '../../../src/services/auth.service';
+import { useAuth } from '@/src/contexts/AuthContext';
 import { aiService } from '../../../src/services/ai.service';
 import { shareLink } from '@/src/lib/share';
 import { toast } from "@/src/lib/toast";
@@ -20,6 +21,7 @@ export default function ScholarshipDetailPage({ params }: {
 }) {
     const scholarshipId = params.id;
     const router = useRouter();
+    const { isLoggedIn } = useAuth();
     const [scholarship, setScholarship] = useState<Scholarship | null>(null);
     const [loading, setLoading] = useState(true);
     const [checking, setChecking] = useState(false);
@@ -275,7 +277,7 @@ export default function ScholarshipDetailPage({ params }: {
                       </div>)}
                   </div>
 
-                  <Button onClick={handleCheckEligibility} disabled={checking || !authService.isLoggedIn()} variant="outline" className="w-full py-3 rounded-lg text-[11px] font-bold">
+                  <Button onClick={handleCheckEligibility} disabled={checking || !isLoggedIn} variant="outline" className="w-full py-3 rounded-lg text-[11px] font-bold">
                     {checking ? <Loader2 className="w-4 h-4 animate-spin mr-1"/> : null}
                     {checking ? 'Đang kiểm tra...' : 'Kiểm tra phù hợp'}
                   </Button>
@@ -284,7 +286,7 @@ export default function ScholarshipDetailPage({ params }: {
                   </Button>
                 </div>
 
-                {!authService.isLoggedIn() && (<p className="text-[10px] text-center text-muted-foreground/60 mt-2">
+                {!isLoggedIn && (<p className="text-[10px] text-center text-muted-foreground/60 mt-2">
                     Vui lòng đăng nhập để nộp đơn ứng tuyển.
                   </p>)}
         </div>

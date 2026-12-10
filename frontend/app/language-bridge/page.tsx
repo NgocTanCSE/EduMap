@@ -236,14 +236,11 @@ export default function LanguageBridgePage() {
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-border/80 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider mb-2">
-            <Languages className="w-3.5 h-3.5"/> Language Bridge AI
-          </div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground">
-            Cầu Nối Ngôn Ngữ & Trợ Lý Học Thuật
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl md:text-3xl">
+            <Languages className="h-6 w-6 text-muted-foreground"/> Cầu nối ngôn ngữ
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl leading-relaxed">
-            Hạ thấp rào cản ngôn ngữ với AI: Đơn giản hóa tài liệu chuyên ngành, dịch thuật chuẩn nghĩa và chuyển ngữ thành giọng đọc tự nhiên.
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            Đơn giản hóa tài liệu chuyên ngành, dịch chuẩn nghĩa và đọc thành giọng nói.
           </p>
         </div>
       </div>
@@ -326,7 +323,7 @@ export default function LanguageBridgePage() {
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                     Ngôn ngữ đích *
                   </label>
-                  <select value={targetLang} onChange={(e) => setTargetLang(e.target.value)} className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-base sm:text-sm focus:border-primary outline-none">
+                  <select value={targetLang} onChange={(e) => setTargetLang(e.target.value)} className="form-select h-11">
                     {LANGUAGE_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
                   </select>
                 </div>
@@ -334,7 +331,7 @@ export default function LanguageBridgePage() {
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                     Ngôn ngữ nguồn
                   </label>
-                  <input type="text" value={sourceLang} onChange={(e) => setSourceLang(e.target.value)} placeholder="Tự động nhận diện" className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-base sm:text-sm focus:border-primary outline-none"/>
+                  <input type="text" value={sourceLang} onChange={(e) => setSourceLang(e.target.value)} placeholder="Tự động nhận diện" className="form-select h-11"/>
                 </div>
               </div>
 
@@ -357,7 +354,7 @@ export default function LanguageBridgePage() {
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                     Ngôn ngữ phát âm
                   </label>
-                  <select value={ttsLang} onChange={(e) => setTtsLang(e.target.value)} className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-base sm:text-sm focus:border-primary outline-none">
+                  <select value={ttsLang} onChange={(e) => setTtsLang(e.target.value)} className="form-select h-11">
                     {LANGUAGE_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
                   </select>
                 </div>
@@ -366,7 +363,7 @@ export default function LanguageBridgePage() {
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                     Giọng đọc (Voice tùy chọn)
                   </label>
-                  <input type="text" value={ttsVoice} onChange={(e) => setTtsVoice(e.target.value)} placeholder="Mặc định AI giọng chuẩn" className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-base sm:text-sm focus:border-primary outline-none"/>
+                  <input type="text" value={ttsVoice} onChange={(e) => setTtsVoice(e.target.value)} placeholder="Mặc định AI giọng chuẩn" className="form-select h-11"/>
                 </div>
               </div>
 
@@ -377,7 +374,7 @@ export default function LanguageBridgePage() {
                   <select value={selectedBrowserVoice?.name || ''} onChange={(e) => {
                     const voice = browserVoices.find(v => v.name === e.target.value);
                     setSelectedBrowserVoice(voice || null);
-                }} className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-base sm:text-sm focus:border-primary outline-none">
+                }} className="form-select h-11">
                     {browserVoices.map((v) => (<option key={v.name} value={v.name}>{v.name} ({v.lang})</option>))}
                   </select>
                 </div>)}

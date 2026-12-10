@@ -103,7 +103,7 @@ export function GeoVisionPanel({ viewport, result, onResult, loading, setLoading
       <div className="space-y-3">
         <div>
           <label className="text-sm font-medium text-foreground">Nguồn ảnh</label>
-          <select value={tileSource} onChange={(e) => setTileSource(e.target.value as TileSource)} className="mt-1 w-full text-sm rounded-lg bg-background border border-border focus:outline-none focus:ring-1 focus:ring-primary/30">
+          <select value={tileSource} onChange={(e) => setTileSource(e.target.value as TileSource)} className="form-select form-select-compact mt-1 w-full">
             {TILE_SOURCES.map((s) => (<option key={s.value} value={s.value}>{s.label}</option>))}
           </select>
           <p className="text-[10px] text-muted-foreground/65 mt-0.5">
@@ -131,7 +131,7 @@ export function GeoVisionPanel({ viewport, result, onResult, loading, setLoading
 
         <div>
           <label className="text-sm font-medium text-foreground">Tìm kiếm nhãn</label>
-          <input type="text" value={labels} onChange={(e) => setLabels(e.target.value)} className="mt-1 w-full text-sm rounded-lg bg-background border border-border focus:outline-none focus:ring-1 focus:ring-primary/30"/>
+          <input type="text" value={labels} onChange={(e) => setLabels(e.target.value)} className="form-select form-select-compact mt-1 w-full"/>
           <p className="text-[10px] text-muted-foreground/65 mt-0.5">
             Tách biệt bằng dấu phẩy.
           </p>

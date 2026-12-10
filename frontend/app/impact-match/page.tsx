@@ -384,17 +384,17 @@ export default function ImpactMatchPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
           <div>
             <label className="mb-1 block text-[11px] font-medium uppercase leading-4 text-muted-foreground">Khu vực</label>
-            <input type="text" placeholder="Ví dụ: Đồng Nai" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+            <input type="text" placeholder="Ví dụ: Đồng Nai" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className="form-input h-10 text-base sm:text-sm"/>
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium uppercase leading-4 text-muted-foreground">Danh mục</label>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="form-select form-select-compact h-10 w-full">
               {NEED_CATEGORIES.map(c => (<option key={c} value={c}>{c === 'Tất cả' ? c : c.replace(/_/g, ' ')}</option>))}
             </select>
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium uppercase leading-4 text-muted-foreground">Chi phí tối đa (VND)</label>
-            <input type="number" placeholder="500000000" value={maxCostFilter} onChange={(e) => setMaxCostFilter(e.target.value)} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+            <input type="number" placeholder="500000000" value={maxCostFilter} onChange={(e) => setMaxCostFilter(e.target.value)} className="form-input h-10 text-base sm:text-sm"/>
           </div>
           <Button onClick={handleRank} disabled={loadingRanking} variant={matchesCached ? "outline" : "default"} className={`h-10 w-full gap-2 lg:w-auto ${matchesCached ? "px-5" : "bg-primary px-5 text-primary-foreground hover:bg-primary/90"}`}>
             {loadingRanking ? (<>
@@ -469,7 +469,7 @@ export default function ImpactMatchPage() {
             >
               <div>
                 <label className="text-sm font-medium mb-1 block">Tiêu đề *</label>
-                <input type="text" placeholder="Ví dụ: Xây thư viện STEM cho THPT Trấn Biên" value={needForm.title} onChange={e => setNeedForm({ ...needForm, title: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="Ví dụ: Xây thư viện STEM cho THPT Trấn Biên" value={needForm.title} onChange={e => setNeedForm({ ...needForm, title: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Mô tả chi tiết *</label>
@@ -478,7 +478,7 @@ export default function ImpactMatchPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium mb-1 block">Danh mục *</label>
-                  <select value={needForm.category} onChange={e => setNeedForm({ ...needForm, category: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary">
+                  <select value={needForm.category} onChange={e => setNeedForm({ ...needForm, category: e.target.value })} className="form-select form-select-compact h-10 w-full">
                     <option value="education_equipment">Thiết bị giáo dục</option>
                     <option value="scholarship">Học bổng</option>
                     <option value="infrastructure">Cơ sở hạ tầng</option>
@@ -488,7 +488,7 @@ export default function ImpactMatchPage() {
                 </div>
                 <div>
                   <label className="text-sm font-medium mb-1 block">Độ khẩn cấp *</label>
-                  <select value={needForm.urgency} onChange={e => setNeedForm({ ...needForm, urgency: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary">
+                  <select value={needForm.urgency} onChange={e => setNeedForm({ ...needForm, urgency: e.target.value })} className="form-select form-select-compact h-10 w-full">
                     <option value="critical">Khẩn cấp</option>
                     <option value="high">Cao</option>
                     <option value="medium">Trung bình</option>
@@ -498,19 +498,19 @@ export default function ImpactMatchPage() {
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Chi phí dự kiến (VND) *</label>
-                <input type="number" placeholder="200000000" value={needForm.cost_estimate} onChange={e => setNeedForm({ ...needForm, cost_estimate: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="number" placeholder="200000000" value={needForm.cost_estimate} onChange={e => setNeedForm({ ...needForm, cost_estimate: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Khu vực</label>
-                <input type="text" placeholder="Biên Hòa, Đồng Nai" value={needForm.location} onChange={e => setNeedForm({ ...needForm, location: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="Biên Hòa, Đồng Nai" value={needForm.location} onChange={e => setNeedForm({ ...needForm, location: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Thẻ (tags) — cách nhau bằng dấu phẩy</label>
-                <input type="text" placeholder="stem, education, library" value={needForm.tags} onChange={e => setNeedForm({ ...needForm, tags: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="stem, education, library" value={needForm.tags} onChange={e => setNeedForm({ ...needForm, tags: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">URL nguồn chính thức (provenance)</label>
-                <input type="url" placeholder="https://..." value={needForm.apply_url} onChange={e => setNeedForm({ ...needForm, apply_url: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="url" placeholder="https://..." value={needForm.apply_url} onChange={e => setNeedForm({ ...needForm, apply_url: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div className="flex gap-3 mt-6">
                 <button type="button" onClick={() => setShowNeedModal(false)} className="flex-1 px-4 py-2 bg-card/50 border border-border rounded-lg text-sm font-medium hover:bg-card transition-colors">
@@ -541,7 +541,7 @@ export default function ImpactMatchPage() {
             >
               <div>
                 <label className="text-sm font-medium mb-1 block">Tên tổ chức *</label>
-                <input type="text" placeholder="Ví dụ: Bộ Giáo dục và Đào tạo" value={sponsorForm.name} onChange={e => setSponsorForm({ ...sponsorForm, name: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="Ví dụ: Bộ Giáo dục và Đào tạo" value={sponsorForm.name} onChange={e => setSponsorForm({ ...sponsorForm, name: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Mô tả</label>
@@ -549,23 +549,23 @@ export default function ImpactMatchPage() {
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Lĩnh vực tài trợ (cách nhau bằng dấu phẩy) *</label>
-                <input type="text" placeholder="education, scholarship, stem" value={sponsorForm.focus_areas} onChange={e => setSponsorForm({ ...sponsorForm, focus_areas: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="education, scholarship, stem" value={sponsorForm.focus_areas} onChange={e => setSponsorForm({ ...sponsorForm, focus_areas: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Ngân sách tối đa (VND) *</label>
-                <input type="number" placeholder="1000000000" value={sponsorForm.budget_amount} onChange={e => setSponsorForm({ ...sponsorForm, budget_amount: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="number" placeholder="1000000000" value={sponsorForm.budget_amount} onChange={e => setSponsorForm({ ...sponsorForm, budget_amount: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Khu vực</label>
-                <input type="text" placeholder="Biên Hòa, Đồng Nai" value={sponsorForm.location} onChange={e => setSponsorForm({ ...sponsorForm, location: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="text" placeholder="Biên Hòa, Đồng Nai" value={sponsorForm.location} onChange={e => setSponsorForm({ ...sponsorForm, location: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Website</label>
-                <input type="url" placeholder="https://..." value={sponsorForm.website_url} onChange={e => setSponsorForm({ ...sponsorForm, website_url: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="url" placeholder="https://..." value={sponsorForm.website_url} onChange={e => setSponsorForm({ ...sponsorForm, website_url: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1 block">Email liên hệ</label>
-                <input type="email" placeholder="contact@org.vn" value={sponsorForm.contact_email} onChange={e => setSponsorForm({ ...sponsorForm, contact_email: e.target.value })} className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"/>
+                <input type="email" placeholder="contact@org.vn" value={sponsorForm.contact_email} onChange={e => setSponsorForm({ ...sponsorForm, contact_email: e.target.value })} className="form-input h-10 text-base sm:text-sm"/>
               </div>
               <div className="flex gap-3 mt-6">
                 <button type="button" onClick={() => setShowSponsorModal(false)} className="flex-1 px-4 py-2 bg-card/50 border border-border rounded-lg text-sm font-medium hover:bg-card transition-colors">

@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/src/contexts/AuthContext";
 import ContentShell from "@/components/ui/ContentShell";
 import EmptyState from "@/components/ui/EmptyState";
 import { toast } from "@/src/lib/toast";
@@ -56,6 +57,7 @@ const CONDITION_LABELS: Record<number, string> = {
 };
 type Tab = "provide" | "request" | "matches";
 export default function ResourceExchangePage() {
+    const { isLoggedIn } = useAuth();
     const [resources, setResources] = useState<Resource[]>([]);
     const [requests, setRequests] = useState<ResourceRequest[]>([]);
     const [matches, setMatches] = useState<ResourceMatch[]>([]);
@@ -550,7 +552,7 @@ export default function ResourceExchangePage() {
                 <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                   Loại nguồn lực
                 </label>
-                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-full h-10 px-3 py-2 bg-background border border-border rounded-xl text-xs sm:text-sm focus:border-primary outline-none">
+                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="form-select form-select-compact h-10 w-full">
                   <option value="">Tất cả loại</option>
                   {RESOURCE_TYPES.map((t) => (<option key={t.value} value={t.value}>
                       {t.label}
@@ -590,7 +592,7 @@ export default function ResourceExchangePage() {
                 <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                   Loại nguồn lực
                 </label>
-                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-full h-10 px-3 py-2 bg-background border border-border rounded-xl text-xs sm:text-sm focus:border-primary outline-none">
+                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="form-select form-select-compact h-10 w-full">
                   <option value="">Tất cả loại</option>
                   {RESOURCE_TYPES.map((t) => (<option key={t.value} value={t.value}>
                       {t.label}
@@ -674,7 +676,7 @@ export default function ResourceExchangePage() {
               <ClipboardList className="w-5 h-5 text-muted-foreground"/>
               Cặp ghép đã lưu ({savedMatches.length})
             </h3>
-            {loadingSavedMatches ? (<div className="space-y-3">{[1, 2].map(i => <Card key={i} className="h-20 animate-pulse"/>)}</div>) : savedMatches.length === 0 ? (<EmptyState title="Chưa có cặp ghép nào được lưu" description={authService.isLoggedIn()
+            {loadingSavedMatches ? (<div className="space-y-3">{[1, 2].map(i => <Card key={i} className="h-20 animate-pulse"/>)}</div>) : savedMatches.length === 0 ? (<EmptyState title="Chưa có cặp ghép nào được lưu" description={isLoggedIn
                     ? "Bấm “Lưu cặp” trên một kết quả ghép để theo dõi vòng đời: chờ xác nhận → chấp nhận → hoàn tất."
                     : "Đăng nhập để lưu cặp ghép và theo dõi trạng thái chấp nhận / hoàn tất."} icon={<ClipboardList className="w-8 h-8 text-foreground/30"/>}/>) : (<div className="space-y-3">
                 {savedMatches.map((m) => {

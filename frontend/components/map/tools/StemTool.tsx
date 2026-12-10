@@ -8,6 +8,7 @@ import { createPinIcon } from "../PinTheme";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
 import { stemService, StemLab, StemBooking } from "@/src/services/stem.service";
 import { authService } from "@/src/services/auth.service";
+import { useAuth } from "@/src/contexts/AuthContext";
 let mapRef: any = null;
 function MapBridge() {
     const map = useMap();
@@ -66,6 +67,7 @@ function labCoords(lab: StemLab): [number, number] | null {
     return null;
 }
 function StemPanel({ result, onResult, loading, setLoading, error, setError, active }: ToolPanelProps) {
+    const { isLoggedIn } = useAuth();
     const [labs, setLabs] = useState<StemLab[]>([]);
     const [bookings, setBookings] = useState<StemBooking[]>([]);
     const [bookingsLoading, setBookingsLoading] = useState(false);
@@ -215,7 +217,7 @@ function StemPanel({ result, onResult, loading, setLoading, error, setError, act
         <input type="text" placeholder="Tìm phòng lab, địa chỉ..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-2 text-xs outline-none focus:border-primary"/>
       </div>
 
-      {authService.isLoggedIn() && bookings.length > 0 && (<div className="rounded-lg border border-border">
+      {isLoggedIn && bookings.length > 0 && (<div className="rounded-lg border border-border">
           <button type="button" onClick={() => setShowBookings((v) => !v)} className="flex w-full items-center justify-between px-2.5 py-2 text-xs font-medium text-foreground hover:bg-muted/40">
             <span className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-primary"/> Lịch đã đặt

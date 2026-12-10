@@ -95,7 +95,7 @@ export function DataHunterPanel({ viewport, result, onResult, loading, setLoadin
       <div className="space-y-3">
         <div>
           <label className="text-sm font-medium text-foreground">Kích thước ô lưới</label>
-          <select value={gridSizeKm} onChange={(e) => setGridSizeKm(parseFloat(e.target.value))} className="mt-1 w-full text-sm rounded-lg bg-background border border-border focus:outline-none focus:ring-1 focus:ring-primary/30">
+          <select value={gridSizeKm} onChange={(e) => setGridSizeKm(parseFloat(e.target.value))} className="form-select form-select-compact mt-1 w-full">
             {GRID_SIZE_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>{opt.label}</option>))}
           </select>
         </div>
@@ -107,7 +107,7 @@ export function DataHunterPanel({ viewport, result, onResult, loading, setLoadin
 
         <div>
           <label className="text-sm font-medium text-foreground">Lọc category (phân cách bằng dấu phẩy)</label>
-          <input type="text" value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="VD: school, university, library" className="mt-1 w-full text-sm rounded-lg bg-background border border-border focus:outline-none focus:ring-1 focus:ring-primary/30"/>
+          <input type="text" value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="VD: school, university, library" className="form-select form-select-compact mt-1 w-full"/>
         </div>
 
         <button onClick={fetchGaps} disabled={loading} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 disabled:opacity-60">

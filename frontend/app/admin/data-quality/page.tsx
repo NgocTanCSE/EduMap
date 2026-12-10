@@ -173,7 +173,7 @@ export default function AdminDataQualityPage() {
         <div className="flex flex-wrap items-center gap-4 p-4 bg-card/30 rounded-xl border border-border">
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-muted-foreground"/>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="bg-card border border-border rounded-lg px-3 py-2 text-base sm:text-sm outline-none focus:border-primary">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="form-select form-select-compact h-10 w-auto">
               {CATEGORY_OPTIONS.map((opt) => (<option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>))}

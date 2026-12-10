@@ -153,7 +153,7 @@ export default function AdminUsersPage() {
 
           <div className="flex items-center gap-2 bg-card border border-border rounded-lg px-4 py-2">
             <Filter className="w-4 h-4 text-muted-foreground/45"/>
-            <select className="bg-transparent text-base sm:text-sm outline-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select className="form-select form-select-compact h-9 w-auto border-0 bg-transparent" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Tất cả trạng thái</option>
               <option value="active">Đang hoạt động</option>
               <option value="suspended">Bị chặn</option>
@@ -198,7 +198,7 @@ export default function AdminUsersPage() {
                           disabled={savingId === user.id}
                           onChange={(e) => setDraft(user, { role: e.target.value })}
                           aria-label={`Vai trò của ${user.email}`}
-                          className="h-9 min-w-[9rem] rounded-lg border border-border bg-background px-2 text-xs outline-none focus:border-primary disabled:opacity-50"
+                          className="form-select form-select-compact h-9 min-w-[9rem] disabled:opacity-50"
                         >
                           {!roleOptions.some((r) => r.value === draftFor(user).role) && (
                             <option value={draftFor(user).role}>{draftFor(user).role || "—"}</option>

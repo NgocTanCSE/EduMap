@@ -2,10 +2,10 @@
 import React, { useEffect, useState } from 'react';
 import { BrainCircuit, Star, Compass, ArrowRight, ShieldCheck, Zap, Activity, Book, Loader2, AlertCircle } from 'lucide-react';
 import { careerService } from '../../../src/services/career.service';
-import { authService } from '../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { HubTabBar } from '@/components/hubs/HubTabBar';
 import ContentShell from '@/components/ui/ContentShell';
+import { useAuth } from '@/src/contexts/AuthContext';
 import { statusLabel } from "@/src/lib/labels";
 interface CareerPath {
     title: string;
@@ -16,17 +16,20 @@ interface CareerPath {
     color?: string;
 }
 export default function PredictiveCareerPage() {
+    const { isLoggedIn, loading: authLoading } = useAuth();
     const [paths, setPaths] = useState<CareerPath[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     useEffect(() => {
+        if (authLoading)
+            return;
         fetchAIRecommendations();
-    }, []);
+    }, [authLoading]);
     const fetchAIRecommendations = async () => {
         try {
             setLoading(true);
             setError(null);
-            if (!authService.isLoggedIn()) {
+            if (!isLoggedIn) {
                 setError("Vui lòng đăng nhập để xem phân tích sự nghiệp từ AI.");
                 setLoading(false);
                 return;
@@ -36,7 +39,7 @@ export default function PredictiveCareerPage() {
             if (Array.isArray(suggestions) && suggestions.length > 0) {
                 setPaths(suggestions.map((p: any, idx: number) => ({
                     ...p,
-                    status: p.match_score > 80 ? 'High Fit' : p.match_score > 60 ? 'Learning' : 'Skill Gap',
+                    status: p.match_score > 80 ? 'Phù hợp cao' : p.match_score > 60 ? 'Cần học thêm' : 'Còn thiếu kỹ năng',
                     color: idx === 0 ? 'text-muted-foreground' : idx === 1 ? 'text-muted-foreground' : 'text-muted-foreground'
                 })));
             }
@@ -65,7 +68,7 @@ export default function PredictiveCareerPage() {
           <AlertCircle className="w-16 h-16 text-destructive mx-auto mb-6"/>
           <h2 className="text-2xl font-bold mb-4">Ối! Đã có lỗi xảy ra</h2>
           <p className="text-muted-foreground/60 mb-8">{error}</p>
-          {!authService.isLoggedIn() ? (<button onClick={() => window.location.href = '/auth/login?redirect=/career/predictive'} className="px-8 py-3 bg-card text-foreground font-bold rounded-lg hover:bg-muted transition-all">
+          {!isLoggedIn ? (<button onClick={() => window.location.href = '/auth/login?redirect=/career/predictive'} className="px-8 py-3 bg-card text-foreground font-bold rounded-lg hover:bg-muted transition-all">
               ĐĂNG NHẬP NGAY
             </button>) : (<button onClick={fetchAIRecommendations} className="px-8 py-3 bg-card font-bold rounded-lg hover:bg-card/50 transition-all">
               THỬ LẠI
@@ -92,10 +95,10 @@ export default function PredictiveCareerPage() {
               </p>
               <div className="flex gap-4 justify-center md:justify-start">
                  <div className="flex items-center gap-2 text-[10px] text-foreground/70 font-bold uppercase tracking-widest bg-secondary px-3 py-1.5 rounded-full border border-border">
-                    <ShieldCheck className="w-3 h-3"/> Profile Verified
+                    <ShieldCheck className="w-3 h-3"/> Hồ sơ đã xác thực
                  </div>
                  <div className="flex items-center gap-2 text-[10px] text-foreground/70 font-bold uppercase tracking-widest bg-secondary px-3 py-1.5 rounded-full border border-border">
-                    <Activity className="w-3 h-3"/> Data Driven
+                    <Activity className="w-3 h-3"/> Dựa trên dữ liệu
                  </div>
               </div>
            </div>
@@ -117,7 +120,7 @@ export default function PredictiveCareerPage() {
                    <div className="flex items-center gap-8">
                       <div className="text-right">
                          <p className="text-3xl font-bold">{path.match_score}%</p>
-                         <p className="text-[10px] text-muted-foreground/60 uppercase tracking-widest font-bold">Match Score</p>
+                         <p className="text-[10px] text-muted-foreground/60 uppercase tracking-widest font-bold">Độ phù hợp</p>
                       </div>
                       <div className="w-12 h-12 rounded-full border border-border flex items-center justify-center group-hover:bg-muted/30 group-hover:text-foreground transition-all">
                          <ArrowRight className="w-5 h-5"/>

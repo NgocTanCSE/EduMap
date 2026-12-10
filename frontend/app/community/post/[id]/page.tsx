@@ -8,13 +8,14 @@ import { authService } from '../../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { shareLink } from "@/src/lib/share";
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
+import { useAuth } from '@/src/contexts/AuthContext';
 export default function PostDetailPage({ params }: {
     params: {
         id: string;
     };
 }) {
     const postId = params.id;
-    const currentUser = authService.getUser();
+    const { user: currentUser, isLoggedIn } = useAuth();
     const [post, setPost] = useState<Post | null>(null);
     const [comments, setComments] = useState<Comment[]>([]);
     const [loading, setLoading] = useState(true);
@@ -167,15 +168,15 @@ export default function PostDetailPage({ params }: {
 
             <form onSubmit={handleComment} className="flex gap-4">
                 <div className="w-10 h-10 rounded-full bg-card shrink-0 flex items-center justify-center border border-border overflow-hidden">
-                    {authService.isLoggedIn() ? (<img src={currentUser?.avatar_url || avatarFallback(currentUser?.fullName)} onError={onImageError(avatarFallback(currentUser?.fullName))} alt="" className="w-full h-full object-cover"/>) : (<User className="w-5 h-5 text-muted-foreground"/>)}
+                    {isLoggedIn ? (<img src={currentUser?.avatar_url || avatarFallback(currentUser?.fullName)} onError={onImageError(avatarFallback(currentUser?.fullName))} alt="" className="w-full h-full object-cover"/>) : (<User className="w-5 h-5 text-muted-foreground"/>)}
                 </div>
                 <div className="flex-1 space-y-3">
-                    <textarea rows={3} value={newComment} onChange={e => setNewComment(e.target.value)} placeholder={authService.isLoggedIn() ? "Viết bình luận của bạn..." : "Vui lòng đăng nhập để bình luận"} disabled={!authService.isLoggedIn()} className="w-full bg-card/40 border border-border rounded-lg p-4 text-sm outline-none focus:border-primary transition-colors resize-none disabled:opacity-50"/>
+                    <textarea rows={3} value={newComment} onChange={e => setNewComment(e.target.value)} placeholder={isLoggedIn ? "Viết bình luận của bạn..." : "Vui lòng đăng nhập để bình luận"} disabled={!isLoggedIn} className="w-full bg-card/40 border border-border rounded-lg p-4 text-sm outline-none focus:border-primary transition-colors resize-none disabled:opacity-50"/>
                     <div className="flex justify-between items-center">
                         <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                             <AlertTriangle className="w-3 h-3"/> AI sẽ kiểm duyệt nội dung
                         </span>
-                        <button type="submit" disabled={!authService.isLoggedIn() || submitting || !newComment.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-2 px-6 rounded-xl transition-all disabled:opacity-50 flex items-center gap-2">
+                        <button type="submit" disabled={!isLoggedIn || submitting || !newComment.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-2 px-6 rounded-xl transition-all disabled:opacity-50 flex items-center gap-2">
                             {submitting ? <Loader2 className="w-4 h-4 animate-spin"/> : <Send className="w-4 h-4"/>} Gửi
                         </button>
                     </div>

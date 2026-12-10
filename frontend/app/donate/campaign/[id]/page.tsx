@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
 import { Users, Share2, ShieldCheck, MessageCircle, Loader2, CheckCircle2, Copy, X } from 'lucide-react';
 import { donateService, DonationCampaign } from '../../../../src/services/donate.service';
-import { authService } from '../../../../src/services/auth.service';
+import { useAuth } from '@/src/contexts/AuthContext';
 import { toast } from "@/src/lib/toast";
 import Thumb from '@/components/ui/Thumb';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
@@ -26,7 +26,7 @@ export default function DonationDetailPage({ params }: {
         amount: number;
         campaignTitle: string;
     } | null>(null);
-    const isLoggedIn = authService.isLoggedIn();
+    const { isLoggedIn } = useAuth();
 
     const shareCampaign = async () => {
         const url = typeof window === "undefined" ? "" : window.location.href;

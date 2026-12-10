@@ -148,7 +148,7 @@ export default function ServiceMarketplacePage() {
 
             <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
               Sắp xếp
-              <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary">
+              <select value={sort} onChange={(event) => setSort(event.target.value as SortOption)} className="form-select form-select-compact h-8 w-auto">
                 <option value="newest">Mới nhất</option>
                 <option value="price-asc">Giá thấp đến cao</option>
                 <option value="price-desc">Giá cao đến thấp</option>

@@ -212,18 +212,13 @@ export default function OfflineTutorPage() {
     const isModelFailed = modelStatus?.model_failed === true;
     return (<div className="flex h-dvh flex-col bg-background">
       <HubTabBar hubId="ai"/>
-      <div className="border-b border-border bg-card px-4 py-3 shadow-sm">
-        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-                <CloudOff className="h-5 w-5 text-muted-foreground"/>
-                Trợ lý ngoại tuyến
-              </h1>
-              <p className="text-sm text-foreground/55">
-                Học tiếp khi mạng yếu — trả lời bằng kho tri thức đã lưu và mô hình từ xa
-              </p>
-            </div>
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-5 sm:px-6 sm:py-6">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
+              <CloudOff className="h-5 w-5 text-muted-foreground"/>
+              Trợ lý ngoại tuyến
+            </h1>
             {modelStatus && (<div className="text-right text-xs text-foreground/55">
                 {isModelReady ? (<span className="inline-flex items-center gap-1.5 text-accent">
                     <CheckCircle2 className="h-3.5 w-3.5"/> Sẵn sàng
@@ -234,11 +229,7 @@ export default function OfflineTutorPage() {
                   </span>)}
               </div>)}
           </div>
-        </div>
-      </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-6">
-        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 space-y-4">
           {messages.length === 0 ? (<div className="relative overflow-hidden rounded-[24px] border border-border/80 bg-card p-8 sm:p-12 text-center shadow-orvel max-w-3xl mx-auto my-6">
               <InteractiveGridPattern className="opacity-30 [mask-image:radial-gradient(400px_circle_at_center,white,transparent)]"/>
               <div className="relative z-10">
@@ -290,12 +281,9 @@ export default function OfflineTutorPage() {
                   </div>)}
               </div>)))}
           <div ref={messagesEndRef}/>
-        </div>
-      </div>
 
-      <div className="border-t border-border bg-card px-4 py-4">
-        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10">
-          <div className="mb-3 flex gap-2">
+          <div className="sticky bottom-0 -mx-4 border-t border-border bg-card/95 px-4 py-3 backdrop-blur-sm sm:-mx-6 sm:px-6">
+            <div className="mb-3 flex gap-2">
             <button onClick={() => setSelectedAction('explain')} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${selectedAction === 'explain'
             ? 'bg-primary text-primary-foreground'
             : 'bg-muted text-foreground/80 hover:bg-muted/80'}`}>
@@ -350,6 +338,7 @@ export default function OfflineTutorPage() {
                 {isModelReady ? 'AI đang suy nghĩ...' : 'Đang sử dụng bản sao mẫu...'}
               </span>
             </div>)}
+          </div>
         </div>
       </div>
     </div>);

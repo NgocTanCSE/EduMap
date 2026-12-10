@@ -6,7 +6,7 @@ import {
     Trophy, Users, ExternalLink,
 } from "lucide-react";
 import { hackathonService, type Hackathon } from "../../../src/services/hackathon.service";
-import { authService } from "../../../src/services/auth.service";
+import { useAuth } from '@/src/contexts/AuthContext';
 import { toast } from "@/src/lib/toast";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
 import ContentShell from "@/components/ui/ContentShell";
@@ -55,7 +55,7 @@ export default function HackathonDetailPage({ params }: { params: { id: string }
     const [repoUrl, setRepoUrl] = useState("");
     const [demoVideo, setDemoVideo] = useState("");
     const [submittingProject, setSubmittingProject] = useState(false);
-    const isLoggedIn = authService.isLoggedIn();
+    const { isLoggedIn } = useAuth();
 
     useEffect(() => {
         if (!hackathonId)

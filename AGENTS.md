@@ -5493,3 +5493,74 @@ cho tới khi container restart.
 - Grep gate: 0 site còn typo `(yi > lat) != (xj > lat)` trong repo.
 - Chưa verify được `Open-Meteo` trên host (Render free tier không ra được) → terrain
   risk = 0 và `degraded: true` là trạng thái thật, không phải bug.
+
+## 56. Hydration #418/#423, form control, header đồng bộ (2026-12-11)
+
+Chủ repo báo 5 nhóm lỗi và yêu cầu dò từng trang. Kết quả dò (file:line) ở
+`tasks/ui-audit-plan-2026-12-11.md`; tóm tắt nguyên nhân + fix:
+
+### 56.1 React #418/#423 — hydration mismatch (toàn site)
+
+`src/contexts/AuthContext.tsx:30` khởi tạo
+`useState(authService.getUser())`. `getUser()` đọc `localStorage` (auth.service.ts:40-58):
+server → `null`; client (module import lúc hydrate) → user thật ⇒ HTML server
+khác render client đầu tiên ⇒ **#418** (text/HTML không khớp) rồi **#423**
+(phục hồi lỗi, chuyển client-render). Vì `AuthProvider` bọc `AppLayout`
+(layout.tsx:56-61), mọi trang đều dính — nên `/career/predictive` báo lỗi dù
+trang chỉ render spinner.
+
+Đã sửa:
+- `AuthContext`: `useState(null)`; effect set user sau mount (`loading` đã có).
+- `BottomNav`: `authLoading` → bộ nav mặc định (server/client cùng vẽ).
+- `HubTabBar`: `authLoading` → không lọc tab theo role.
+- 12 trang đọc auth **trong render** → `useAuth()`:
+  `leaderboard`, `community/post/[id]`, `career`, `career/predictive`,
+  `events/[id]`, `internships/[id]`, `hackathon/[id]`, `donate/campaign/[id]`,
+  `scholarships/[id]`, `resource-exchange`, `StemTool`.
+  Riêng `leaderboard`/`career`/`career/predictive` chờ `authLoading=false` mới
+  fetch (nếu không `isLoggedIn=false` lúc mount làm bỏ qua request).
+
+### 56.2 Dropdown lỗi (2 ảnh của chủ repo)
+
+| Ảnh | Nguyên nhân | Fix |
+|---|---|---|
+| "Ngày (tùy chọn)" mất lịch chọn ngày | `ClimateGuardianTool.tsx:157` dùng `form-select` cho `<input type="date">`; `form-select` có `appearance-none` (globals.css:167) → Chrome tắt calendar picker | thêm `.form-date` (không `appearance-none`, có `color-scheme` light/dark) và dùng ở đó |
+| mũi tên select đè chữ | `.form-select-compact` đặt `padding-right: .5rem`, ghi đè `pr-10` trong khi mũi tên vẫn ở `right 12px`/16px | `padding-right: 2rem`, mũi tên `right 8px`/14px |
+| dropdown mỗi nơi một kiểu | 20+ `<select>` dùng class Tailwind tay | đồng bộ về `form-select` / `form-select-compact` (radar, resource-exchange, admin/data-quality, admin/users, impact-match, marketplace, career/roadmap, language-bridge, DataHunterTool, GeoVisionTool, sponsor) |
+
+### 56.3 `/api/map/pois` 502
+
+Đo: backend trực tiếp **200** trong 0.7–1.3 s với đúng bbox trong log; qua BFF
+Vercel cũng 200 ⇒ 502 trong log là cửa sổ swap image của Render, không phải lỗi
+thường trực. Nhưng BFF có 2 lỗi thật (`app/api/map/pois/route.ts`):
+- backend OK + 0 item → trước trả **502**, nay trả **200 `{data: []}`**;
+- thêm `cache: 'no-store'`, `AbortSignal.timeout(20s)`, retry 3 lần (1.2s/2.4s)
+  để chịu cold start; 502 chỉ khi thật sự không lấy được.
+
+### 56.4 Header chưa đồng bộ
+
+- `offline-tutor`: bỏ header band + padding đôi (`px-4` lồng `px-4…xl:px-10`
+  hai lớp) → một khung `mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-6`; thanh nhập
+  thành `sticky bottom-0` trong cùng khung.
+- `impact`, `language-bridge`, `community`: bỏ pill eyebrow trang trí
+  ("Impact Analytics AI", "Language Bridge AI", "EduMap Community") và rút mô tả
+  xuống 1 dòng — đồng bộ với các trang đã gọn sau `b8aaffd` (đã xoá `SectionHeader`).
+
+### 56.5 Chữ tiếng Anh lọt ra người dùng
+
+- `opportunities/radar`: trước in thẳng `result.reason` →
+  `AI unavailable -- template fallback (No LLM provider)`. Nay khung cảnh báo viết
+  lại bằng tiếng Việt ("Chế độ xếp hạng dự phòng…"), không in raw reason.
+- Sửa typo **"cơ hộp" → "cơ hội"** (4 chỗ trong radar).
+- `career/predictive`: "Profile Verified"→"Hồ sơ đã xác thực", "Data Driven"→
+  "Dựa trên dữ liệu", "Match Score"→"Độ phù hợp", trạng thái
+  "High Fit/Learning/Skill Gap"→"Phù hợp cao/Cần học thêm/Còn thiếu kỹ năng".
+
+### 56.6 Kiểm chứng
+
+- `tsc --noEmit` 406 file: **412** lỗi (baseline 413) — 0 lỗi type thật trong
+  file sửa (chỉ TS2307/TS2769/TS7026 do thiếu `node_modules` local); TS2769
+  giảm 22→21.
+- Bracket balance: 31 file đã sửa đều cân bằng; `globals.css` braces 107/107.
+- Xoá 7 import `authService` không còn dùng sau khi chuyển sang `useAuth`.
+- Runtime truth = host sau deploy (hydration chỉ tái hiện trên trình duyệt thật).

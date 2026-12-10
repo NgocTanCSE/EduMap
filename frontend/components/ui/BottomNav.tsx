@@ -98,8 +98,8 @@ function isActive(pathname: string, href: string, idx: number, peers: BottomNavI
 
 export function BottomNav({ className }: { className?: string }) {
     const pathname = usePathname() || "";
-    const { user } = useAuth();
-    const items = (user?.role && ROLE_NAV_ITEMS[user.role]) || NAV_ITEMS;
+    const { user, loading: authLoading } = useAuth();
+    const items = (!authLoading && user?.role && ROLE_NAV_ITEMS[user.role]) || NAV_ITEMS;
     return (<nav aria-label="Điều hướng chính" className={cn("fixed inset-x-0 bottom-0 z-nav md:hidden border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]", className)}>
       <div className="grid grid-cols-5">
         {items.map(({ href, label, icon: Icon }, idx) => {
