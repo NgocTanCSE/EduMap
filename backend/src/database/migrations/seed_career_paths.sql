@@ -685,6 +685,8 @@ CREATE TABLE IF NOT EXISTS career_categories (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_career_categories_name ON career_categories(name);
+
 INSERT INTO career_categories (name, description, icon) VALUES
 ('Technology', 'Các nghề trong lĩnh vực công nghệ thông tin', 'code'),
 ('Design', 'Các nghề trong lĩnh vực thiết kế', 'palette'),

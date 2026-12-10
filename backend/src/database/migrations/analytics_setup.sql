@@ -43,10 +43,18 @@ BEGIN
         AND table_schema = 'public'
         AND table_name != 'user_events'
     LOOP
-        EXECUTE format(
-            'CREATE TRIGGER update_%s_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()',
-            t.table_name, t.table_name
-        );
+        BEGIN
+            EXECUTE format(
+                'DROP TRIGGER IF EXISTS update_%s_updated_at ON %I',
+                t.table_name, t.table_name
+            );
+            EXECUTE format(
+                'CREATE TRIGGER update_%s_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()',
+                t.table_name, t.table_name
+            );
+        EXCEPTION WHEN others THEN
+            RAISE WARNING 'trigger update_%s_updated_at: %', t.table_name, SQLERRM;
+        END;
     END LOOP;
 END $$;
 

@@ -125,7 +125,7 @@ def to_row(work: dict, subject: str, label: str, level: str, day: str) -> dict |
     return {
         "title": title[:255],
         "description": desc[:4000],
-        "type": "book",
+        "type": "ebook",
         "subject": label,
         "grade": level,
         "file_url": source_url,

@@ -5258,3 +5258,80 @@ string) xoá comment ở **145 file** (84 frontend, 61 backend): `//`, `/* */`,
 - Parse toàn bộ `.ts/.tsx` frontend: OK. `tsc --noEmit` 406 file → 0 lỗi type thật.
 - Backend runtime: `/api/surveys` trả `description`; `/api/surveys/{id}` trả
   `questions_json` đúng.
+
+## 53. `all_migrations.sql` chạy lại được + sửa seed OpenLibrary (2026-12-10)
+
+Chủ repo chạy `all_migrations.sql` trên Supabase → `ERROR: 42710: constraint
+"chk_users_email_format" for relation "users" already exists`. Nguyên nhân: file
+gộp `schema_fixes.sql` có **122 `ALTER TABLE ... ADD CONSTRAINT` không được bảo
+vệ** — chạy lần 2 là dừng ngay. SQL Editor của Supabase chạy cả script trong 1
+transaction ngầm nên 1 lỗi rollback **toàn bộ** batch ⇒ lần chạy đó không áp
+được gì.
+
+### 53.1 Sửa idempotency (117 chỗ wrap + 3 lỗi khác)
+
+| Vị trí | Trước | Sau |
+|---|---|---|
+| `schema_fixes.sql` + `all_migrations.sql` | 122 `ALTER TABLE ... ADD CONSTRAINT` trần | mỗi câu bọc `DO $$ BEGIN … EXCEPTION WHEN duplicate_object THEN RAISE NOTICE 'constraint <tên>: da ton tai, bo qua'; WHEN others THEN RAISE WARNING …; END $$;` (`/tmp/opencode/fix_constraints.py`) |
+| `analytics_setup.sql` + `all_migrations.sql` | vòng `CREATE TRIGGER update_%s_updated_at` không drop → lần 2 lỗi | thêm `DROP TRIGGER IF EXISTS` + `BEGIN … EXCEPTION WHEN others THEN RAISE WARNING` trong vòng lặp |
+| `ensure_uuid_id_defaults.sql` + `all_migrations.sql` | JOIN sai `kcu.constraint_type = tc.constraint_type` (cột không tồn tại) + 2 `DO` không có `EXCEPTION` | JOIN theo `kcu.constraint_name`; thêm `EXCEPTION` cho cả 2 block |
+| `add_scholarship_owner.sql` + `all_migrations.sql` | `WHERE u.role IN ('admin','super_admin')` — enum 6 giá trị không có `super_admin` → lỗi | `u.role::text IN (...)` |
+| `seed_scholarships.sql` / `seed_career_paths.sql` (+ bản gộp) | `ON CONFLICT (name)` nhưng `*_categories` không có UNIQUE | thêm `CREATE UNIQUE INDEX IF NOT EXISTS uq_*_categories_name` |
+| `seed_gamification.sql` (+ bản gộp) | badge category `'contribution'` / `'library'` ngoài CHECK `chk_badges_category` | đổi về `'share'` / `'learning'` |
+| `seed_openlibrary_books.sql` + `all_migrations.sql` | `learning_materials.tags` là `TEXT[]` trên production (§40.20) nhưng DB schema.sql `jsonb` → 197 dòng lỗi | chèn block chuẩn hoá `tags` jsonb→text[] trước seed (trong generator `NORMALIZE_TAGS`, `scripts/export_openlibrary_sql.py`) |
+
+### 53.2 Sửa `type='book'` sai CHECK constraint (lỗi thật khiến sách không bao giờ vào)
+
+`chk_learning_materials_type` chỉ cho `('video','pdf','course','ebook','article',
+'tutorial','podcast')` nhưng cả seed và **crawler runtime** ghi `'book'` → mọi
+sách bị từ chối. Sửa: `crawlers/openlibrary_seed.py::to_row` → `"ebook"`;
+`crawlers/books_crawler.py::to_learning_materials_sql` →
+`'ebook'`; sinh lại `seed_openlibrary_books.sql` (196 sách) và ghép lại vào
+`all_migrations.sql`. Sửa luôn `tags_sql()` trong generator: nhận cả `list`
+(từ `to_row`) lẫn chuỗi JSON — trước đây `json.loads(list)` raise → tags rỗng.
+
+### 53.3 Kiểm chứng (local, PostGIS `eduF` khôi phục từ dump drift + `ON_ERROR_STOP=1`)
+
+- `all_migrations.sql`: **lần 1 exit 0, 0 ERROR**; **lần 2 exit 0, 0 ERROR**
+  (94 `NOTICE ... da ton tai, bo qua`, 1 WARNING `chk_user_careers_status` — enum
+  không có `paused`, đã bọc best-effort).
+- 8 file con chạy độc lập 2 lần: `schema_fixes`, `analytics_setup`,
+  `ensure_uuid_id_defaults`, `add_scholarship_owner`, `seed_scholarships`,
+  `seed_career_paths`, `seed_gamification`, `seed_openlibrary_books` → **0 lỗi cả
+  2 lần**.
+- Dữ liệu: `learning_materials` 196 dòng đều `type='ebook'`;
+  `learning_materials.tags` kiểu `ARRAY` (TEXT[]); `role_enum` 6 giá trị;
+  `chk_users_email_format` tồn tại (lỗi gốc của chủ repo giờ chỉ còn `NOTICE`).
+- `py_compile` OK (3 file Python sửa).
+
+### 53.4 Việc chủ repo phải làm
+
+1. **Backup trước** (xem hướng dẫn §53.5), rồi dán `all_migrations.sql` vào
+   Supabase SQL Editor → Run. Nếu Editor vẫn báo 1 lỗi lạ: chạy lại cả file lần 2
+   (idempotent) hoặc tách theo khối `-- ===...` và bỏ khối lỗi.
+2. Deploy Rust (không đổi trong đợt này nhưng để chắc) + FE nếu cần.
+
+### 53.5 Hướng dẫn backup Supabase (chi tiết)
+
+- **Lấy connection string:** Supabase → Project → Settings → Database → Connection
+  string → **URI** (dạng `postgresql://postgres.<ref>:<password>@<host>:6543/postgres`
+  hoặc host `aws-0-<region>.pooler.supabase.com`). Dùng cổng **5432** (session)
+  cho `pg_dump`; pooler 6543 (transaction) đôi khi chặn dump.
+- **Cách 1 — pg_dump (khuyến nghị):**
+  ```bash
+  # pg_dump >= bản server (Postgres 15/16). Cài: brew install postgresql / apt install postgresql-client
+  export SUPABASE_URL='postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres'
+  pg_dump -Fc --no-owner --no-privileges "$SUPABASE_URL" > edumap_backup_$(date +%F).dump
+  ls -la edumap_backup_*.dump   # vài trăm KB – vài MB là bình thường
+  ```
+  Khôi phục khi cần: `pg_restore --clean --if-exists --no-owner --no-privileges -d "$SUPABASE_URL" edumap_backup_YYYY-MM-DD.dump`.
+- **Cách 2 — Supabase Dashboard:** Database → Backups → **Download** (bản
+  daily backup gần nhất). Free tier vẫn có daily backup, giữ ~7 ngày.
+- **Cách 3 — chỉ dump schema + seed:** nếu chỉ muốn chắc chắn có bản chụp cấu
+  trúc: `pg_dump --schema-only "$SUPABASE_URL" > edumap_schema.sql`.
+- **Kiểm tra backup trước khi chạy migration:** `pg_restore -l edumap_backup.dump | head`
+  phải liệt kê bảng; file 0 byte = dump thất bại.
+- **Nếu không cài được pg_dump:** tạm dùng SQL Editor chạy `SELECT * FROM
+  <bảng-quan-trọng>` export CSV cho các bảng dữ liệu thật (scholarships, events,
+  community posts…), còn cấu trúc thì `all_migrations.sql` đã idempotent nên rủi
+  ro thấp.

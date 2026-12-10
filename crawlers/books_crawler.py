@@ -180,7 +180,7 @@ class BooksCrawler:
                 f"INSERT INTO learning_materials "
                 f"(id, title, description, subject, thumbnail_url, file_url, type, grade, status) "
                 f"VALUES ('{mat_id}', '{title}', '{description}', '{db_subject}', "
-                f"'{cover}', '{link}', 'book', '{level}', 'published');"
+                f"'{cover}', '{link}', 'ebook', '{level}', 'published');"
             )
             sql_statements.append(sql)
             sql_statements.append(f"-- {title} ({db_subject} - {level}) | {link}")

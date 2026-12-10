@@ -12,7 +12,7 @@ INSERT INTO badges (name, description, icon_url, category, points_criteria, rari
 ('Explorer', 'Visit 10 different pages on EduMap', '/badges/explorer.svg', 'engagement', 200, 'common'),
 ('First Post', 'Create your first post in the community', '/badges/first-post.svg', 'community', 150, 'common'),
 ('Bookworm', 'Read your first learning material from the library', '/badges/bookworm.svg', 'learning', 150, 'common'),
-('Map Pioneer', 'Add your first location to the educational map', '/badges/map-pioneer.svg', 'contribution', 200, 'common')
+('Map Pioneer', 'Add your first location to the educational map', '/badges/map-pioneer.svg', 'share', 200, 'common')
 ON CONFLICT (name) DO NOTHING;
 
 -- Rare Badges (5 badges)
@@ -27,7 +27,7 @@ ON CONFLICT (name) DO NOTHING;
 -- Epic Badges (5 badges)
 INSERT INTO badges (name, description, icon_url, category, points_criteria, rarity) VALUES
 ('Green Warrior', 'Complete 10 green challenges', '/badges/green-warrior.svg', 'green', 1000, 'epic'),
-('Knowledge Sharer', 'Share 20 learning materials', '/badges/knowledge-sharer.svg', 'library', 1200, 'epic'),
+('Knowledge Sharer', 'Share 20 learning materials', '/badges/knowledge-sharer.svg', 'learning', 1200, 'epic'),
 ('Community Leader', 'Create 5 study groups and get 100 members total', '/badges/community-leader.svg', 'community', 1500, 'epic'),
 ('Internship Champion', 'Apply for 10 internships and get 3 offers', '/badges/internship-champion.svg', 'career', 1800, 'epic'),
 ('Hackathon Hero', 'Win 2 hackathon competitions', '/badges/hackathon-hero.svg', 'hackathon', 2000, 'epic')

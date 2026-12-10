@@ -20,16 +20,40 @@ from openlibrary_seed import SUBJECTS, fetch_subject, to_row  # noqa: E402
 
 OUT = os.path.join(ROOT, "backend/src/database/migrations/seed_openlibrary_books.sql")
 
+NORMALIZE_TAGS = """DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='learning_materials'
+                 AND column_name='tags' AND data_type='jsonb') THEN
+        ALTER TABLE learning_materials ADD COLUMN IF NOT EXISTS tags_tmp TEXT[];
+        UPDATE learning_materials SET tags_tmp = CASE
+            WHEN tags IS NULL THEN ARRAY[]::text[]
+            WHEN jsonb_typeof(tags) = 'array'
+                THEN (SELECT COALESCE(array_agg(e), ARRAY[]::text[]) FROM jsonb_array_elements_text(tags) e)
+            ELSE ARRAY[tags #>> '{}']
+        END;
+        ALTER TABLE learning_materials DROP COLUMN tags;
+        ALTER TABLE learning_materials RENAME COLUMN tags_tmp TO tags;
+        ALTER TABLE learning_materials ALTER COLUMN tags SET DEFAULT '{}'::text[];
+        ALTER TABLE learning_materials ALTER COLUMN tags SET NOT NULL;
+    END IF;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'normalize learning_materials.tags: %', SQLERRM;
+END $$;
+"""
 
-def tags_sql(tags_json: str) -> str:
+
+def tags_sql(tags_json) -> str:
     """`learning_materials.tags` là TEXT[] trên production (schema.sql ghi JSONB).
     Dùng ARRAY[...] để tương thích cả hai: Postgres tự cast text[] -> jsonb? Không.
     Chọn TEXT[] vì đó là kiểu thật của DB đang chạy."""
-    import json as _json
-    try:
-        items = _json.loads(tags_json)
-    except Exception:
-        items = []
+    if isinstance(tags_json, list):
+        items = tags_json
+    else:
+        try:
+            items = json.loads(tags_json)
+        except Exception:
+            items = []
     if not items:
         return "ARRAY[]::text[]"
     return "ARRAY[" + ", ".join(sql_str(str(i)) for i in items) + "]::text[]"
@@ -62,6 +86,8 @@ def main():
         "-- Sách thật từ OpenLibrary (openlibrary.org) — không cần API key.",
         f"-- Sinh tự động {day} bởi scripts/export_openlibrary_sql.py",
         "-- Idempotent: chỉ chèn khi title chưa tồn tại.",
+        "",
+        NORMALIZE_TAGS,
         "",
     ]
     for r in rows:

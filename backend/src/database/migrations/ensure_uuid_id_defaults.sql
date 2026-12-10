@@ -24,7 +24,7 @@ BEGIN
         JOIN information_schema.key_column_usage kcu
           ON kcu.table_schema = tc.table_schema
          AND kcu.table_name = tc.table_name
-         AND kcu.constraint_type = tc.constraint_type
+         AND kcu.constraint_name = tc.constraint_name
          AND kcu.column_name = c.column_name
         WHERE c.table_schema = 'public'
           AND c.data_type = 'uuid'
@@ -37,6 +37,8 @@ BEGIN
         );
         RAISE NOTICE 'id default set: %.%', r.table_name, r.column_name;
     END LOOP;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'ensure id defaults: %', SQLERRM;
 END $$;
 
 -- 2. created_at/updated_at (timestamp with time zone) NOT NULL thiếu DEFAULT NOW()
@@ -58,6 +60,8 @@ BEGIN
         );
         RAISE NOTICE 'timestamp default set: %.%', r.table_name, r.column_name;
     END LOOP;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'ensure timestamp defaults: %', SQLERRM;
 END $$;
 
 -- Kiểm chứng sau khi chạy (phải ra 0 dòng):

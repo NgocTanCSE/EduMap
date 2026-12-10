@@ -176,6 +176,8 @@ CREATE TABLE IF NOT EXISTS scholarship_categories (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_scholarship_categories_name ON scholarship_categories(name);
+
 INSERT INTO scholarship_categories (name, description, icon) VALUES
 ('Local', 'Học bổng trong nước', 'flag'),
 ('International', 'Học bổng quốc tế', 'globe'),

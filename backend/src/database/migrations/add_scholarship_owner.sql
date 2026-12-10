@@ -17,7 +17,7 @@ CREATE INDEX IF NOT EXISTS idx_scholarships_owner ON scholarships(owner_id);
 UPDATE scholarships s
 SET owner_id = (
     SELECT u.id FROM users u
-    WHERE u.role IN ('admin', 'super_admin') AND u.deleted_at IS NULL
+    WHERE u.role::text IN ('admin', 'super_admin') AND u.deleted_at IS NULL
     ORDER BY u.created_at ASC
     LIMIT 1
 )
