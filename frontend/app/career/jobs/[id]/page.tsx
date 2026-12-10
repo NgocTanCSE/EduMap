@@ -68,7 +68,7 @@ export default function JobDetailPage() {
         return <div className="text-foreground text-center mt-20">Đang tải thông tin việc làm...</div>;
     if (!job)
         return <div className="text-foreground text-center mt-20">Không tìm thấy việc làm này.</div>;
-    return (<div className="min-h-screen bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
+    return (<div className="min-h-dvh bg-background text-foreground px-4 py-6 sm:px-6 sm:py-8">
       <div className="w-full mx-auto space-y-8">
 
         <Link href="/career/jobs" className="flex items-center gap-2 text-muted-foreground/60 hover:text-foreground transition-colors mb-4">

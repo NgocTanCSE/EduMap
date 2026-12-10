@@ -97,7 +97,12 @@ export default function ProfilePage() {
       </div>);
     }
     if (!user)
-        return null;
+        return (<div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+        <p className="text-sm text-muted-foreground">Bạn cần đăng nhập để xem hồ sơ.</p>
+        <Link href="/auth/login?redirect=/profile" className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+          Đăng nhập
+        </Link>
+      </div>);
     return (<div className="min-h-dvh bg-background text-foreground pb-12 w-full">
       <div className="relative h-36 sm:h-56 md:h-64 w-full bg-gradient-to-r from-primary/30 via-primary/15 to-accent/20 overflow-hidden border-b border-border/80">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(217,119,6,0.15),rgba(255,255,255,0))]"/>

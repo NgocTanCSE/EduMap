@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import MapMenu, { type MapMenuItem } from "@/components/map/MapMenu";
-import { Search, MapPin, Map as MapIcon, X, Layers, Save, Info, Maximize, Minimize, GraduationCap, Mic, MicOff, Navigation, Home as HomeIcon, } from "lucide-react";
+import { Search, MapPin, Map as MapIcon, X, Layers, Save, Info, Maximize, Minimize, GraduationCap, Mic, MicOff, Navigation, Home as HomeIcon, RefreshCw, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { authService } from "../../src/services/auth.service";
@@ -700,7 +700,12 @@ export default function MapPage() {
         ],
     ];
     if (!user)
-        return null;
+        return (<div className="flex h-dvh items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <RefreshCw className="h-8 w-8 animate-spin"/>
+          <p className="text-sm">Đang tải bản đồ…</p>
+        </div>
+      </div>);
     return (<div className="h-dvh w-full bg-background relative overflow-hidden">
 
       <main className="absolute inset-0 z-base">

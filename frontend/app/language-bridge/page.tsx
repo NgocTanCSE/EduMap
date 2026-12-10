@@ -229,7 +229,12 @@ export default function LanguageBridgePage() {
         URL.revokeObjectURL(url);
     }, [ttsResult, ttsLang]);
     if (!user)
-        return null;
+        return (<div className="flex min-h-dvh items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <RefreshCw className="h-8 w-8 animate-spin"/>
+          <p className="text-sm">Đang kiểm tra đăng nhập…</p>
+        </div>
+      </div>);
     return (<ContentShell>
       <HubTabBar hubId="ai"/>
       <audio ref={audioRef} onEnded={() => setIsPlaying(false)} className="hidden"/>

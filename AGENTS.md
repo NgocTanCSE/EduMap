@@ -5564,3 +5564,15 @@ thường trực. Nhưng BFF có 2 lỗi thật (`app/api/map/pois/route.ts`):
 - Bracket balance: 31 file đã sửa đều cân bằng; `globals.css` braces 107/107.
 - Xoá 7 import `authService` không còn dùng sau khi chuyển sang `useAuth`.
 - Runtime truth = host sau deploy (hydration chỉ tái hiện trên trình duyệt thật).
+
+### 56.7 Blank screen khi chờ auth (phát hiện sau deploy)
+
+`if (!user) return null;` ở `app/language-bridge/page.tsx:231`, `app/map/page.tsx:702`,
+`app/profile/page.tsx:99`: vì `AuthProvider` giờ bắt đầu với `user = null`
+(§56.1), trang render **trắng hoàn toàn** trong lúc chờ effect set user — nhất
+là `/language-bridge` (274 KB HTML nhưng 0 nội dung, đã kiểm trên host).
+Thay bằng khung chờ/đăng nhập:
+- `language-bridge`, `map`: spinner + dòng "Đang kiểm tra đăng nhập…" / "Đang tải bản đồ…".
+- `profile`: "Bạn cần đăng nhập để xem hồ sơ." + nút Đăng nhập.
+Cũng đổi nốt `min-h-screen` → `min-h-dvh` ở `knowledge-graph`, `career/jobs/[id]`
+(admin/auth/error giữ nguyên theo §31).
