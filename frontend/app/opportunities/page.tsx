@@ -59,9 +59,9 @@ export default function OpportunitiesPage() {
       </div>
 
       {loading ? (<div className="flex justify-center py-12"><Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/></div>) : filteredData.length > 0 ? (<div className="card-grid">
-              {filteredData.map(opp => (<div key={opp.id} className="card-surface card-equal group flex flex-col relative">
+              {filteredData.map(opp => (<div key={opp.id} className="card-surface card-equal group relative flex flex-col overflow-hidden p-6">
                       <BookmarkButton targetType="opportunity" targetId={opp.id} size="sm" className="absolute top-3 right-3 z-10"/>
-                      <div className="-mx-6 -mt-6 mb-5 overflow-hidden rounded-t-xl border-b border-border">
+                      <div className="-mx-6 -mt-6 mb-5 overflow-hidden border-b border-border">
                           <Thumb src={opportunityIllustration(opp.category, opp.title)} alt={opp.title} aspect="16/7" className="rounded-none"/>
                       </div>
                       <div className="flex justify-between items-start mb-4">

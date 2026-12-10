@@ -309,21 +309,15 @@ function ClimateGuardianOverlayMap({ result, points }: {
     return (<>
       {heatLayerPoints.length > 0 && (<HeatmapLayer points={heatLayerPoints}/>)}
 
-      {data?.features?.length > 0 ? (<GeoJSON key={`climate-geojson-${data.fetchedAt ?? data.features?.length}`} data={data} pathOptions={{
-                color: "#0ea5e3",
-                weight: 1,
-                opacity: 0.6,
-                fillColor: "#0ea5e3",
-                fillOpacity: 0.12,
-            }} pointToLayer={(feature: any, latlng: L.LatLngExpression) => {
-                const props = feature.properties || {};
-                const score = props.risk_score || 0;
-                return L.circleMarker(latlng, {
-                    radius: 4 + score * 8,
-                    color: riskLabelColor(score),
-                    fillColor: riskLabelColor(score),
-                    fillOpacity: 0.4 + score * 0.3,
-                });
+      {data?.features?.length > 0 ? (<GeoJSON key={`climate-geojson-${data.fetchedAt ?? data.features?.length}`} data={data} style={(feature: any) => {
+                const score = Number(feature?.properties?.risk_score ?? 0);
+                const color = riskLabelColor(score);
+                return {
+                    color,
+                    weight: 0,
+                    fillColor: color,
+                    fillOpacity: 0.3 + Math.min(1, Math.max(0, score)) * 0.4,
+                };
             }} onEachFeature={(feature: any, layer: L.Layer) => {
                 const props = feature.properties || {};
                 const score = props.risk_score_pct ?? (props.risk_score * 100).toFixed(1);
@@ -422,7 +416,7 @@ const ClimateGuardianTool = {
     label: "Bảo vệ khí hậu",
     longLabel: "AI Bảo Vệ Khí Hậu",
     icon: CloudRain,
-    description: "Bản đồ rủi ro lũ lũng + nơi học an toàn.",
+    description: "Bản đồ rủi ro ngập lụt + nơi học an toàn.",
     longDescription: "Kết hợp bản đồ ngập lũ tĩnh + thời tiết (OpenWeatherMap) + độ cao địa hình để đưa ra bản đồ rủi ro và đề xuất nơi học tập an toàn.",
     authRequired: true,
     hideBaseLayers: false,
