@@ -7,7 +7,6 @@ import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
 import { unwrapApiResponse } from "@/src/lib/api-utils";
 import { GeoJSON, Marker, Popup, Tooltip, useMap, } from "react-leaflet";
 import L from "leaflet";
-import HeatmapLayer from "@/components/map/HeatmapLayer";
 import { createPinIcon } from "../PinTheme";
 import type { ToolPanelProps, ToolOverlayProps } from "./types";
 const DEFAULT_CENTER = { lat: 10.9525, lng: 106.8778 };
@@ -137,9 +136,9 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
     const visibleAlts = safeAlts.slice(0, visibleAltCount);
     return (<div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Kết hợp bản đồ ngập lũ tĩnh (dữ liệu lịch sử sông Đồng Nai, Cửu Long,
-        miền Trung) + thời tiết (OpenWeatherMap) + độ cao địa hình để đưa ra
-        bản đồ rủi ro và đề xuất nơi học tập an toàn.
+        Bản đồ tô màu từng ô lưới theo mức rủi ro khí hậu (ngập lụt + địa hình
+        trũng, cộng thêm thời tiết khi có dữ liệu). Chỉ những ô vượt ngưỡng rủi ro
+        trên đất liền trong tỉnh mới được vẽ; bấm vào ô để xem chi tiết.
       </p>
 
       <div className="space-y-3">
@@ -174,12 +173,33 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
 
       {missingElevation && (<div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-xs">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5"/>
-          <span>Chưa lấy được độ cao địa hình (Open-Meteo). Điểm rủi ro chỉ tính ngập và tiếp cận.</span>
+          <span>Chưa lấy được độ cao địa hình (Open-Meteo). Điểm rủi ro chỉ tính ngập lụt.</span>
         </div>)}
+
+      <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/80">
+          Thang màu rủi ro
+        </p>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+          {[
+            { label: "Rất thấp <15%", color: "#22c57e" },
+            { label: "Thấp 15–30%", color: "#38bdf8" },
+            { label: "Trung bình 30–50%", color: "#fb923c" },
+            { label: "Cao 50–75%", color: "#f59e0b" },
+            { label: "Rất cao ≥75%", color: "#ef4444" },
+          ].map((item) => (<span key={item.label} className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: item.color }}/>
+              {item.label}
+            </span>))}
+        </div>
+      </div>
 
       {riskRanking.length === 0 && riskResult && (<div className="flex items-start gap-2 p-3 rounded-lg bg-muted/20 border border-border text-xs text-muted-foreground">
           <Info className="w-4 h-4 shrink-0 mt-0.5"/>
-          <span>Chưa có ô rủi ro nổi bật trong vùng này.</span>
+          <span>
+            Không có ô nào vượt ngưỡng rủi ro đang hiển thị trong vùng này —
+            đây là kết quả tốt, không phải lỗi tải dữ liệu.
+          </span>
         </div>)}
 
       <div className="space-y-1">
@@ -187,13 +207,25 @@ export function ClimateGuardianPanel({ viewport, result, onResult, loading, setL
           <CloudRain className="w-3.5 h-3.5"/>
           <span>Bảng xếp hạng khu vực nguy cơ</span>
         </div>
+        {typeof meta.grid_cells === "number" && (<p className="text-[10px] text-muted-foreground/70">
+            {`Chỉ vẽ ${meta.grid_cells} ô có rủi ro ≥ ${Math.round((meta.min_display_risk ?? 0.2) * 100)}% trên đất liền`}
+            {meta.cells_skipped_low_risk ? ` · ẩn ${meta.cells_skipped_low_risk} ô an toàn` : ""}
+            {meta.cells_skipped_off_land ? ` · bỏ ${meta.cells_skipped_off_land} ô ngoài ranh giới tỉnh` : ""}
+          </p>)}
+        {!meta.has_weather && (<p className="text-[10px] text-muted-foreground/70">
+            Chưa có dữ liệu thời tiết trực tiếp nên điểm rủi ro chỉ tính ngập lụt và địa hình trũng.
+          </p>)}
         {riskRanking.length === 0 ? (<p className="text-[10px] text-muted-foreground/65">Chưa có dữ liệu.</p>) : (<div className="space-y-1">
             {visibleRisk.map((r: any, i: number) => (<div key={`${r.lat}:${r.lng}:${i}`} className="flex items-center gap-2 text-xs">
                 <span className="w-4 text-muted-foreground/60 text-right">{i + 1}.</span>
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: riskLabelColor(r.risk_score) }}/>
-                <div className="flex-1">
-                  <span className="font-medium text-foreground truncate">
+                <div className="flex-1 min-w-0">
+                  <span className="block truncate font-medium text-foreground">
                     {r.area || r.nearest_facility || "Vùng nguy cơ"}
+                  </span>
+                  <span className="block text-[10px] text-muted-foreground/70">
+                    Ngập {Math.round((r.flood_risk || 0) * 100)}%
+                    {r.nearest_facility_km != null ? ` · cách ${Number(r.nearest_facility_km).toFixed(1)} km` : ""}
                   </span>
                 </div>
                 <span className="font-bold" style={{ color: riskLabelColor(r.risk_score) }}>
@@ -258,12 +290,6 @@ function ClimateGuardianOverlayMap({ result, points }: {
     const map = useMap();
     const data = useMemo(() => result || null, [result]);
     const alternatives = useMemo(() => result?.alternatives || null, [result]);
-    const heatPoints = useMemo(() => data?.heat_points || [], [data]);
-    const heatLayerPoints = useMemo(() => heatPoints.map((p: any) => ({
-                lat: Number(p[0]),
-                lng: Number(p[1]),
-                intensity: Number(p[2] || 0),
-            })), [heatPoints]);
     const riskRanking = useMemo(() => data?.risk_ranking || [], [data]);
     const fitPoints = useMemo(() => {
         const pts: {
@@ -307,8 +333,6 @@ function ClimateGuardianOverlayMap({ result, points }: {
     if (!data && !alternatives)
         return null;
     return (<>
-      {heatLayerPoints.length > 0 && (<HeatmapLayer points={heatLayerPoints}/>)}
-
       {data?.features?.length > 0 ? (<GeoJSON key={`climate-geojson-${data.fetchedAt ?? data.features?.length}`} data={data} style={(feature: any) => {
                 const score = Number(feature?.properties?.risk_score ?? 0);
                 const color = riskLabelColor(score);
@@ -316,7 +340,7 @@ function ClimateGuardianOverlayMap({ result, points }: {
                     color,
                     weight: 0,
                     fillColor: color,
-                    fillOpacity: 0.3 + Math.min(1, Math.max(0, score)) * 0.4,
+                    fillOpacity: 0.25 + Math.min(1, Math.max(0, score)) * 0.45,
                 };
             }} onEachFeature={(feature: any, layer: L.Layer) => {
                 const props = feature.properties || {};
@@ -330,8 +354,9 @@ function ClimateGuardianOverlayMap({ result, points }: {
                 <span class="block opacity-80 mt-0.5">
                   Ngập: ${props.flood_risk ? (props.flood_risk * 100).toFixed(0) : 0}% ·
                   Thời tiết: ${props.weather_risk ? (props.weather_risk * 100).toFixed(0) : 0}% ·
-                  Truy cận: ${props.access_risk ? (props.access_risk * 100).toFixed(0) : 0}%
+                  Địa hình: ${props.terrain_risk ? (props.terrain_risk * 100).toFixed(0) : 0}%
                 </span>
+                ${props.access_risk ? `<span class="block opacity-60">Cách cơ sở giáo dục gần nhất: ${props.nearest_facility_km} km</span>` : ""}
                 ${props.elevation_m !== null && props.elevation_m !== undefined ? `<span class="block opacity-60">Độ cao: ${props.elevation_m} m</span>` : ""}
                 ${props.nearest_facility ? `<span class="block opacity-60">Gần nhất: ${props.nearest_facility}</span>` : ""}
               </div>
@@ -369,8 +394,11 @@ function ClimateGuardianOverlayMap({ result, points }: {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[10px] text-muted-foreground/80">
                     <span>Ngập: {formatPct((r.flood_risk || 0) * 100)}</span>
                     <span>Thời tiết: {formatPct((r.weather_risk || 0) * 100)}</span>
-                    <span>Tiếp cận: {formatPct((r.access_risk || 0) * 100)}</span>
+                    <span>Địa hình: {formatPct((r.terrain_risk || 0) * 100)}</span>
                   </div>
+                  {r.nearest_facility_km != null ? (<span className="block text-[10px] text-muted-foreground/70">
+                      Cách cơ sở giáo dục gần nhất: {Number(r.nearest_facility_km).toFixed(1)} km
+                    </span>) : null}
                   {r.elevation_m !== null && r.elevation_m !== undefined && (<span className="block text-[10px] text-muted-foreground/70">
                       Độ cao: {r.elevation_m} m
                     </span>)}
@@ -417,7 +445,7 @@ const ClimateGuardianTool = {
     longLabel: "AI Bảo Vệ Khí Hậu",
     icon: CloudRain,
     description: "Bản đồ rủi ro ngập lụt + nơi học an toàn.",
-    longDescription: "Kết hợp bản đồ ngập lũ tĩnh + thời tiết (OpenWeatherMap) + độ cao địa hình để đưa ra bản đồ rủi ro và đề xuất nơi học tập an toàn.",
+    longDescription: "Tô màu lưới ô ~1 km² theo rủi ro ngập lụt và địa hình trũng trên địa bàn tỉnh, kèm đề xuất nơi học tập an toàn hơn.",
     authRequired: true,
     hideBaseLayers: false,
     defaultCenter: { lat: 10.9525, lng: 106.8778 },

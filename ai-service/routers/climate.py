@@ -149,7 +149,7 @@ async def climate_risk_heatmap(request_data: ClimateRiskRequest):
         min_lng, max_lng = max_lng, min_lng
 
     date_str = request_data.date
-    cache_key = f"risk:{min_lat:.4f}:{max_lat:.4f}:{min_lng:.4f}:{max_lng:.4f}:{date_str or ''}"
+    cache_key = f"risk:v2:{min_lat:.4f}:{max_lat:.4f}:{min_lng:.4f}:{max_lng:.4f}:{date_str or ''}"
 
 
     cached = _cache_get(cache_key)

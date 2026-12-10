@@ -81,9 +81,10 @@ _OWM_DOWN_UNTIL: float = 0.0
 _OM_ELEV_DOWN_UNTIL: float = 0.0
 
 
-FLOOD_WEIGHT = 0.35
-WEATHER_WEIGHT = 0.35
-ACCESS_WEIGHT = 0.30
+FLOOD_WEIGHT = 1.0
+WEATHER_WEIGHT = 1.0
+TERRAIN_WEIGHT = 0.5
+ACCESS_WEIGHT = 0.0
 
 
 
@@ -147,6 +148,7 @@ STATIC_FLOOD_ZONES: List[Dict[str, Any]] = [
 ]
 
 HEATMAP_GRID_DEG = 0.01
+CLIMATE_MIN_DISPLAY_RISK = float(os.getenv("CLIMATE_MIN_DISPLAY_RISK", "0.2"))
 
 
 _CACHE_TTL = 24 * 3600
@@ -209,7 +211,7 @@ def _point_in_polygon(lng: float, lat: float, polygon: List[List[float]]) -> boo
     for i in range(n):
         xi, yi = polygon[i]
         xj, yj = polygon[j]
-        if ((yi > lat) != (xj > lat)) and (
+        if ((yi > lat) != (yj > lat)) and (
             lng < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi
         ):
             inside = not inside
@@ -246,6 +248,19 @@ def _point_to_segment_dist(lat: float, lng: float,
     proj_lng = lng1 + t * dx
     proj_lat = lat1 + t * dy
     return math.sqrt((lat - proj_lat) ** 2 + (lng - proj_lng) ** 2)
+
+
+def _is_off_land(lat: float, lng: float) -> bool:
+    """True when a cell centre falls inside the Đồng Nai bbox but outside the
+    province polygon (sea, rivers, neighbouring provinces). Cells outside the
+    bbox entirely are never requested, so they are kept as-is."""
+    try:
+        from .dongnai_polygon import in_dong_nai_bbox, inside_dong_nai
+    except Exception:
+        return False
+    if not in_dong_nai_bbox(lat, lng):
+        return False
+    return not inside_dong_nai(lng, lat)
 
 
 def _risk_level(score: float) -> str:
@@ -794,7 +809,8 @@ class ClimateGuardianService:
               - risk_ranking: sorted list of highest-risk cells
               - metadata: {method, degraded, reason, ...}
         """
-        cache_key = f"heatmap:{min_lat:.4f}:{max_lat:.4f}:{min_lng:.4f}:{max_lng:.4f}:{date or 'now'}"
+        cache_key = (f"heatmap:v2:{min_lat:.4f}:{max_lat:.4f}:{min_lng:.4f}:"
+                     f"{max_lng:.4f}:{date or 'now'}:{CLIMATE_MIN_DISPLAY_RISK}")
         cached = _cache_get(cache_key)
         if cached:
             return cached
@@ -851,40 +867,52 @@ class ClimateGuardianService:
             for i in range(len(lats) - 1)
             for j in range(len(lngs) - 1)
         ]
-        elevations = _get_elevations_bulk(cell_centers)
+        land_cells: List[Tuple[float, float]] = []
+        skipped_off_land = 0
+        for clat, clng in cell_centers:
+            if _is_off_land(clat, clng):
+                skipped_off_land += 1
+                continue
+            land_cells.append((clat, clng))
+
+        elevations: Dict[str, Optional[float]] = _get_elevations_bulk(land_cells) if land_cells else {}
         if not any(v is not None for v in elevations.values()):
             degraded = True
             reason = (reason + " | " if reason else "") + "Không lấy được độ cao đất (Open-Meteo) — terrain risk = 0, dùng bản đồ ngập tĩnh."
 
+        skipped_low_risk = 0
         max_cell_risk = 0.0
-        for clat, clng in cell_centers:
+        half_lat = (max_lat - min_lat) / n_lat / 2.0
+        half_lng = (max_lng - min_lng) / n_lng / 2.0
+
+        for clat, clng in land_cells:
             f_risk = _flood_risk(clat, clng, month, zones)
             w_risk = _weather_severity(weather_center)
-            a_risk = _access_risk(clat, clng, facilities)
             elev = elevations.get(f"{round(clat, 6)},{round(clng, 6)}")
             t_risk = _terrain_slope_risk(clat, clng, elev)
 
 
-            if t_risk > 0:
-                a_risk = float(min(1.0, a_risk * (1 - t_risk * 0.3) + t_risk * 0.3))
-
-            cell_risk = (
-                FLOOD_WEIGHT * f_risk
-                + WEATHER_WEIGHT * w_risk
-                + ACCESS_WEIGHT * a_risk
-            )
-            cell_risk = float(min(1.0, max(0.0, cell_risk)))
+            hazard = min(1.0, f_risk + TERRAIN_WEIGHT * t_risk)
+            if w_risk > 0:
+                hazard = 1.0 - (1.0 - hazard) * (1.0 - w_risk)
+            cell_risk = float(min(1.0, max(0.0, hazard)))
             if cell_risk > max_cell_risk:
                 max_cell_risk = cell_risk
 
+            if cell_risk < CLIMATE_MIN_DISPLAY_RISK:
+                skipped_low_risk += 1
+                continue
+
+            a_risk = _access_risk(clat, clng, facilities)
 
             ring = [
-                [clng - grid_step / 2, clat - grid_step / 2],
-                [clng + grid_step / 2, clat - grid_step / 2],
-                [clng + grid_step / 2, clat + grid_step / 2],
-                [clng - grid_step / 2, clat + grid_step / 2],
-                [clng - grid_step / 2, clat - grid_step / 2],
+                [clng - half_lng, clat - half_lat],
+                [clng + half_lng, clat - half_lat],
+                [clng + half_lng, clat + half_lat],
+                [clng - half_lng, clat + half_lat],
+                [clng - half_lng, clat - half_lat],
             ]
+            nearest_name, nearest_km = self._nearest_facility(clat, clng, facilities)
             features.append({
                 "type": "Feature",
                 "geometry": {"type": "Polygon", "coordinates": [ring]},
@@ -899,7 +927,8 @@ class ClimateGuardianService:
                     "access_risk": round(a_risk, 3),
                     "terrain_risk": round(t_risk, 3),
                     "elevation_m": round(elev, 1) if elev is not None else None,
-                    "nearest_facility": self._nearest_facility_name(clat, clng, facilities),
+                    "nearest_facility": nearest_name,
+                    "nearest_facility_km": nearest_km,
                 },
             })
 
@@ -921,6 +950,12 @@ class ClimateGuardianService:
                 "risk_score_pct": p["risk_score_pct"],
                 "risk_level": p["risk_level"],
                 "nearest_facility": p["nearest_facility"],
+                "nearest_facility_km": p.get("nearest_facility_km"),
+                "flood_risk": p["flood_risk"],
+                "weather_risk": p["weather_risk"],
+                "terrain_risk": p["terrain_risk"],
+                "access_risk": p["access_risk"],
+                "elevation_m": p.get("elevation_m"),
                 "reason": self._ranking_reason(p),
             })
 
@@ -930,7 +965,9 @@ class ClimateGuardianService:
             "heat_points": heat_points,
             "risk_ranking": risk_ranking,
             "risk_weights": {
+                "formula": "hazard = min(1, flood + 0.5*terrain), cộng gộp thời tiết khi có dữ liệu",
                 "flood_risk": FLOOD_WEIGHT,
+                "terrain_risk": TERRAIN_WEIGHT,
                 "weather_risk": WEATHER_WEIGHT,
                 "access_risk": ACCESS_WEIGHT,
             },
@@ -942,6 +979,9 @@ class ClimateGuardianService:
                 "flood_zones_loaded": len(zones),
                 "features_loaded": len(facilities),
                 "grid_cells": len(features),
+                "min_display_risk": CLIMATE_MIN_DISPLAY_RISK,
+                "cells_skipped_off_land": skipped_off_land,
+                "cells_skipped_low_risk": skipped_low_risk,
                 "date": date or datetime.now().isoformat()[:10],
                 "month": month,
                 "season": _season_from_month(month),
@@ -1067,29 +1107,41 @@ class ClimateGuardianService:
         _cache_set(cache_key, result)
         return result
 
+    def _nearest_facility(self, lat: float, lng: float,
+                           facilities: List[Dict[str, Any]]) -> Tuple[str, Optional[float]]:
+        """Return (name, distance_km) of the nearest educational facility."""
+        if not facilities:
+            return "Không có", None
+        nearest = min(facilities, key=lambda f: _haversine_km(lat, lng, f["lat"], f["lng"]))
+        dist = _haversine_km(lat, lng, nearest["lat"], nearest["lng"])
+        return nearest["name"], round(dist, 1)
+
     def _nearest_facility_name(self, lat: float, lng: float,
                                 facilities: List[Dict[str, Any]]) -> str:
         """Return the name of the nearest educational facility to a point."""
-        if not facilities:
-            return "Không có"
-        nearest = min(facilities, key=lambda f: _haversine_km(lat, lng, f["lat"], f["lng"]))
-        return nearest["name"]
+        return self._nearest_facility(lat, lng, facilities)[0]
 
     def _ranking_reason(self, props: Dict[str, Any]) -> str:
         """Generate a Vietnamese reason string for a risk-ranking entry."""
         f_risk = props.get("flood_risk", 0)
         w_risk = props.get("weather_risk", 0)
+        t_risk = props.get("terrain_risk", 0)
         a_risk = props.get("access_risk", 0)
         parts = []
         if f_risk >= 0.4:
+            parts.append("nằm trong vùng ngập lũ")
+        elif f_risk > 0.05:
             parts.append("gần khu vực ngập lũ")
         if w_risk >= 0.3:
             parts.append("thời tiết cực đoan")
-        if a_risk >= 0.5:
-            parts.append("xa cơ sở giáo dục")
+        if t_risk >= 0.5:
+            parts.append("địa hình trũng thấp")
         if not parts:
             parts.append("kết hợp nhiều yếu tố")
-        return "Rủi ro do " + ", ".join(parts) + "."
+        text = "Rủi ro do " + ", ".join(parts) + "."
+        if a_risk >= 0.5:
+            text += " Cách xa cơ sở giáo dục gần nhất."
+        return text
 
 
 

@@ -5409,3 +5409,87 @@ tên vùng ngập ngay trên thẻ mỗi tuyến.
   phố** (không còn đường thẳng) và thẻ tuyến hiện `Ngập: x%` / `Tắc: y%`.
 - Giao thông chỉ là **ước tính theo giờ** (không có nguồn realtime miễn phí); nếu
   muốn thật cần key TomTom/HERE/Google (trả phí).
+
+## 55. Lưới ô rủi ro khí hậu: sửa typo ray-casting + bỏ ô biển/ô an toàn (2026-12-11)
+
+Chủ repo hỏi "ô vuông để làm gì" kèm ảnh: **toàn bộ vùng Đồng Nai phủ một màu cam
+đều**, ghim đỏ "62%" rải khắp nơi — kể cả trên biển. Nguyên nhân **không phải
+ngưỡng hiển thị** mà là một lỗi chính tả trong ray-casting.
+
+### 55.1 Root cause — `xj` thay vì `yj`
+
+`ai-service/services/climate_guardian.py::_point_in_polygon` dòng 212:
+
+```python
+if ((yi > lat) != (xj > lat)) and ...   # SAI: so kinh độ xj với vĩ độ lat
+```
+
+Phép thử crossing chuẩn phải là `(yi > lat) != (yj > lat)`. Vì so `xj` (kinh độ,
+≈106–107) với `lat` (≈10–11), điều kiện gần như **luôn True** ở mọi cạnh ngang
+và False ở cạnh dọc → mọi điểm nằm **phía đông-bắc** một hình chữ nhật ngập đều
+bị tính "inside".
+
+Đo trên production trước khi sửa: **600/900 ô** có `flood_risk = 0.9` tạo thành
+khối chữ nhật 25×24 (lat 10.83–11.19, lng 106.73–107.19), trong khi điểm cách
+vùng ngập Cần Thơ **103 km** vẫn báo "inside". Sau khi sửa: đúng 21 ô đất liền
+có `flood_risk > 0` (đúng vành đai 3 vùng ngập thật).
+
+Hai implementation khác trong repo (`map.rs::DongNaiBounds::inside_ring`,
+`overpass_seed.py::_point_in_polygon`) đều dùng `yj` đúng — chỉ file ai-service sai.
+
+### 55.2 Hai lỗi thiết kế kéo theo
+
+| # | Vấn đề | Sửa |
+|---|---|---|
+| 1 | `risk_score = 0.35·ngập + 0.35·thời tiết + 0.30·tiếp cận` — "xa trường" tự tạo 30% "rủi ro **khí hậu**" ở rừng trống, nên vùng ngập thật bị chìm trong bảng xếp hạng | `hazard = min(1, ngập + 0.5·địa hình trũng)`, cộng gộp thời tiết khi có dữ liệu (`1-(1-h)(1-w)`). `access_risk` **không** còn vào `risk_score`; nó vẫn dùng cho đề xuất nơi học an toàn và hiển thị dạng "cách cơ sở giáo dục gần nhất: X km" |
+| 2 | Lưới vẽ đủ 900 ô trong bbox chữ nhật, gồm cả **biển, sông, tỉnh bên cạnh** | `ai-service/services/dongnai_polygon.py` (mới, sinh tự động từ `map.rs::DongNaiBounds::RINGS` — 3 vòng, 344 điểm) + `_is_off_land()`; ô trong bbox nhưng ngoài đa giác bị bỏ (`cells_skipped_off_land`) |
+| 3 | Ô vẽ theo `grid_step` (0.01°) trong khi tâm ô cách nhau 0.025–0.04° → ô nhỏ hơn lưới, chừa khe trắng | `half_lat`/`half_lng` = nửa bước lưới thật → ô liền kề khít |
+| 4 | `HeatmapLayer` (leaflet.heat) phủ blob đỏ tròn lên trên choropleth, che mất ô | Bỏ khỏi overlay (vẫn giữ component cho DataHunter/GapPredictor) |
+
+### 55.3 Ngưỡng hiển thị
+
+`CLIMATE_MIN_DISPLAY_RISK` (env, mặc định `0.2`): chỉ ô ≥ ngưỡng được trả trong
+`features`; `metadata` ghi `min_display_risk`, `cells_skipped_off_land`,
+`cells_skipped_low_risk`, `grid_cells` để panel nói rõ "chỉ vẽ N ô rủi ro ≥ X%,
+ẩn M ô an toàn, bỏ K ô ngoài ranh giới".
+
+Kết quả trên dữ liệu thật (4 vùng ngập DB + 3 vùng tĩnh, tháng 12):
+**2 ô** hiển thị (Biên Hòa 45%, Vũng Tàu 30%). Mùa lũ (tháng 7): **9 ô**
+(90% / 65% / 57% / 56% / 37% / 35% / 30% / 26% / 26%). Trước đây: 900 ô cam đều.
+
+### 55.4 Cache
+
+Cache key thêm version `v2` ở cả `climate_guardian.get_risk_heatmap`
+(`heatmap:v2:…`) và `routers/climate.py` (`risk:v2:…`). Nếu không, kết quả sai
+(600 ô `flood=0.9`) nằm sẵn trong cache 24 h và **sửa code xong vẫn thấy ô cam**
+cho tới khi container restart.
+
+### 55.5 FE (`ClimateGuardianTool.tsx`)
+
+- Bỏ `HeatmapLayer` + import + `heatLayerPoints` (unused).
+- Chú giải **"Thang màu rủi ro"** 5 bậc (rất thấp <15% → rất cao ≥75%) cùng màu
+  với `riskLabelColor` dùng cho ô.
+- Dòng mô tả mới: tô màu theo ô lưới, chỉ ô vượt ngưỡng trên đất liền trong tỉnh.
+- Dòng phụ khi `!metadata.has_weather`: "Chưa có dữ liệu thời tiết trực tiếp nên
+  điểm rủi ro chỉ tính ngập lụt và địa hình trũng." (đúng thực trạng: `OWM_API_KEY`
+  chưa set trên Render).
+- Rank card + popup ô: nhãn sai chính tả "Truy cập"→"Địa hình", hiện khoảng cách
+  thật `nearest_facility_km` (backend trả thêm field) thay vì suy ra từ `access_risk`
+  (bị chặn ở 10 km nên luôn hiện sai).
+- Empty state đổi thành "Không có ô nào vượt ngưỡng rủi ro đang hiển thị trong
+  vùng này — đây là kết quả tốt, không phải lỗi tải dữ liệu."
+- `fillOpacity` 0.25 + 0.45·score để tách bậc màu rõ hơn.
+
+### 55.6 Kiểm chứng (local, không runtime)
+
+- `py_compile` OK (3 file Python).
+- Unit-logic trên dữ liệu production thật: 600 ô `flood=0.9` → 21 ô đất liền có
+  ngập; điểm Cần Thơ cách 103 km giờ trả `0.0`; BH tâm tháng 7 = 0.9, tháng 12 = 0.45.
+- Bbox Hà Nội / Cần Thơ / Vũng Tàu vẫn chạy (không crash khi không có vùng ngập).
+- Bỏ 381 ô ngoài ranh giới, 0 ô biển còn lại trong `features`.
+- `tsc --noEmit` toàn bộ 406 file: **413 lỗi trước = 413 lỗi sau** (không có lỗi
+  type thật nào trong `ClimateGuardianTool.tsx`, chỉ TS2307 do thiếu `node_modules`
+  local).
+- Grep gate: 0 site còn typo `(yi > lat) != (xj > lat)` trong repo.
+- Chưa verify được `Open-Meteo` trên host (Render free tier không ra được) → terrain
+  risk = 0 và `degraded: true` là trạng thái thật, không phải bug.
