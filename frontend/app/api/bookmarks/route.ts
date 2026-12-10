@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getBackendUrl } from '@/src/lib/api-config';
 import { unwrapApiResponse } from '@/src/lib/api-utils';
 
-// GET /api/bookmarks -- danh sách mục đã lưu (title join theo loại)
 export async function GET(req: NextRequest) {
     const authHeader = req.headers.get('Authorization');
     const headers: Record<string, string> = {
@@ -26,7 +25,6 @@ export async function GET(req: NextRequest) {
     }
 }
 
-// POST /api/bookmarks -- toggle giữ/bỏ một mục (bookmarked: true/false)
 export async function POST(req: NextRequest) {
     const body = await req.json();
     const authHeader = req.headers.get('Authorization');

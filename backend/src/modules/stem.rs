@@ -1,18 +1,3 @@
-//! STEM module — `/api/stem/*`: phòng lab STEM, tìm lab gần nhất (PostGIS),
-//! đăng ký lab mới và đặt lịch mượn thiết bị.
-//!
-//! Mirrors `backend/src/modules/stem/stem.controller.ts` + `stem.service.ts`.
-//! Endpoint đọc là public; `POST /stem/labs`, `POST /stem/labs/:id/book` và
-//! các endpoint `bookings/*` tự kiểm JWT.
-//!
-//! - `location_point` là `GEOGRAPHY(POINT)` → dùng `ST_DWithin`/`ST_MakePoint`
-//!   như trong `map.rs`.
-//! - Lịch mượn thiết bị ghi thật vào bảng `stem_lab_bookings` (migration
-//!   `add_stem_lab_bookings.sql`). Trước đây lịch chỉ giữ trong bộ nhớ nên
-//!   container restart là mất sạch và người dùng không xem lại được.
-//! - Chống trùng theo `lab + equipment_name + khung giờ` (mọi người dùng),
-//!   không còn giới hạn trong cùng một người dùng.
-
 use crate::common::auth::{ensure_admin, authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -21,10 +6,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct NearbyQuery {
@@ -48,10 +29,6 @@ pub struct RegisterLab {
     pub longitude: Option<f64>,
 }
 
-/// Body của `POST /api/stem/labs/:id/book`.
-///
-/// FE gửi camelCase (`equipmentName`, `startTime`, `endTime`); alias nhận thêm
-/// snake_case để client khác (script, curl) không bị 422.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookLab {
@@ -68,10 +45,6 @@ pub struct BookLab {
 pub struct BookingStatusForm {
     pub status: String,
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_LABS: &str = r#"
 SELECT id, name, school_id, CAST(location_point AS TEXT) AS location_point,
@@ -109,8 +82,6 @@ SELECT id, name, school_id, CAST(location_point AS TEXT) AS location_point,
 FROM stem_labs WHERE id::text = $1
 "#;
 
-/// Chống trùng thật: bất kỳ lịch nào (của bất kỳ người dùng) cho cùng lab +
-/// cùng thiết bị đang chồng khung giờ và chưa bị huỷ.
 const DB_BOOKING_OVERLAP: &str = r#"
 SELECT 1 FROM stem_lab_bookings
 WHERE lab_id::text = $1
@@ -171,17 +142,12 @@ RETURNING id, lab_id, user_id, equipment_name,
           CAST(updated_at AS TEXT) AS updated_at
 "#;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 fn equipment_value(equip: Option<Vec<String>>) -> Value {
     equip.map(|v| serde_json::Value::Array(
         v.into_iter().map(|s| serde_json::Value::String(s)).collect()
     )).unwrap_or(serde_json::Value::Array(Vec::new()))
 }
 
-/// Parse một mốc thời gian ISO-8601 (`2026-12-08T09:00:00.000Z`) thành UTC.
 fn parse_ts(s: &str) -> Result<chrono::DateTime<chrono::Utc>, AppError> {
     let v = s.trim();
     chrono::DateTime::parse_from_rfc3339(v)
@@ -204,7 +170,6 @@ fn parse_ts(s: &str) -> Result<chrono::DateTime<chrono::Utc>, AppError> {
         })
 }
 
-/// Mã ngắn dễ đọc từ UUID: 8 ký tự hex đầu, in hoa.
 fn receipt_code(id: &str) -> String {
     let short: String = id
         .chars()
@@ -215,7 +180,6 @@ fn receipt_code(id: &str) -> String {
     format!("STEM-{short}")
 }
 
-/// Một dòng `stem_lab_bookings` (kèm tên lab) → JSON.
 fn booking_to_json(row: &sqlx::postgres::PgRow) -> Value {
     let id = crate::db::text(&row, "id");
     let code = receipt_code(&id);
@@ -238,14 +202,8 @@ fn booking_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-/// Trạng thái hợp lệ của một lịch đặt thiết bị.
 const BOOKING_STATUSES: [&str; 4] = ["pending", "confirmed", "completed", "cancelled"];
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/stem` — thông tin tổng quan module.
 pub async fn get_module_info() -> Result<Json<ApiResponse<Value>>, AppError> {
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "module": "stem",
@@ -261,7 +219,6 @@ pub async fn get_module_info() -> Result<Json<ApiResponse<Value>>, AppError> {
     }))))
 }
 
-/// `GET /api/stem/labs` — danh sách phòng lab STEM.
 pub async fn get_labs(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_LABS)
         .fetch_all(pool.db())
@@ -272,7 +229,6 @@ pub async fn get_labs(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Val
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `GET /api/stem/labs/nearby?lat=&lng=&radius=` — tìm lab gần nhất qua PostGIS.
 pub async fn get_nearby(
     State(pool): State<DbPool>,
     Query(q): Query<NearbyQuery>,
@@ -306,7 +262,6 @@ pub async fn get_nearby(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `POST /api/stem/labs` — đăng ký phòng lab mới.
 pub async fn register_lab(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -347,8 +302,6 @@ RETURNING id
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id") }))))
 }
 
-/// `POST /api/stem/labs/:id/book` — đặt lịch mượn thiết bị, ghi vào DB và
-/// chống trùng trên toàn bộ lịch (mọi người dùng) cho cùng lab + thiết bị.
 pub async fn book_lab(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -437,7 +390,6 @@ pub async fn book_lab(
     Ok(Json(ApiResponse::ok(value)))
 }
 
-/// `GET /api/stem/bookings/me` — lịch đặt thiết bị của người dùng hiện tại.
 pub async fn get_my_bookings(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -457,8 +409,6 @@ pub async fn get_my_bookings(
     }))))
 }
 
-/// `PATCH /api/stem/bookings/:id/status` — đổi trạng thái lịch đặt (người đặt
-/// hoặc admin/moderator).
 pub async fn update_booking_status(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

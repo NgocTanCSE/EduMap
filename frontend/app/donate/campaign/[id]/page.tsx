@@ -27,7 +27,7 @@ export default function DonationDetailPage({ params }: {
         campaignTitle: string;
     } | null>(null);
     const isLoggedIn = authService.isLoggedIn();
-    // Nút "Chia sẻ" trước đây là nút chết: dùng Web Share API, fallback copy link.
+
     const shareCampaign = async () => {
         const url = typeof window === "undefined" ? "" : window.location.href;
         const title = campaign?.title || "Chiến dịch quyên góp EduMap";
@@ -40,7 +40,7 @@ export default function DonationDetailPage({ params }: {
             toast.success("Đã sao chép liên kết chiến dịch.");
         }
         catch {
-            // Huỷ hộp chia sẻ không phải lỗi.
+
         }
     };
     useEffect(() => {
@@ -194,7 +194,6 @@ export default function DonationDetailPage({ params }: {
           </Card>
         </div>
 
-        
         <div className="space-y-6">
           {receipt && (
           <div className="space-y-6 rounded-xl border border-border bg-card p-6">

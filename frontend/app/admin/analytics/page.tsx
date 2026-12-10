@@ -39,8 +39,7 @@ async function fetchAnalytics(): Promise<Analytics> {
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
     if (res.status === 202) {
-        // Auto-scheduler còn đang tính — chưa phải lỗi. Trả object rỗng để trang
-        // hiển thị trạng thái "đang tính" thay vì nuốt lỗi 202.
+
         return { content: {}, provenance: {}, categories: [], roles: [], daily: [] } as Analytics;
     }
     const data = await res.json().catch(() => null);

@@ -1,5 +1,7 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
+import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
 import { Trophy, Medal, Crown, Users, Loader2 } from 'lucide-react';
 import { gamificationService, LeaderboardUser, UserProgress } from '../../src/services/gamification.service';
@@ -62,20 +64,9 @@ export default function LeaderboardPage() {
     }
     const topThree = users.slice(0, 3);
     const others = users.slice(3);
-    return (<div className="min-h-dvh bg-background text-foreground w-full px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    return (<ContentShell>
       <HubTabBar hubId="community"/>
-      <div className="w-full mx-auto space-y-12">
-
-        <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-widest">
-            <Trophy className="w-4 h-4"/> Bảng xếp hạng EduMap
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight">Vinh danh những nỗ lực</h1>
-          <p className="text-muted-foreground/60 max-w-2xl mx-auto">
-            Càng học tập, quyên góp và tham gia hoạt động cộng đồng, thứ hạng của bạn càng cao.
-            Hãy cùng nhau xây dựng cộng đồng học tập tích cực!
-          </p>
-        </div>
+      <SectionHeader title="Bảng xếp hạng" subtitle="Càng học tập, quyên góp và tham gia hoạt động cộng đồng, thứ hạng của bạn càng cao." icon={Trophy}/>
 
         {progress && currentUser && (<div className="rounded-[22px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel flex flex-col md:flex-row items-center gap-8">
             <div className="relative">
@@ -119,9 +110,8 @@ export default function LeaderboardPage() {
             </div>
           </div>)}
 
-        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-end w-full mx-auto pt-12">
-            
+
             {topThree[1] && (<div className="order-2 md:order-1 space-y-4 text-center pb-8">
                     <div className="relative inline-block">
                         <div className="w-24 h-24 rounded-full border-4 border-muted-foreground/30 overflow-hidden bg-card">
@@ -138,7 +128,6 @@ export default function LeaderboardPage() {
                     </div>
                 </div>)}
 
-            
             {topThree[0] && (<div className="order-1 md:order-2 space-y-6 text-center">
                     <div className="relative inline-block">
                         <div className="w-32 h-32 rounded-full border-4 border-primary overflow-hidden bg-card shadow-lg">
@@ -155,7 +144,6 @@ export default function LeaderboardPage() {
                     </div>
                 </div>)}
 
-            
             {topThree[2] && (<div className="order-3 space-y-4 text-center pb-4">
                     <div className="relative inline-block">
                         <div className="w-20 h-20 rounded-full border-4 border-warning overflow-hidden bg-card">
@@ -173,7 +161,6 @@ export default function LeaderboardPage() {
                 </div>)}
         </div>
 
-        
         <div className="rounded-[22px] border border-border/80 bg-card overflow-hidden shadow-orvel w-full mx-auto">
             <div className="p-6 border-b border-border flex justify-between items-center bg-card/20">
                 <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/60">Bảng xếp hạng chi tiết</span>
@@ -203,14 +190,12 @@ export default function LeaderboardPage() {
                         </div>
                     </div>))}
             </div>)}
-            {/* Bảng chi tiết cắt theo `page` nhưng chưa render Pagination → hạng 14+
-                không truy cập được (import là dead code). */}
+            {}
             {others.length > pageSize && (<div className="px-4 pb-4">
                 <Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(others.length / pageSize))} onPageChange={setPage} totalItems={others.length} pageSize={pageSize}/>
               </div>)}
         </div>
 
-        
         {progress && currentUser && users.length > 0 && (<div className="mb-4 text-center">
                 <p className="text-xs text-muted-foreground/60">
                     {users.findIndex(u => u.id === currentUser?.id) < 0 && (progress.rank !== undefined && progress.total_users !== undefined ? (<>
@@ -223,6 +208,5 @@ export default function LeaderboardPage() {
                 </p>
             </div>)}
 
-      </div>
-    </div>);
+    </ContentShell>);
 }

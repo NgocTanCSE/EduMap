@@ -16,9 +16,7 @@ export interface QuickDockProps {
 export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
     const pathname = usePathname() || "";
     const { user, isLoggedIn, loading: authLoading, logout } = useAuth();
-    // Trước đây dock tự thu gọn mỗi khi vào `/map` (§29) → thanh điều hướng
-    // "biến mất" ở bản đồ, chỉ còn một nút tròn. Chỉ thu gọn trên mobile (do
-    // `matchMedia` bên dưới quyết định); desktop luôn hiện đầy đủ.
+
     const [collapsed, setCollapsed] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [showScrollTop, setShowScrollTop] = useState(false);
@@ -36,8 +34,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         return () => mq.removeEventListener("change", apply);
     }, []);
     useEffect(() => {
-        // Đổi trang thì thu gọn dock (gọn gàng khi chuyển hub), nhưng **không**
-        // tự thu gọn chỉ vì đang ở `/map` — người dùng muốn thấy thanh nav.
+
         if (isMobile)
             setCollapsed(true);
     }, [pathname, isMobile]);
@@ -54,8 +51,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
     if (collapsed) {
-        // FAB thu gọn luôn ở góc dưới-trái (giống /map) trên mọi trang — trước đây
-        // trang thường đặt ở góc phải nên mỗi trang một kiểu.
+
         return (<div className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] left-5 z-dock transition-all duration-300 md:bottom-5", className)}>
         <button onClick={() => setCollapsed(false)} className="flex h-11 w-11 items-center justify-center rounded-full border border-border/80 bg-card/90 text-primary shadow-pop backdrop-blur-xl transition-all duration-200 hover:scale-105 hover:bg-card" title="Mở thanh điều hướng" aria-label="Mở thanh điều hướng">
           <SlidersHorizontal className="h-5 w-5"/>
@@ -135,16 +131,10 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         </div>
       </div>);
     }
-    // Căn giữa trên mọi trang. Trên `/map` panel chiếm bên phải nên tâm được
-    // dịch sang trái theo đúng bề rộng panel (`--edumap-map-panel-w`) — dock vẫn
-    // giữa vùng trống, không đè panel nhưng cũng không bám mép trái nữa.
     return (<div className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] md:bottom-5 z-dock flex -translate-x-1/2 items-center gap-2 transition-all duration-300", className)} style={{
             left: "calc((100vw - var(--edumap-map-panel-w, 0px)) / 2)",
             maxWidth: "calc(100vw - var(--edumap-map-panel-w, 0px) - 1.5rem)",
         }}>
-      {/* Không `overflow-x-auto`: icon phóng to khi hover (magnification) bị cắt
-          mất một nửa ở mép phải (ảnh chủ repo 2026-12-09). Mobile đã có nhánh
-          popover riêng nên desktop không cần cuộn ngang. */}
       <Dock className="shadow-pop border border-border/80 bg-card/90 backdrop-blur-xl">
         <DockIcon>
           <AnimatedThemeToggler size="sm" className="border-0 bg-transparent shadow-none hover:bg-secondary/80"/>

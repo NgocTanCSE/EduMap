@@ -183,7 +183,6 @@ export default function IntlPage() {
         </button>
       </div>
 
-      
         {activeTab === 'programs' && (<div className="space-y-6 animate-in fade-in duration-300">
                 <SearchInput value={programSearch} onChange={(value) => {
             setProgramSearch(value);

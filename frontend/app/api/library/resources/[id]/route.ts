@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, { params }: {
         return NextResponse.json({ message: 'Lỗi kết nối tới thư viện' }, { status: 500 });
     }
 }
-/** `DELETE /api/library/resources/{id}` — proxy xoá học liệu (staff hoặc tác giả). */
+
 export async function DELETE(req: NextRequest, { params }: {
     params: {
         id: string;

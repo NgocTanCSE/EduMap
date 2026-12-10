@@ -1,11 +1,3 @@
-/**
- * Nhãn tiếng Việt cho các mã enum trả về từ DB/API.
- *
- * Trước đây nhiều trang render thẳng `opp.category`, `item.type`, `path.status`…
- * nên người dùng đọc được mã thô (`scholarship`, `open`, `upcoming`) hoặc mã kỹ
- * thuật nội bộ. Mọi trang nên đi qua đây thay vì in mã ra UI (§8 copy tiếng Việt).
- */
-
 const OPPORTUNITY_TYPE_LABELS: Record<string, string> = {
     scholarship: "Học bổng",
     internship: "Thực tập",
@@ -88,7 +80,6 @@ const GRAPH_NODE_LABELS: Record<string, string> = {
     program: "Chương trình",
 };
 
-/** Tra nhãn theo bảng; không tìm thấy thì trả nguyên giá trị (không bịa). */
 function lookup(table: Record<string, string>, code?: string | null): string {
     const key = (code || "").trim().toLowerCase();
     if (!key)

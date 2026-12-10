@@ -22,13 +22,6 @@ export interface Opportunity {
     status?: string | null;
 }
 
-/**
- * Backend trả `type` / `isTeamFindingOpen` / `createdAt` / `fieldTags`, nhưng
- * interface và mọi trang đọc `category` / `is_team_finding_open` / `created_at`
- * / `tags`. Không chuẩn hoá thì danh sách Cơ hội hiện category rỗng, badge tìm
- * đồng đội không bao giờ hiện, và bộ lọc gửi nhãn tiếng Việt ("Cuộc thi") so với
- * giá trị DB (`competition`) nên luôn trả 0 dòng — chỉ một nguồn duy nhất ở đây.
- */
 function normalizeOpportunity(raw: any): Opportunity {
     const tags = raw?.tags ?? raw?.fieldTags ?? raw?.field_tags;
     return {

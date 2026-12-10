@@ -151,20 +151,19 @@ class ImpactMatchService {
         const qs = refresh ? '?refresh=true' : '';
         return this.fetchWithAuth(`${API_BASE_URL}/rankings/cached${qs}`);
     }
-    /** `PATCH /api/impact-match/needs/{id}/status` — đổi trạng thái vòng đời. */
+
     async updateNeedStatus(id: string, status: NeedLifecycleStatus): Promise<any> {
         return this.fetchWithAuth(`${API_BASE_URL}/needs/${id}/status`, {
             method: 'PATCH',
             body: JSON.stringify({ status }),
         });
     }
-    /** `DELETE /api/impact-match/needs/{id}` — xoá mềm nhu cầu (người tạo hoặc staff). */
+
     async deleteNeed(id: string): Promise<any> {
         return this.fetchWithAuth(`${API_BASE_URL}/needs/${id}`, { method: 'DELETE' });
     }
 }
 
-/** Vòng đời một nhu cầu tài trợ (mirrors Rust `update_need_status`). */
 export type NeedLifecycleStatus = 'open' | 'matched' | 'funded' | 'closed';
 export interface CreateSponsorNeedPayload {
     title: string;

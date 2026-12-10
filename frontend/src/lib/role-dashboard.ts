@@ -24,6 +24,12 @@ export type RolePanel = {
     hrefLabel: string;
 };
 
+export type RoleQuickAction = {
+    label: string;
+    href: string;
+    icon: RoleStatIcon;
+};
+
 export type RoleDashboardConfig = {
     role: string;
     title: string;
@@ -32,6 +38,7 @@ export type RoleDashboardConfig = {
     secondaryCta?: { label: string; href: string };
     stats: RoleStat[];
     panels: RolePanel[];
+    quickActions?: RoleQuickAction[];
 };
 
 export type RoleDashboardUser = {
@@ -96,6 +103,11 @@ const TEACHER: RoleDashboardConfig = {
     subtitle: "Quản lý học liệu, buổi mentoring và học viên của bạn.",
     primaryCta: { label: "Tạo tài liệu", href: "/library" },
     secondaryCta: { label: "Lịch mentoring", href: "/mentor" },
+    quickActions: [
+        { label: "Đăng học liệu", href: "/teacher?tab=materials", icon: "book" },
+        { label: "Lịch mentoring", href: "/teacher?tab=mentoring", icon: "calendar" },
+        { label: "Xem hồ sơ công khai", href: "/mentor", icon: "users" },
+    ],
     stats: [
         { key: "materials", label: "Tài liệu đã tạo", subtext: "Học liệu trong thư viện", icon: "book" },
         { key: "mentoring_sessions", label: "Buổi mentoring", subtext: "Lịch hẹn đã đặt", icon: "calendar" },
@@ -128,6 +140,11 @@ const SCHOOL: RoleDashboardConfig = {
     subtitle: "Theo dõi học bổng, sự kiện và dữ liệu tuyển sinh.",
     primaryCta: { label: "Quản lý học bổng", href: "/scholarships" },
     secondaryCta: { label: "Sự kiện", href: "/events" },
+    quickActions: [
+        { label: "Tạo học bổng", href: "/school?tab=scholarships", icon: "award" },
+        { label: "Tạo sự kiện", href: "/school?tab=events", icon: "calendar" },
+        { label: "Trang học bổng công khai", href: "/scholarships", icon: "book" },
+    ],
     stats: [
         { key: "scholarships", label: "Học bổng đang mở", subtext: "Học bổng trong hệ thống", icon: "award" },
         { key: "events", label: "Sự kiện", subtext: "Sự kiện đã đăng", icon: "calendar" },
@@ -160,6 +177,11 @@ const SPONSOR: RoleDashboardConfig = {
     subtitle: "Kết nối nhu cầu với nguồn lực và theo dõi tác động.",
     primaryCta: { label: "ImpactMatch", href: "/impact-match" },
     secondaryCta: { label: "Chiến dịch", href: "/map?tool=donate" },
+    quickActions: [
+        { label: "Đăng nhu cầu", href: "/sponsor", icon: "heart" },
+        { label: "Ghép nối AI", href: "/impact-match", icon: "sparkles" },
+        { label: "Chiến dịch quyên góp", href: "/donate", icon: "award" },
+    ],
     stats: [
         { key: "needs", label: "Nhu cầu tài trợ", subtext: "Nhu cầu đang mở", icon: "heart" },
         { key: "matches", label: "Đã ghép đối tác", subtext: "Cặp ghép từ AI", icon: "users" },
@@ -192,6 +214,11 @@ const MODERATOR: RoleDashboardConfig = {
     subtitle: "Duyệt nội dung và xử lý báo cáo cộng đồng.",
     primaryCta: { label: "Duyệt nội dung", href: "/admin/dashboard" },
     secondaryCta: { label: "Cộng đồng", href: "/community" },
+    quickActions: [
+        { label: "Duyệt nội dung", href: "/admin/content", icon: "shield" },
+        { label: "Quản lý người dùng", href: "/admin/users", icon: "users" },
+        { label: "Cộng đồng", href: "/community", icon: "map" },
+    ],
     stats: [
         { key: "pending", label: "Nội dung chờ duyệt", subtext: "Sự kiện, chiến dịch, học bổng", icon: "shield" },
         { key: "reports", label: "Báo cáo", subtext: "Nhật ký hoạt động hệ thống", icon: "shield" },
@@ -224,6 +251,11 @@ const ADMIN: RoleDashboardConfig = {
     subtitle: "Toàn cảnh hệ thống và quản lý người dùng.",
     primaryCta: { label: "Quản trị hệ thống", href: "/admin/dashboard" },
     secondaryCta: { label: "Người dùng", href: "/admin/users" },
+    quickActions: [
+        { label: "Người dùng", href: "/admin/users", icon: "users" },
+        { label: "Thống kê", href: "/admin/analytics", icon: "book" },
+        { label: "Duyệt nội dung", href: "/admin/content", icon: "shield" },
+    ],
     stats: [
         { key: "users", label: "Người dùng", subtext: "Tài khoản trong hệ thống", icon: "users" },
         { key: "events", label: "Sự kiện", subtext: "Sự kiện sắp diễn ra", icon: "calendar" },

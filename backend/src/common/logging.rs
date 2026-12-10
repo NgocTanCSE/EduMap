@@ -1,8 +1,3 @@
-//! Logging initialisation — JSON output for structured production logs.
-//!
-//! Mirrors the previous NestJS logging setup (`logging.interceptor.ts` +
-//! `request-logging.middleware.ts`); request-level tracing is now handled by
-//! the axum `tracing` layer in `router.rs`.
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 pub fn init_logging() {

@@ -1,4 +1,3 @@
-/* App-shell routes: dashboard, admin, notifications, bookmarks, gamification, analytics, AI chat. */
 import {
     byNewest,
     fail,
@@ -108,7 +107,7 @@ function analyticsTrendPayload() {
 }
 
 export const appRoutes: MockRoute[] = [
-    /* ---------------------------------- dashboard -------------------------------- */
+
     {
         method: 'GET',
         path: '/api/dashboard/overview',
@@ -175,7 +174,6 @@ export const appRoutes: MockRoute[] = [
         },
     },
 
-    /* --------------------------------- notifications ----------------------------- */
     {
         method: 'GET',
         path: '/api/notifications',
@@ -198,7 +196,6 @@ export const appRoutes: MockRoute[] = [
         },
     },
 
-    /* ---------------------------------- bookmarks -------------------------------- */
     {
         method: 'GET',
         path: '/api/bookmarks',
@@ -237,7 +234,6 @@ export const appRoutes: MockRoute[] = [
         },
     },
 
-    /* -------------------------------- gamification ------------------------------- */
     {
         method: 'GET',
         path: '/api/gamification/leaderboard',
@@ -313,7 +309,6 @@ export const appRoutes: MockRoute[] = [
         handler: (ctx) => ok({ userId: ctx.params.userId, points: 1240, level: 7, next_level_points: 1600, progress_percent: 78, points_needed: 360, achievements: ['first_login'] }),
     },
 
-    /* ---------------------------------- analytics -------------------------------- */
     {
         method: 'POST',
         path: '/api/analytics/track',
@@ -349,7 +344,6 @@ export const appRoutes: MockRoute[] = [
         handler: () => ok(analyticsTrendPayload()),
     },
 
-    /* ------------------------------------- AI ------------------------------------ */
     {
         method: 'GET',
         path: '/api/ai/history',
@@ -430,7 +424,6 @@ export const appRoutes: MockRoute[] = [
         handler: (ctx) => ok({ summary: buildResourceSummary(String(ctx.body?.title || ctx.body?.text || 'Tài liệu EduMap')), degraded: false }),
     },
 
-    /* --------------------------------- offline tutor ----------------------------- */
     {
         method: 'GET',
         path: '/api/offline/tutor/status',
@@ -470,7 +463,6 @@ export const appRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------------ admin ---------------------------------- */
     {
         method: 'GET',
         path: '/api/admin/users',

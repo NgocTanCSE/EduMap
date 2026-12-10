@@ -1,19 +1,3 @@
-//! Offline Tutor module — `/api/offline/*`: Edge AI Tutor (F-06: offline
-//! LLM, không kết nối internet bắt buộc) — proxy vào FastAPI ai-service,
-//! graceful fallback mẫu khi ai-service không phản hồi (đúng như old
-//! backend `OfflineTutorService._gracefulFallback`).
-//!
-//! Routing table (public — old controller `@Public()`):
-//!
-//! ```text
-//! POST /api/offline/tutor  -> public, proxy + template fallback
-//! GET  /api/offline/status -> public, status proxy + backend-fallback
-//! ```
-//!
-//! Mirrors `backend/src/modules/offline-tutor/offline-tutor.controller.ts`
-//! + `offline-tutor.service.ts`. Ai-service (local model đã xóa) luôn
-//! trả lại `degraded` nên backend luôn có câu trả lời.
-
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::modules::proxy;
@@ -24,11 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// Body của `POST /api/offline/tutor` (đối tượng yêu cầu).
 #[derive(Debug, Deserialize)]
 pub struct TutorForm {
     action: String,
@@ -43,13 +22,6 @@ pub struct TutorForm {
     progression: Option<Value>,
 }
 
-
-
-// ---------------------------------------------------------------------------
-// Fallback templates ( مطابق old `_gracefulFallback`)
-// ---------------------------------------------------------------------------
-
-/// Cảm ứng giải thích (action='explain').
 fn explain(topic: &str) -> Value {
     let text = format!(
         "**{}** là một khái niệm quan trọng trong chương trình học. ",
@@ -66,7 +38,6 @@ fn explain(topic: &str) -> Value {
     })
 }
 
-/// Câu hỏi luyện tập (action='practice').
 fn practice(payload: &TutorForm) -> Value {
     let num = payload.num_questions.unwrap_or(3).max(1).min(5);
     let mut questions = Vec::new();
@@ -88,7 +59,6 @@ fn practice(payload: &TutorForm) -> Value {
     })
 }
 
-/// Đề xuất (action='suggest').
 fn suggest(payload: &TutorForm) -> Value {
     let prog = payload.progression.as_ref().unwrap_or(&Value::Null).clone();
     let weak = prog.get("weak_areas").and_then(|a| a.as_array()).and_then(|a| a.first()).unwrap_or(&Value::Null);
@@ -106,7 +76,6 @@ fn suggest(payload: &TutorForm) -> Value {
     })
 }
 
-/// Fallback mẫu — hành động chưa hỗ trợ.
 fn unknown() -> Value {
     serde_json::json!({
         "action": "unknown",
@@ -118,13 +87,6 @@ fn unknown() -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/offline/tutor` — Edge AI Tutor: proxy vào ai-service
-/// (`POST /api/offline/tutor`), graceful fallback mẫu khi ai-service
-/// không phản hồi (false không 500/503).
 pub async fn tutor(
     State(pool): State<DbPool>,
     Json(form): Json<TutorForm>,
@@ -152,7 +114,7 @@ pub async fn tutor(
         Ok(data) => Ok(Json(ApiResponse::ok(data))),
         Err(e) => {
             tracing::warn!("Offline tutor proxy failed: {e}");
-            // graceful fallback mẫu (explain / practice / suggest).
+
             let fallback = match form.action.as_str() {
                 "explain" => explain(&form.topic),
                 "practice" => practice(&form),
@@ -165,10 +127,6 @@ pub async fn tutor(
     }
 }
 
-/// `GET /api/offline/status` — Edge AI Tutor status.
-///
-/// Proxy vào ai-service (`POST /api/offline/status`); khi ai-service
-/// không phản hồi, trả về backend-fallback (model chưa được tải).
 pub async fn status(
     State(pool): State<DbPool>,
     Query(_query): Query<serde::de::IgnoredAny>,
@@ -179,7 +137,7 @@ pub async fn status(
         Ok(data) => Ok(Json(ApiResponse::ok(data))),
         Err(e) => {
             tracing::warn!("Offline tutor status proxy failed: {e}");
-            // Backend fallback (model chưa được tải trên ai-service).
+
             Ok(Json(ApiResponse::ok(serde_json::json!({
                 "model_loaded": false,
                 "model_failed": true,

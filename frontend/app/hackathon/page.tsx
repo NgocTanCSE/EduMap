@@ -44,7 +44,7 @@ export default function HackathonListPage() {
             return hackathons;
         return hackathons.filter((h) => `${h.title} ${h.description || ""}`.toLowerCase().includes(needle));
     }, [hackathons, searchTerm]);
-    // Đổi từ khoá khi đang ở trang 3 mà kết quả chỉ còn 1 trang → bảng trắng.
+
     useEffect(() => {
         setPage(1);
     }, [searchTerm]);

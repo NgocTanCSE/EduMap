@@ -1,22 +1,3 @@
-//! Summer module — `/api/summer/*`: chiến dịch "Mùa hè xanh" (create/list +
-//! đăng ký + báo cáo hoạt động hằng ngày + phê duyệt TNV).
-//!
-//! Routing table (áp dụng `Router::layer(AuthLayer)` trong `router.rs`; các
-//! endpoint đọc là public, các handler write tự xác thực và admin/mod được
-//! kiểm tra `ensure_admin`):
-//!
-//! ```text
-//! GET  /api/summer/campaigns             -> public, danh sách chiến dịch
-//! POST /api/summer/campaigns             -> admin/mod, tạo chiến dịch
-//! POST /api/summer/campaigns/:id/activities -> admin/mod, ghi nhận hoạt động
-//! GET  /api/summer/campaigns/:id/daily-report -> public, báo cáo hoạt động
-//! POST /api/summer/campaigns/:id/register -> JWT, đăng ký tham gia
-//! PATCH /api/summer/registrations/:id/status -> admin/mod, phê duyệt/loại
-//! ```
-//!
-//! Mirrors `backend/src/modules/summer/summer.controller.ts` +
-//! `summer.service.ts`.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -26,15 +7,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_CAMPAIGNS: &str = r#"
     SELECT id, name, year, location, CAST(lat AS DOUBLE PRECISION) AS "lat", CAST(lng AS DOUBLE PRECISION) AS "lng", status, description,
@@ -89,10 +61,6 @@ const DB_SELECT_REGISTRATION_BY_ID: &str = r#"
     FROM summer_registrations WHERE id::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn campaign_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -119,10 +87,6 @@ fn activity_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "created_at": crate::db::opt_text(&row, "created_at").unwrap_or_default(),
     })
 }
-
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Default, Deserialize)]
 pub struct DailyReportQuery {
@@ -155,13 +119,6 @@ pub struct CreateActivityForm {
     pub status: Option<String>,
 }
 
-
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/summer/campaigns` — danh sách chiến dịch Mùa hè xanh (public).
 pub async fn get_campaigns(
     State(pool): State<DbPool>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
@@ -175,7 +132,6 @@ pub async fn get_campaigns(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(campaigns))))
 }
 
-/// `POST /api/summer/campaigns` — tạo chiến dịch mới (admin/mod).
 pub async fn create_campaign(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -204,8 +160,6 @@ pub async fn create_campaign(
     Ok(Json(ApiResponse::ok(campaign_to_json(&row))))
 }
 
-/// `POST /api/summer/campaigns/:id/activities` — ghi nhận hoạt động trong ngày
-/// của chiến dịch (admin/mod).
 pub async fn add_activity(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -246,8 +200,6 @@ pub async fn add_activity(
     Ok(Json(ApiResponse::ok(activity_to_json(&row))))
 }
 
-/// `GET /api/summer/campaigns/:id/daily-report?date=` — báo cáo hoạt động
-/// hằng ngày của chiến dịch (public).
 pub async fn get_daily_report(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -297,8 +249,6 @@ pub async fn get_daily_report(
     }))))
 }
 
-/// `POST /api/summer/campaigns/:id/register` — đăng ký tham gia chiến dịch
-/// (JWT).
 pub async fn register_volunteer(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -354,8 +304,6 @@ pub async fn register_volunteer(
     }))))
 }
 
-/// `PATCH /api/summer/registrations/:id/status` — phê duyệt/loại TNV
-/// (admin/mod).
 pub async fn update_registration_status(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -398,10 +346,6 @@ pub async fn update_registration_status(
         "message": format!("Cập nhật trạng thái đăng ký thành công: {}.", status.unwrap_or_default()),
     }))))
 }
-
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Default, Deserialize)]
 pub struct StatusForm {

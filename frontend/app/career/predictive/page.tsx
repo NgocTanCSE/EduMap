@@ -5,6 +5,8 @@ import { careerService } from '../../../src/services/career.service';
 import { authService } from '../../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { HubTabBar } from '@/components/hubs/HubTabBar';
+import ContentShell from '@/components/ui/ContentShell';
+import SectionHeader from '@/components/ui/SectionHeader';
 import { statusLabel } from "@/src/lib/labels";
 interface CareerPath {
     title: string;
@@ -72,12 +74,11 @@ export default function PredictiveCareerPage() {
         </div>
       </div>);
     }
-    return (<div className="min-h-dvh bg-background text-foreground">
+    return (<ContentShell>
       <HubTabBar hubId="career" />
-      <div className="px-4 py-6 sm:px-6 sm:py-8">
-        <div className="w-full mx-auto space-y-12">
+      <SectionHeader title="Dự báo nghề nghiệp AI" subtitle="AI mô phỏng kịch bản nghề nghiệp dựa trên hồ sơ học tập và kỹ năng của bạn." icon={BrainCircuit}/>
 
-        <div className="p-10 rounded-lg bg-card border border-border flex flex-col md:flex-row gap-10 items-center">
+      <div className="rounded-[22px] bg-card border border-border/80 p-6 sm:p-8 flex flex-col md:flex-row gap-8 items-center shadow-orvel">
            <div className="relative">
               <div className="w-32 h-32 rounded-full border-4 border-border flex items-center justify-center relative">
                  <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin-slow"/>
@@ -88,7 +89,6 @@ export default function PredictiveCareerPage() {
               </div>
            </div>
            <div className="flex-1 text-center md:text-left">
-              <h1 className="text-2xl font-bold mb-2">Phân tích từ AI</h1>
               <p className="text-sm text-muted-foreground/65 leading-relaxed mb-6">
                  Dựa trên lịch sử học tập, kỹ năng hiện tại và các tương tác của bạn trên hệ thống EduMap, AI đã mô phỏng các kịch bản nghề nghiệp phù hợp nhất.
               </p>
@@ -159,8 +159,6 @@ export default function PredictiveCareerPage() {
                  </div>
               </div>
            </div>
-        </div>
       </div>
-      </div>
-    </div>);
+    </ContentShell>);
 }

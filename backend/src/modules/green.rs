@@ -1,22 +1,3 @@
-//! Green module — `/api/green/*`: danh sách thử thách Sống Xanh, ghi nhận
-//! hoạt động tham gia thử thách và thêm impact xanh.
-//!
-//! Routing table (applied by `Router::layer(AuthLayer)` in `router.rs`; các
-//! danh sách là công khai, write handler tự kiểm JWT):
-//!
-//! ```text
-//! GET  /api/green/impacts   -> public, danh sách impact xanh (từ challenge)
-//! GET  /api/green/challenges -> public, thử thách đang active
-//! POST /api/green/activities -> JWT, ghi nhận tham gia một thử thách
-//! POST /api/green/impacts    -> JWT, tạo challenge/impact xanh mới
-//! ```
-//!
-//! Mirrors `backend/src/modules/green/green.controller.ts` +
-//! `green.service.ts`. `logActivity` ghi vào `green_challenge_activities`,
-//! `addImpact` tạo bản ghi `green_challenges` — giữ nguyên hành vi old service.
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -26,15 +7,6 @@ use axum::extract::{Extension, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_CHALLENGES: &str = r#"
     SELECT CAST("gc"."id" AS TEXT) AS "id", "gc"."title", "gc"."description",
@@ -69,10 +41,6 @@ const DB_CREATE_CHALLENGE: &str = r#"
     RETURNING CAST("id" AS TEXT) AS "id", "title", "points_reward", CAST("created_at" AS TEXT) AS "created_at"
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn challenge_to_json(row: &sqlx::postgres::PgRow) -> Value {
     let points: i64 = crate::db::opt_int(&row, "points_reward").unwrap_or(0);
     serde_json::json!({
@@ -105,10 +73,6 @@ fn impact_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Request forms
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityForm {
@@ -123,11 +87,6 @@ pub struct ImpactForm {
     carbon_saved_kg: Option<f64>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/green/impacts` — danh sách impact xanh (public).
 pub async fn get_all_impacts(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_CHALLENGES)
         .fetch_all(pool.db())
@@ -138,8 +97,6 @@ pub async fn get_all_impacts(State(pool): State<DbPool>) -> Result<Json<ApiRespo
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(impacts))))
 }
 
-/// `GET /api/green/challenges` — danh sách thử thách đang active, kèm số
-/// người tham gia (public).
 pub async fn get_challenges(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_CHALLENGES)
         .fetch_all(pool.db())
@@ -150,8 +107,6 @@ pub async fn get_challenges(State(pool): State<DbPool>) -> Result<Json<ApiRespon
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(challenges))))
 }
 
-/// `POST /api/green/activities` — ghi nhận hoạt động tham gia thử thách
-/// Sống Xanh (JWT).
 pub async fn log_activity(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -181,7 +136,6 @@ pub async fn log_activity(
     }))))
 }
 
-/// `POST /api/green/impacts` — thêm impact xanh mới (tạo thử thách, JWT).
 pub async fn add_impact(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

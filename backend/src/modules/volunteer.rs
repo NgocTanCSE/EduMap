@@ -1,18 +1,3 @@
-//! Volunteer module — `/api/volunteers/*`: lịch sử hoạt động tình nguyện của
-//! người dùng + ghi nhận giờ tình nguyện mới.
-//!
-//! Routing table (áp dụng `Router::layer(AuthLayer)` trong `router.rs`; các
-//! endpoint đọc của tình nguyện là JWT):
-//!
-//! ```text
-//! GET  /api/volunteers/activities  -> JWT, lịch sử hoạt động + tổng giờ
-//! POST /api/volunteers/activities  -> JWT, ghi nhận giờ tình nguyện mới
-//! GET  /api/volunteers             -> public, alias danh sách hoạt động
-//! ```
-//!
-//! Mirrors `backend/src/modules/volunteer/volunteer.controller.ts` +
-//! `volunteer.service.ts`.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -22,15 +7,6 @@ use axum::extract::{Extension, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_ACTIVITIES: &str = r#"
     SELECT id, title, description, campaign_name, hours, date, status,
@@ -59,10 +35,6 @@ const DB_SUM_TOTAL_HOURS: &str = r#"
     SELECT COALESCE(SUM(hours), 0) FROM volunteer_activities WHERE volunteer_id::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn activity_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -75,10 +47,6 @@ fn activity_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "created_at": crate::db::opt_text(&row, "created_at").unwrap_or_default(),
     })
 }
-
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Default, Deserialize)]
 pub struct LogActivityForm {
@@ -97,12 +65,6 @@ pub struct PaginationQuery {
     pub limit: Option<i64>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/volunteers/activities` — lịch sử hoạt động tình nguyện + tổng
-/// giờ (JWT).
 pub async fn get_activities(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -124,9 +86,6 @@ pub async fn get_activities(
         .map_err(AppError::from)?
         .get::<i64, _>(0);
 
-    // Mốc giờ để nhận chứng nhận tình nguyện. Trước đây frontend hardcode `50`
-    // (`totalHours / 50`), nên đổi mốc phải sửa code + build lại FE. Trả kèm để
-    // FE chỉ hiển thị; env-tunable cho ban tổ chức.
     let certification_hours: i64 = std::env::var("VOLUNTEER_CERTIFICATION_HOURS")
         .ok()
         .and_then(|v| v.trim().parse().ok())
@@ -140,8 +99,6 @@ pub async fn get_activities(
     }))))
 }
 
-/// `GET /api/volunteers` — alias (public) cho danh sách hoạt động tình nguyện
-/// chung.
 pub async fn get_volunteers(
     State(pool): State<DbPool>,
     Query(page): Query<PaginationQuery>,
@@ -162,7 +119,6 @@ pub async fn get_volunteers(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(activities))))
 }
 
-/// `POST /api/volunteers/activities` — ghi nhận giờ tình nguyện mới (JWT).
 pub async fn log_activity(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

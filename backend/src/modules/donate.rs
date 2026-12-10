@@ -1,24 +1,3 @@
-//! Donate module — `/api/donations/*`: chiến dịch quyên góp (danh sách, chi tiết,
-//! danh sách nhà hảo tâm), tạo chiến dịch, tạo URL thanh toán VNPay và ghi nhận
-//! khoản quyên góp.
-//!
-//! Mirrors `backend/src/modules/donate/donate.controller.ts`,
-//! `donate.service.ts` và `vnpay.service.ts` (NestJS). Các endpoint danh sách,
-//! chi tiết và danh sách nhà hảo tâm là public (khách chưa đăng nhập cũng xem
-//! được); các handler write (tạo chiến dịch, tạo URL thanh toán, quyên góp) tự
-//! kiểm JWT và trả `401` khi token thiếu.
-//!
-//! Ghi chú quan trọng:
-//!   * `vnp_Amount` = số tiền × 100 (đơn vị xu, giữ nguyên hành vi old backend).
-//!   * Chuỗi ký tên = các tham số sắp xếp theo tên, percent-encode giá trị
-//!     (giống `encodeURIComponent` + thay `%20` bằng `+`); `vnp_SecureHash`
-//!     được thêm vào cuối và KHÔNG tham gia ký tên — đúng như old JS.
-//!   * PostGIS: `location_point` đọc qua `ST_AsText`, ghi qua
-//!     `ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)`.
-//!   * Cột DECIMAL đọc dưới `TEXT`, timestamp đọc qua `CAST(... AS TEXT)`.
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -30,8 +9,6 @@ use axum::extract::{Extension, Path, State};
 use axum::http::Request;
 use axum::Json;
 
-/// Giới hạn tối đa khi đọc body thủ công (Không dùng `Json` vì `Request` đã
-/// tiêu thụ cùng dữ liệu — see `create_payment_url`).
 const MAX_BODY: usize = 10 * 1024 * 1024;
 use chrono::Utc;
 use hmac::{Hmac, Mac};
@@ -42,15 +19,6 @@ use sha2::Sha512;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 
-// ---------------------------------------------------------------------------
-// Auth helpers (giống business.rs / career.rs)
-// ---------------------------------------------------------------------------
-
-/// Người dùng đã đăng nhập: các route public của donate (danh sách/chi tiết
-// chiến dịch, danh sách nhà hảo tâm) không nhận `AuthUser` từ router, nên các
-// handler write tự kiểm và trả `401` khi JWT thiếu.
-
-/// Lỗi sqlx → `AppError`, với mã `23505` (trùng khoá duy nhất) thành `Conflict`.
 fn to_app_error(e: sqlx::Error) -> AppError {
     if let Some(db_err) = e.as_database_error() {
         if db_err.code().map_or(false, |c| c == "23505") {
@@ -59,10 +27,6 @@ fn to_app_error(e: sqlx::Error) -> AppError {
     }
     AppError::from(e)
 }
-
-// ---------------------------------------------------------------------------
-// VNPay configuration (mirrors NestJS `ConfigService`)
-// ---------------------------------------------------------------------------
 
 static VNP_TMN_CODE: Lazy<String> = Lazy::new(|| env_var_or("VNP_TMN_CODE", ""));
 static VNP_HASH_SECRET: Lazy<String> = Lazy::new(|| env_var_or("VNP_HASH_SECRET", ""));
@@ -73,10 +37,6 @@ static VNP_RETURN_URL: Lazy<String> = Lazy::new(|| env_var_or("VNP_RETURN_URL", 
 fn env_var_or(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
 }
-
-// ---------------------------------------------------------------------------
-// Request forms
-// ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
 pub struct CreateCampaignForm {
@@ -106,20 +66,12 @@ pub struct DonationForm {
     transaction_id: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// VNPay (mirrors `vnpay.service.ts`)
-// ---------------------------------------------------------------------------
-
-/// Bộ đếm phụ cho `vnp_TxnRef`, thay thế `Math.random()` của old backend.
 static TXN_SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 
-/// `yyyyMMddHHmmss` — giống `formatDate()` trong old service.
 fn vnp_timestamp() -> String {
     Utc::now().format("%Y%m%d%H%M%S").to_string()
 }
 
-/// Percent-encode một giá trị, giữ nguyên nhóm unreserved của JavaScript
-// `encodeURIComponent` và thay `%20` bằng `+` (byte-by-byte, UTF-8).
 fn vnp_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for &b in s.as_bytes() {
@@ -134,7 +86,6 @@ fn vnp_encode(s: &str) -> String {
     out
 }
 
-/// HMAC-SHA512 dạng hex, dùng để ký chuỗi tham số VNPay.
 fn vnp_hmac(secret: &str, data: &str) -> Result<String, AppError> {
     let mut mac = Hmac::<Sha512>::new_from_slice(secret.as_bytes()).map_err(|_| {
         AppError::Internal("VNPay: không thể tạo HMAC (khoá bí mật không hợp lệ)".to_string())
@@ -143,7 +94,6 @@ fn vnp_hmac(secret: &str, data: &str) -> Result<String, AppError> {
     Ok(format!("{:x}", mac.finalize().into_bytes()))
 }
 
-/// Tạo URL thanh toán VNPay (tương đương `VNPayService.createPaymentUrl`).
 fn vnpay_build_url(
     ip_addr: &str,
     amount: f64,
@@ -190,7 +140,7 @@ fn vnpay_build_url(
         "vnp_OrderType".to_string(),
         vnp_encode(&order_type.unwrap_or_else(|| "donation".to_string())),
     );
-    // Old backend: `vnp_Amount = amount * 100` (đơn vị xu).
+
     params.insert(
         "vnp_Amount".to_string(),
         format!("{:.0}", (amount * 100.0).round()),
@@ -202,7 +152,6 @@ fn vnpay_build_url(
         params.insert("vnp_BankCode".to_string(), bank);
     }
 
-    // Chuỗi ký tên: các tham số đã sắp xếp, secure hash CHƯA được thêm vào.
     let sign_data = params
         .iter()
         .map(|(k, v)| format!("{}={}", k, v))
@@ -221,7 +170,6 @@ fn vnpay_build_url(
     Ok(format!("{}?{}", VNP_URL.as_str(), query))
 }
 
-/// Địa chỉ IP của người gọi (ưu tiên `X-Forwarded-For`, như old backend).
 fn client_ip(req: &Request<Body>) -> String {
     if let Some(hdr) = req.headers().get("x-forwarded-for") {
         if let Ok(forwarded) = hdr.to_str() {
@@ -234,10 +182,6 @@ fn client_ip(req: &Request<Body>) -> String {
     }
     "127.0.0.1".to_string()
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_CAMPAIGNS: &str = r#"
     SELECT "id", "title", "description",
@@ -297,11 +241,6 @@ const DB_LOCK_CAMPAIGN: &str = r#"
     WHERE "id"::text = $1 FOR UPDATE
 "#;
 
-// `payment_status`: ghi nhận thủ công (không qua cổng thanh toán) nên giá trị
-// đúng ngữ nghĩa là 'confirmed'. Ràng buộc `chk_donations_payment_status` trên
-// một số môi trường chỉ cho (pending/completed/failed/refunded) — handler đọc
-// định nghĩa ràng buộc trước khi ghi và fallback 'completed' nếu 'confirmed'
-// chưa được bổ sung bằng migration `donations_payment_status_confirmed.sql`.
 const DB_INSERT_DONATION: &str = r#"
     INSERT INTO "donations"
         ("campaign_id", "donor_id", "amount", "currency", "payment_method",
@@ -317,8 +256,6 @@ const DB_PAYMENT_STATUS_CONSTRAINT: &str = r#"
     LIMIT 1
 "#;
 
-/// 0 = chưa dò · 1 = ràng buộc cho phép 'confirmed' · 2 = chưa cho phép.
-/// Dò một lần rồi nhớ, để mỗi khoản quyên góp không tốn thêm round-trip.
 static PAYMENT_STATUS_SUPPORTS_CONFIRMED: Lazy<AtomicU8> = Lazy::new(|| AtomicU8::new(0));
 
 const DB_INCREMENT_AMOUNT: &str = r#"
@@ -334,10 +271,6 @@ const DB_UPDATED_CAMPAIGN: &str = r#"
     FROM "donation_campaigns"
     WHERE "id"::text = $1
 "#;
-
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
 
 fn campaign_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
@@ -376,11 +309,6 @@ fn donor_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/donations/campaigns` — danh sách chiến dịch (public).
 pub async fn get_campaigns(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_CAMPAIGNS)
         .fetch_all(pool.db())
@@ -390,7 +318,6 @@ pub async fn get_campaigns(State(pool): State<DbPool>) -> Result<Json<ApiRespons
     Ok(Json(ApiResponse::ok(Value::Array(campaigns))))
 }
 
-/// `GET /api/donations/campaigns/:id` — chi tiết một chiến dịch (public).
 pub async fn get_campaign_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -407,8 +334,6 @@ pub async fn get_campaign_by_id(
     Ok(Json(ApiResponse::ok(campaign)))
 }
 
-/// `GET /api/donations/campaigns/:id/donors` — danh sách nhà hảo tâm đã hoàn
-/// thành quyên góp cho một chiến dịch (public).
 pub async fn get_donors_by_campaign_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -422,7 +347,6 @@ pub async fn get_donors_by_campaign_id(
     Ok(Json(ApiResponse::ok(Value::Array(donors))))
 }
 
-/// `POST /api/donations/campaigns` — tạo chiến dịch quyên góp mới (JWT).
 pub async fn create_campaign(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -454,11 +378,6 @@ pub async fn create_campaign(
     Ok(Json(ApiResponse::ok(campaign_to_json(&row))))
 }
 
-/// `POST /api/donations/payment-url` — tạo URL thanh toán VNPay (JWT).
-///
-/// Lưu ý: không dùng `Json<_>` extractor vì `Request<Body>` cùng tiêu thụ body
-/// (axum cấm 2 extractor consume相同的request body). Đọc body thủ công qua
-/// `to_bytes` rồi parse JSON.
 #[axum::debug_handler]
 pub async fn create_payment_url(
     user: Option<Extension<AuthUser>>,
@@ -466,11 +385,8 @@ pub async fn create_payment_url(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Nhấn IP của client khi `req` còn alive trước khi `into_body()` tiêu thụ nó.
     let client = client_ip(&req);
 
-    // Parse thủ công body JSON (PaymentUrlForm không có derive Deserialize từ
-    // `body` — đọc đúng kiểu để giữ `client_ip` nhất quán).
     let body = to_bytes(req.into_body(), MAX_BODY).await.map_err(AppError::from)?;
     let form = serde_json::from_slice::<PaymentUrlForm>(body.as_ref())
         .map_err(|e| AppError::BadRequest(format!("dữ liệu không hợp lệ: {}", e)))?;
@@ -491,10 +407,6 @@ pub async fn create_payment_url(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "paymentUrl": url }))))
 }
 
-/// `POST /api/donations` — ghi nhận một khoản quyên góp (JWT).
-/// Tương đương `DonateService.processDonation`: khoá hàng chiến dịch
-/// (`FOR UPDATE`), kiểm trạng thái `active`, ghi nhận khoản đóng góp, cộng
-/// dồn `current_amount` — tất cả trong một giao dịch, rollback khi lỗi.
 pub async fn process_donation(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -520,14 +432,6 @@ pub async fn process_donation(
         )
     });
 
-    // Ghi nhận thủ công (không qua cổng thanh toán) nên `payment_status` phải là
-    // 'confirmed'. Ràng buộc `chk_donations_payment_status` trên môi trường cũ
-    // chỉ cho (pending/completed/failed/refunded); dò một lần rồi nhớ kết quả,
-    // fallback 'completed' khi chưa có migration để loại bỏ lỗi drift.
-
-    // Chạy TRƯỚC khi mở transaction: một câu SELECT lỗi bên trong transaction sẽ
-    // abort cả transaction (mọi INSERT sau đó fail "current transaction is
-    // aborted"). Lỗi dò ràng buộc không được chặn quyên góp.
     let mut supports_confirmed = PAYMENT_STATUS_SUPPORTS_CONFIRMED.load(Ordering::Relaxed);
     if supports_confirmed == 0 {
         let def: Option<String> = crate::db::query(DB_PAYMENT_STATUS_CONSTRAINT)
@@ -536,8 +440,7 @@ pub async fn process_donation(
             .ok()
             .flatten()
             .and_then(|row| crate::db::opt_text(&row, "def"));
-        // Không dò được (thiếu quyền/drift) → KHÔNG nhớ kết quả, lần sau thử lại;
-        // lần này vẫn dùng 'completed'.
+
         match def {
             Some(d) => {
                 supports_confirmed = if d.contains("confirmed") { 1 } else { 2 };
@@ -607,9 +510,6 @@ pub async fn process_donation(
 
     tx.commit().await.map_err(AppError::from)?;
 
-    // Mã biên nhận in cho người ủng hộ: 8 ký tự cuối của `transaction_id`
-    // (`TXN-<ms>-<seq>` → phần đuôi đủ phân biệt). Giao dịch được ghi nhận ngay
-    // (không qua cổng thanh toán trực tuyến) nên response báo "confirmed".
     let receipt_tail: String = {
         let cleaned: String = transaction_id
             .chars()

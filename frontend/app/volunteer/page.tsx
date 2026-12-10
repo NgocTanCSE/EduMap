@@ -1,19 +1,19 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
-import { HeartHandshake, Clock, ShieldCheck, Plus, Calendar, FileText, Loader2, CheckCircle2, Award, X } from 'lucide-react';
+import { HeartHandshake, Clock, ShieldCheck, Plus, Calendar, FileText, Loader2, Award, X } from 'lucide-react';
 import { volunteerService, VolunteerActivity } from '../../src/services/volunteer.service';
 import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 export default function VolunteerPage() {
     const [activities, setActivities] = useState<VolunteerActivity[]>([]);
     const [totalHours, setTotalHours] = useState(0);
-    // Mốc chứng nhận do backend trả (`certification_hours`), không hardcode 50.
+
     const [certificationHours, setCertificationHours] = useState(50);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -134,10 +134,10 @@ export default function VolunteerPage() {
         </div>)}
 
       <div className="page-shell">
+        <SectionHeader title="Sổ tay Tình nguyện" subtitle="Ghi nhận giờ tình nguyện, theo dõi tiến độ tới mốc chứng nhận." icon={HeartHandshake}/>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="md:col-span-2 bg-card p-8 md:p-6 rounded-xl border border-border relative overflow-hidden flex flex-col justify-center">
              <div className="relative z-10">
-                <h1 className="h1-page mb-4">Sổ tay Tình nguyện</h1>
                 <p className="text-muted-foreground/60 max-w-md leading-relaxed mb-8">
                   Mỗi giờ bạn đóng góp đều mang lại giá trị cho cộng đồng. EduMap sẽ ghi nhận và cấp chứng chỉ tự động khi bạn đạt các cột mốc.
                 </p>

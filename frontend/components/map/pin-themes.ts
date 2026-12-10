@@ -1,5 +1,5 @@
 import { GraduationCap, BookOpen, Atom, Leaf, ShoppingCart, Heart, Wifi, Coffee, UtensilsCrossed, Store, MapPin, Shield, Target, Construction, Briefcase, Trophy, CloudRain, type LucideIcon, } from "lucide-react";
-// §44: legend dẫn xuất từ PIN_THEMES — chỉ một nguồn icon/màu cho ghim và chú giải.
+
 export type PinShape = "poi" | "featured" | "analysis";
 export type PinSize = "sm" | "md" | "lg";
 export type BadgeType = "verified" | "new" | "progress" | "amount" | "none";
@@ -23,16 +23,13 @@ export const PIN_THEMES: Record<string, PinThemeDef> = {
     donate: { color: "text-red-500", icon: Heart, shape: "featured", size: "md", badgeSlot: true },
     job: { color: "text-teal-600", icon: Briefcase, shape: "featured", size: "md", badgeSlot: true },
     hackathon: { color: "text-violet-500", icon: Trophy, shape: "featured", size: "md", badgeSlot: true },
-    // Hai lớp phân tích vẽ bằng overlay riêng (không phải POI), dùng cho dòng
-    // "Lớp ghim" trên `/map` — trước đây khai riêng trong `LAYER_ICONS`.
+
     climate: { color: "text-destructive", icon: CloudRain, shape: "analysis", size: "md" },
     "learning-space": { color: "text-accent", icon: BookOpen, shape: "analysis", size: "md" },
-    // Mỗi loại một icon + màu riêng — trước đây cafe/restaurant cùng HomeIcon và
-    // library/lab/market cùng text-primary nên ghim trông lộn xộn (§44).
+
     university: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
     school: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
-    // "Cơ sở giáo dục" là lớp gộp của trường/đại học; dòng "Lớp ghim" tra khoá
-    // này nên phải có theme riêng, nếu không sẽ rơi về ghim xám `_default`.
+
     poi: { color: "text-accent", icon: GraduationCap, shape: "poi", size: "md" },
     library: { color: "text-primary", icon: BookOpen, shape: "poi", size: "md" },
     bookstore: { color: "text-destructive", icon: BookOpen, shape: "poi", size: "md" },
@@ -66,7 +63,7 @@ function legendItem(category: string, label: string, themeKey?: string): PinLege
     const t = getPinTheme(themeKey || category);
     return { category, label, icon: t.icon, color: t.color, shape: t.shape };
 }
-// Chỉ khai nhãn tiếng Việt + thứ tự; icon/màu/shape lấy từ PIN_THEMES (§44).
+
 export const PIN_LEGEND: PinLegendItem[] = [
     legendItem("stem", "Phòng thí nghiệm STEM"),
     legendItem("green", "Thử thách sống xanh"),
@@ -83,9 +80,7 @@ export const POI_LEGEND: PinLegendItem[] = [
     legendItem("library", "Thư viện"),
     legendItem("bookstore", "Nhà sách"),
     legendItem("lab", "Phòng Lab"),
-    // "green"/"market" xuất hiện ở cả 2 mục: lớp ghim chức năng (ngôi sao) và
-    // loại địa điểm (giọt nước). Dùng khoá alias để mỗi mục giữ đúng hình/màu
-    // riêng thay vì kéo theo hình của lớp featured.
+
     legendItem("green", "Không gian xanh", "green_poi"),
     legendItem("cafe", "Quán cà phê / Nơi học"),
     legendItem("restaurant", "Nhà hàng"),

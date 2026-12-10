@@ -1,44 +1,34 @@
-//! Application error handling.
-//!
-//! Turned into HTTP codes by `IntoResponse` so every error path results in a
-//! `400/401/403/404/500` JSON response — the same contract as the previous
-//! NestJS `ExceptionFilter`.
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use serde_json;
 use std::fmt;
 
-
-
-/// The internal error surface (converted to HTTP codes outside of validation).
 #[derive(Debug)]
 pub enum AppError {
-    /// Invalid request payload / query params
+
     BadRequest(String),
 
-    /// Unauthorised (missing/invalid token)
     Unauthorized(String),
-    /// Forbidden (wrong role)
+
     Forbidden(String),
-    /// Not found (resource)
+
     NotFound(String),
-    /// Conflict (duplicate record)
+
     Conflict(String),
-    /// Server (logic) error
+
     Internal(String),
-    /// External service (e.g. the ai-service or a third-party API) is unreachable
-    /// — 503 instead of 502 so the frontend can degrade to a template.
+
     External(String),
-    /// Something failed in `io` (network / filesystem / file handle)
+
     Io(String),
-    /// A remote service is unavailable (503)
+
     ServiceUnavailable(String),
-    /// Too many requests (rate limited) — carries the retry-after seconds.
+
     TooManyRequests(u64),
 }
 
 impl AppError {
-    /// The HTTP code the error maps to.
+
     pub fn status(&self) -> StatusCode {
         match self {
             AppError::BadRequest(_) => StatusCode::BAD_REQUEST,
@@ -84,7 +74,7 @@ impl IntoResponse for AppError {
 }
 
 impl From<sqlx::Error> for AppError {
-    /// Convert a database error into a `400/403/404/500` response.
+
     fn from(err: sqlx::Error) -> Self {
         match err {
             sqlx::Error::RowNotFound => AppError::NotFound("Không tìm thấy dữ liệu.".to_string()),
@@ -141,8 +131,6 @@ impl From<String> for AppError {
     }
 }
 
-/// Rows are inserted/updated in the `?`-style handler, so each module gets
-/// `Behaviour` intact.
 impl fmt::Display for AppError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -165,8 +153,6 @@ impl fmt::Display for AppError {
 
 impl std::error::Error for AppError {}
 
-
-
 impl From<std::io::Error> for AppError {
     fn from(err: std::io::Error) -> Self {
         AppError::Io(format!("Lỗi file hệ thống: {err}"))
@@ -180,7 +166,7 @@ impl From<axum::extract::multipart::MultipartError> for AppError {
 }
 
 impl From<argon2::password_hash::Error> for AppError {
-    /// Argon2 hashing failure (bad hash / secret too long ...)
+
     fn from(err: argon2::password_hash::Error) -> Self {
         AppError::Internal(format!("Lỗi mật khẩu: {err}"))
     }

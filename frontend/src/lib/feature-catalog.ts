@@ -12,12 +12,7 @@ export type Feature = {
     description: string;
     group: FeatureGroupId;
     keywords?: string[];
-    /**
-     * Vai trò được phép thấy/mở tính năng. Bỏ trống = mọi người (kể cả khách).
-     * Dùng cho các trang quản trị (`/school`, `/teacher`, `/sponsor`) — nếu không
-     * khai báo thì học sinh vẫn thấy liên kết trong `/features` rồi bấm vào chỉ
-     * nhận "Bạn không có quyền truy cập" (AGENTS §50.5).
-     */
+
     roles?: string[];
 };
 export type FeatureGroup = {
@@ -443,15 +438,13 @@ export const FEATURES: Feature[] = [
         roles: ["sponsor", "school", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"],
     },
 ];
-/// Một tính năng có hiển thị với vai trò này không. `roles` trống = ai cũng thấy;
-/// có `roles` mà người dùng chưa đăng nhập / sai vai trò = ẩn (§50.5).
+
 export function canAccessFeature(feature: Feature, role?: string | null): boolean {
     if (!feature.roles || feature.roles.length === 0)
         return true;
     return !!role && feature.roles.includes(role);
 }
 
-/// Danh sách tính năng người dùng được thấy (đã lọc theo vai trò).
 export function accessibleFeatures(role?: string | null): Feature[] {
     return FEATURES.filter((feature) => canAccessFeature(feature, role));
 }

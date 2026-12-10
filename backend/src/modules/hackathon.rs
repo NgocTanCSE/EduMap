@@ -1,23 +1,3 @@
-//! Hackathon module — `/api/hackathons/*`: danh sách cuộc thi Hackathon, chi
-//! tiết, đăng ký đội thi, nộp sản phẩm và chấm điểm.
-//!
-//! Routing table (applied by `Router::layer(AuthLayer)` in `router.rs`; danh
-//! sách/chi tiết là công khai, write handler tự kiểm JWT):
-//!
-//! ```text
-//! GET  /api/hackathons                   -> public, danh sách cuộc thi
-//! GET  /api/hackathons/:id               -> public, chi tiết một cuộc thi
-//! POST /api/hackathons/register          -> JWT, đăng ký đội thi mới
-//! POST /api/hackathons/teams/:teamId/submit -> JWT, nộp sản phẩm (leader)
-//! POST /api/hackathons/teams/:teamId/judge  -> JWT, chấm điểm đội thi
-//! ```
-//!
-//! Mirrors `backend/src/modules/hackathon/hackathon.controller.ts` +
-//! `hackathon.service.ts`. `/api/hackathons` được frontend BFF gọi trực tiếp
-//! (và ghép với Devpost khi có kết nối).
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -28,15 +8,6 @@ use axum::Json;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_HACKATHONS: &str = r#"
     SELECT CAST("id" AS TEXT) AS "id", "title", "description",
@@ -104,10 +75,6 @@ const DB_JUDGE_TEAM: &str = r#"
     RETURNING CAST("id" AS TEXT) AS "id", "team_name", "score", "feedback", "status"
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn hackathon_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -136,15 +103,6 @@ fn team_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Request forms
-// ---------------------------------------------------------------------------
-
-/// `POST /api/hackathons/register` — đăng ký đội thi.
-///
-/// `rename_all = "camelCase"` + alias snake_case: FE gửi `hackathon_id` /
-/// `team_name` (`hackathon.service.ts`), nên chỉ khai camelCase làm mọi lần đăng
-/// ký đội trả **422 "missing field hackathonId"** — đã verify trên host mirror.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegisterTeamForm {
@@ -179,11 +137,6 @@ pub struct JudgeProjectForm {
     feedback: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/hackathons` — lấy danh sách các cuộc thi Hackathon (public).
 pub async fn get_hackathons(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_HACKATHONS)
         .fetch_all(pool.db())
@@ -194,7 +147,6 @@ pub async fn get_hackathons(State(pool): State<DbPool>) -> Result<Json<ApiRespon
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(hackathons))))
 }
 
-/// `GET /api/hackathons/:id` — lấy chi tiết một cuộc thi Hackathon (public).
 pub async fn get_hackathon_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -213,8 +165,6 @@ pub async fn get_hackathon_by_id(
     Ok(Json(ApiResponse::ok(hackathon_to_json(&row))))
 }
 
-/// `POST /api/hackathons/register` — đăng ký đội thi tham dự Hackathon mới
-/// (JWT).
 pub async fn register_team(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -273,8 +223,6 @@ pub async fn register_team(
         )));
     }
 
-    // `SELECT 1` trả INT4: đọc bằng `get::<i64>` panic (mismatched types INT8 vs
-    // INT4 → 502, AGENTS §45.7 #2). Chỉ cần biết có dòng hay không.
     let existing = crate::db::query(DB_EXISTING_TEAM_LEADER)
         .bind(&body.hackathon_id)
         .bind(&user.id)
@@ -301,8 +249,6 @@ pub async fn register_team(
     Ok(Json(ApiResponse::ok(team_to_json(&row))))
 }
 
-/// `POST /api/hackathons/teams/:teamId/submit` — nộp sản phẩm dự thi (repo,
-/// demo video) của đội — chỉ trưởng nhóm được nộp (JWT).
 pub async fn submit_project(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -353,8 +299,6 @@ pub async fn submit_project(
     }))))
 }
 
-/// `POST /api/hackathons/teams/:teamId/judge` — ban giám khảo chấm điểm dự
-/// án của đội thi (JWT).
 pub async fn judge_project(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

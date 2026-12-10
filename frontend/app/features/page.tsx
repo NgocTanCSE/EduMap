@@ -12,9 +12,7 @@ const ALL_GROUPS = "all" as const;
 type GroupFilter = typeof ALL_GROUPS | FeatureGroupId;
 export default function FeaturesHubPage() {
     const { user } = useAuth();
-    // Chỉ liệt kê tính năng người dùng mở được: /school, /teacher, /sponsor là
-    // trang quản trị, học sinh thấy chúng trong danh mục rồi bấm vào chỉ nhận
-    // "Bạn không có quyền truy cập" (§50.5).
+
     const features = useMemo(() => accessibleFeatures(user?.role), [user?.role]);
     const [query, setQuery] = useState("");
     const [activeGroup, setActiveGroup] = useState<GroupFilter>(ALL_GROUPS);
@@ -70,7 +68,7 @@ export default function FeaturesHubPage() {
           {visibleGroups.map((group) => {
                 const GroupIcon = group.icon;
                 return (<section key={group.id} aria-labelledby={`group-${group.id}`}>
-                
+
                 <div className="mb-3 flex items-start gap-3 border-b border-border pb-2.5">
                   <GroupIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"/>
                   <div className="min-w-0">

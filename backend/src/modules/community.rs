@@ -1,38 +1,3 @@
-//! Community module — `/api/community/*`: study-group posts, comments, likes
-//! and groups.
-//!
-//! Routing table (applied by `Router::layer(AuthLayer)` in `router.rs`; the
-//! read endpoints are listed in `PUBLIC_PATHS` so guests can browse the
-//! community, the write endpoints authenticate themselves and answer 401 when
-//! the JWT is missing):
-//!
-//! ```text
-//! GET  /api/community/posts            -> public, page/limit/search/group_id
-//! POST /api/community/posts            -> JWT + AI moderation
-//! GET  /api/community/posts/:id        -> public, status='active'
-//! POST /api/community/posts/:id/like   -> JWT, like_count += 1
-//! GET  /api/community/posts/:id/comments -> public, page/limit
-//! POST /api/community/posts/:id/comments -> JWT + AI moderation + comment_count += 1
-//! GET  /api/community/groups           -> public, deleted_at IS NULL
-//! POST /api/community/groups           -> JWT
-//! POST /api/community/groups/:id/join  -> JWT
-//! ```
-//!
-//! Every piece of text written to the community is sent to the ai-service
-/// content moderator (`POST /api/ai/moderate/`) before it is stored:
-//
-// - the ai-service is unreachable / times out → `503`
-//   (`"Hệ thống kiểm duyệt AI đang tạm thời gián đoạn. Vui lòng thử lại sau."`);
-// - the moderator returns anything but `action_taken = APPROVED` → `400`
-//   (`"Nội dung vi phạm tiêu chuẩn cộng đồng: <flags>"`);
-//
-// Neither path may 502 the community page — the check happens *before* any
-// write, so the database is never left half-updated.
-//
-// The notification sent to a post author on like/comment is fire-and-forget
-// (`POST /api/notifications/send`); a failure is logged and swallowed, never
-// propagated to the user.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -46,38 +11,19 @@ use sqlx::{PgPool, Row};
 use std::time::Duration;
 use tracing::warn;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-/// Escape a single quote so a filter compiled into the SQL text cannot break
-/// out of its string literal.
 fn esc_sql(v: &str) -> String {
     v.replace('\'', "''")
 }
-
-// ---------------------------------------------------------------------------
-// AI content moderation
-// ---------------------------------------------------------------------------
 
 const MODERATION_PATH: &str = "/api/ai/moderate/";
 const MODERATION_UNAVAILABLE_MSG: &str =
     "Hệ thống kiểm duyệt AI đang tạm thời gián đoạn. Vui lòng thử lại sau.";
 const MODERATION_REJECT_MSG: &str = "Nội dung vi phạm tiêu chuẩn cộng đồng";
 
-/// Default endpoint of the notifications service (fire-and-forget).
 fn notifications_url() -> String {
     std::env::var("NOTIFICATIONS_URL").unwrap_or_else(|_| "http://127.0.0.1:3000/api/notifications/send".to_string())
 }
 
-/// Send `text` to the ai-service content moderator and reject the write when
-/// the content is not approved.
-///
-/// - ai-service unreachable / timeout / 5xx → `ServiceUnavailable` (503) with
-///   the exact message the old `CommunityService::assertContentApproved` used.
-/// - `action_taken != APPROVED` → `BadRequest` (400), listing the flags the
-///   moderator returned.
 async fn assert_content_approved(user_id: &str, text: &str) -> Result<Value, AppError> {
     let body = serde_json::json!({ "user_id": user_id, "text": text });
     match proxy_to_ai_service(MODERATION_PATH, body).await {
@@ -101,11 +47,7 @@ async fn assert_content_approved(user_id: &str, text: &str) -> Result<Value, App
             }
             Ok(result)
         }
-        // ai-service unreachable (cold start 30-60 s trên Render free tier, hoặc
-        // chưa cấu hình) → ĐỪNG chặn người dùng đăng bài. Rơi về kiểm duyệt từ
-        // khoá cơ bản tại chỗ; nếu không có từ cấm thì cho qua (log warning).
-        // Trước đây fail-closed 503 khiến cộng đồng hoàn toàn không đăng được
-        // bài trong lúc ai-service khởi động.
+
         Err(err) => {
             warn!("AI moderation unavailable, falling back to keyword filter: {err}");
             if let Some(word) = first_blocked_word(text) {
@@ -124,9 +66,6 @@ async fn assert_content_approved(user_id: &str, text: &str) -> Result<Value, App
     }
 }
 
-/// Danh sách từ khoá thô bị chặn khi không có AI moderation. Giữ ngắn và chỉ
-/// gồm nội dung rõ ràng vi phạm (spam/quảng cáo/kích động); đây là lưới an toàn
-/// tối thiểu, không thay thế AI moderation đầy đủ.
 const BLOCKED_KEYWORDS: &[&str] = &[
     "mua bán ma túy", "cá độ bóng đá", "vay tiền nhanh không thế chấp",
     "link 18+", "phim khiêu dâm", "súng tự chế", "hack tài khoản",
@@ -140,9 +79,6 @@ fn first_blocked_word(text: &str) -> Option<&'static str> {
         .copied()
 }
 
-/// Fire-and-forget a notification for a post author. The notification is a
-/// nicety: if the notifications service is down (or not yet ported) the
-// like/comment still succeeds — this may never turn a 200 into a 502.
 fn notify_author(pg_pool: PgPool, author_id: String, message: String) {
     let url = notifications_url();
     tokio::spawn(async move {
@@ -163,7 +99,7 @@ fn notify_author(pg_pool: PgPool, author_id: String, message: String) {
             }))
             .send()
             .await;
-        // Best effort only; the write above is the contract, not this.
+
         if let Err(e) = crate::db::query(
             "INSERT INTO notifications (user_id, title, body, channel, is_read, sent_at) \
              VALUES ($1, $2, $3, 'in-app', false, NOW())",
@@ -178,10 +114,6 @@ fn notify_author(pg_pool: PgPool, author_id: String, message: String) {
         }
     });
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_POSTS: &str = r#"
     SELECT * FROM (
@@ -242,10 +174,6 @@ const DB_SELECT_GROUPS: &str = r#"
     ORDER BY created_at DESC
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders (mirror `relations: ['author', 'group']` of the old service)
-// ---------------------------------------------------------------------------
-
 fn author_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::opt_text(&row, "author_id").unwrap_or_default(),
@@ -271,9 +199,6 @@ fn post_to_json(row: &sqlx::postgres::PgRow) -> Value {
     post_to_json_with_like(row, None)
 }
 
-/// `liked` chỉ có nghĩa khi biết người đang xem: `None` = khách (không thích
-/// được), `Some(true)` = đã thích. Được đọc từ `post_likes` nên nút thích phản
-/// ánh đúng trạng thái thật thay vì đoán ở client.
 fn post_to_json_with_like(row: &sqlx::postgres::PgRow, liked: Option<bool>) -> Value {
     let mut value = serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -331,10 +256,6 @@ fn group_to_json_flat(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Query parameters
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Default, Deserialize)]
 pub struct PostsQuery {
     pub page: Option<i64>,
@@ -372,12 +293,6 @@ pub struct CreateGroupRequest {
     pub privacy: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// Tập `post_id` mà người dùng hiện tại đã thích (1 truy vấn cho cả trang).
-/// Khách hoặc bảng `post_likes` chưa được migrate → tập rỗng, không lỗi.
 async fn liked_post_ids(pool: &DbPool, user: Option<&AuthUser>, ids: &[String]) -> Vec<String> {
     let Some(user) = user else { return Vec::new() };
     if ids.is_empty() {
@@ -397,7 +312,6 @@ async fn liked_post_ids(pool: &DbPool, user: Option<&AuthUser>, ids: &[String]) 
         .collect()
 }
 
-/// `GET /api/community/posts` — lấy danh sách các bài viết thảo luận.
 pub async fn get_posts(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -463,7 +377,6 @@ pub async fn get_posts(
     }))))
 }
 
-/// `POST /api/community/posts` — đăng bài thảo luận mới (có kiểm duyệt AI).
 pub async fn create_post(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -471,7 +384,6 @@ pub async fn create_post(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // AI moderation first — nothing reaches the database if it is rejected.
     assert_content_approved(&user.id, &body.content).await?;
 
     let group_id = body
@@ -504,7 +416,6 @@ pub async fn create_post(
     Ok(Json(ApiResponse::ok(post_to_json(&row))))
 }
 
-/// `GET /api/community/posts/:id` — lấy chi tiết một bài đăng.
 pub async fn get_post_by_id(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -529,7 +440,6 @@ pub async fn get_post_by_id(
     ))))
 }
 
-/// `POST /api/community/posts/:id/like` — thích một bài viết.
 pub async fn like_post(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -537,8 +447,6 @@ pub async fn like_post(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // The post must exist and be visible — mirror the old service's
-    // `NotFoundException("Bài viết không tồn tại hoặc đã bị khóa")`.
     let visible = crate::db::query(
         "SELECT 1 FROM posts WHERE id::text = $1 AND status = 'active' AND deleted_at IS NULL",
     )
@@ -554,12 +462,6 @@ pub async fn like_post(
         ));
     }
 
-    // Ghi (user_id, post_id) vào `post_likes`; UNIQUE + ON CONFLICT DO NOTHING
-    // làm thao tác này **idempotent** — bấm nhiều lần vẫn chỉ một lượt thích.
-    // Trước đây câu này là `UPDATE posts SET like_count = like_count + 1` vô điều
-    // kiện, nên bấm 10 lần là 10 lượt thích và không có cách bỏ thích.
-    // `posts.like_count` được đồng bộ bởi trigger `trg_post_likes_sync`
-    // (migration `add_post_likes.sql`).
     let inserted = crate::db::query(
         "INSERT INTO post_likes (user_id, post_id) \
          SELECT u.id, p.id FROM users u, posts p \
@@ -574,7 +476,6 @@ pub async fn like_post(
     .map_err(AppError::from)?
     .is_some();
 
-    // Đã thích từ trước → không cộng thêm, không bắn thông báo lần hai.
     if !inserted {
         return Ok(Json(ApiResponse::ok(serde_json::json!({
             "success": true,
@@ -584,8 +485,6 @@ pub async fn like_post(
         }))));
     }
 
-    // Notify the author only when the liker is someone else. Fire-and-forget:
-    // a failed notification must not fail the like itself.
     let author: Option<String> = crate::db::query("SELECT author_id FROM posts WHERE id::text = $1")
         .bind(&id)
         .fetch_optional(pool.db())
@@ -618,8 +517,6 @@ pub async fn like_post(
     }))))
 }
 
-/// `DELETE /api/community/posts/:id/like` — bỏ thích (idempotent: chưa thích thì
-/// không lỗi). `posts.like_count` do trigger của `post_likes` tự giảm.
 pub async fn unlike_post(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -655,7 +552,6 @@ pub async fn unlike_post(
     }))))
 }
 
-/// `GET /api/community/posts/:id/comments` — lấy danh sách bình luận.
 pub async fn get_comments(
     State(pool): State<DbPool>,
     Path(post_id): Path<String>,
@@ -692,7 +588,6 @@ pub async fn get_comments(
     }))))
 }
 
-/// `POST /api/community/posts/:id/comments` — thêm bình luận (có kiểm duyệt AI).
 pub async fn add_comment(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -701,7 +596,6 @@ pub async fn add_comment(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // The post must exist — mirror the old `NotFoundException`.
     let post_row = crate::db::query("SELECT id, author_id, title FROM posts WHERE id::text = $1 AND status = 'active' AND deleted_at IS NULL")
         .bind(&post_id)
         .fetch_optional(pool.db())
@@ -766,7 +660,6 @@ pub async fn add_comment(
     Ok(Json(ApiResponse::ok(comment_to_json(&row))))
 }
 
-/// `GET /api/community/groups` — lấy danh sách các nhóm học tập công cộng.
 pub async fn get_groups(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_SELECT_GROUPS)
         .fetch_all(pool.db())
@@ -775,12 +668,9 @@ pub async fn get_groups(State(pool): State<DbPool>) -> Result<Json<ApiResponse<V
 
     let groups: Vec<Value> = rows.iter().map(group_to_json_flat).collect();
 
-    // The old service returned the array directly (`repo.find(...)`), so `data`
-    // is the list itself, not `{ groups: [...] }`.
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(groups))))
 }
 
-/// `POST /api/community/groups` — tạo nhóm học tập mới.
 pub async fn create_group(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -818,7 +708,6 @@ pub async fn create_group(
     }))))
 }
 
-/// `POST /api/community/groups/:id/join` — tham gia nhóm học tập.
 pub async fn join_group(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -838,8 +727,6 @@ pub async fn join_group(
         None => return Err(AppError::NotFound("Không tìm thấy nhóm học tập".to_string())),
     };
 
-    // There is no `group_members` table yet (the old service only returned the
-    // message), so `member_count` is left untouched here.
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "message": format!("Đã tham gia nhóm học tập \"{}\" thành công!", name),
     }))))

@@ -10,6 +10,8 @@ import { opportunityIllustration } from '@/src/lib/illustrations';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { DetailPopup } from '@/components/ui/DetailPopup';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
+import ContentShell from '@/components/ui/ContentShell';
+import SectionHeader from '@/components/ui/SectionHeader';
 import { opportunityTypeLabel } from "@/src/lib/labels";
 export default function OpportunitiesPage() {
     const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
@@ -33,8 +35,7 @@ export default function OpportunitiesPage() {
             setLoading(false);
         }
     };
-    // `description` là nullable (opt_text ở backend) — `.toLowerCase()` trên null
-    // làm cả trang Cơ hội trắng khi một dòng không có mô tả.
+
     const filteredData = useMemo(() => {
         const needle = searchTerm.trim().toLowerCase();
         if (!needle)
@@ -43,23 +44,12 @@ export default function OpportunitiesPage() {
             .toLowerCase()
             .includes(needle));
     }, [opportunities, searchTerm]);
-    return (<div className="min-h-dvh bg-background text-foreground">
+    return (<ContentShell>
       <HubTabBar hubId="career" />
-      <div className="page-shell">
-      <div className="text-center space-y-6 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-widest">
-              <Compass className="w-4 h-4"/> Bản đồ Cơ hội
-          </div>
-          <h1 className="h1-page">Mở Rộng Giới Hạn</h1>
-          <p className="text-muted-foreground/60 leading-relaxed">
-              Khám phá các khóa học miễn phí, cuộc thi, hoạt động ngoại khóa và tìm kiếm đồng đội để cùng nhau chinh phục thử thách.
-          </p>
-      </div>
+      <SectionHeader title="Cơ hội & Cuộc thi" subtitle="Khám phá khoá học miễn phí, cuộc thi và hoạt động ngoại khóa để mở rộng giới hạn của bạn." icon={Compass}/>
 
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-card border border-border p-4 rounded-xl">
           <div className="flex overflow-x-auto w-full md:w-auto gap-2 pb-2 md:pb-0 scrollbar-hide">
-              {/* Truyền **mã** DB (`competition`) chứ không phải nhãn tiếng Việt: trước
-                  đây filter gửi "Cuộc thi" và backend so `type = 'Cuộc thi'` → 0 dòng. */}
               {[{ value: '', label: 'Tất cả' }, { value: 'competition', label: 'Cuộc thi' }, { value: 'course', label: 'Khóa học' }, { value: 'event', label: 'Hoạt động' }].map((tab) => (<button key={tab.value} onClick={() => setActiveCategory(tab.value)} aria-pressed={activeCategory === tab.value} className={`px-6 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all ${activeCategory === tab.value ? 'bg-primary text-primary-foreground' : 'bg-card text-muted-foreground/70 hover:text-foreground hover:bg-muted border border-border'}`}>
                       {tab.label}
                   </button>))}
@@ -70,7 +60,6 @@ export default function OpportunitiesPage() {
           </div>
       </div>
 
-      
       {loading ? (<div className="flex justify-center py-12"><Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/></div>) : filteredData.length > 0 ? (<div className="card-grid">
               {filteredData.map(opp => (<div key={opp.id} className="card-surface card-equal group flex flex-col relative">
                       <BookmarkButton targetType="opportunity" targetId={opp.id} size="sm" className="absolute top-3 right-3 z-10"/>
@@ -118,7 +107,6 @@ export default function OpportunitiesPage() {
               <p className="text-muted-foreground/60">Không tìm thấy cơ hội nào phù hợp.</p>
           </div>)}
 
-      
       {selectedOpp && (<DetailPopup open={!!selectedOpp} onClose={() => setSelectedOpp(null)} title={selectedOpp.title} subtitle={opportunityTypeLabel(selectedOpp.category)} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <p className="text-foreground/80 leading-relaxed">
@@ -155,7 +143,5 @@ export default function OpportunitiesPage() {
             </div>
           </div>
         </DetailPopup>)}
-
-    </div>
-    </div>);
+    </ContentShell>);
 }

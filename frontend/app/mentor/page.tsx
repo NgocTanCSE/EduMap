@@ -1,9 +1,10 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { InteractiveGridPattern } from '@/components/ui/magic/InteractiveGridPattern';
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
-import { Search, Star, Sparkles, UserCheck, Calendar, BrainCircuit, Loader2 } from 'lucide-react';
+import { Search, Star, Sparkles, UserCheck, Calendar, BrainCircuit } from 'lucide-react';
 import { mentorService } from '../../src/services/mentor.service';
 import { authService } from '../../src/services/auth.service';
 import { CardSkeleton } from '../../src/components/ui/Skeleton';
@@ -71,7 +72,7 @@ export default function MentorPage() {
     };
     const filteredMentors = mentors.filter(m => m.user?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         m.specialties?.some((s: string) => s.toLowerCase().includes(searchTerm.toLowerCase())));
-    return (<div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-8">
+    return (<ContentShell>
       <HubTabBar hubId="community"/>
       <div className="bg-card p-6 sm:p-8 lg:p-10 rounded-[22px] border border-border/80 shadow-orvel flex flex-col md:flex-row justify-between items-center gap-8 relative overflow-hidden">
         <InteractiveGridPattern className="opacity-30 [mask-image:radial-gradient(450px_circle_at_top_right,white,transparent)]"/>
@@ -135,7 +136,6 @@ export default function MentorPage() {
           </button>))}
       </div>
 
-      
       {loading ? (<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {[1, 2, 3, 4].map(i => (<CardSkeleton key={i}/>))}
         </div>) : (<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -180,8 +180,7 @@ export default function MentorPage() {
             </div>)}
         </div>)}
 
-      {/* Danh sách bị cắt theo `page` nhưng trước đây không render Pagination →
-          cố vấn từ thứ 7 trở đi không thể truy cập (import Pagination là dead). */}
+      {}
       {!loading && filteredMentors.length > pageSize && (<Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(filteredMentors.length / pageSize))} onPageChange={setPage} totalItems={filteredMentors.length} pageSize={pageSize}/>)}
 
       {selectedMentor && (<DetailPopup open={!!selectedMentor} onClose={() => setSelectedMentor(null)} title={selectedMentor.user?.full_name || selectedMentor.name || "Cố vấn"} subtitle={selectedMentor.specialties?.[0] || selectedMentor.bio || ""} maxWidth="2xl">
@@ -233,5 +232,5 @@ export default function MentorPage() {
             </div>
           </div>
         </DetailPopup>)}
-    </div>);
+    </ContentShell>);
 }

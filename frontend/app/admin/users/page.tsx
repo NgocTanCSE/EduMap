@@ -4,7 +4,6 @@ import { adminService, User } from '../../../src/services/admin.service';
 import { toast } from "@/src/lib/toast";
 import { Users, Search, CheckCircle, XCircle, ChevronLeft, ChevronRight, Filter, Save } from 'lucide-react';
 
-/** Vai trò khớp `user_role_enum` (xem AGENTS.md §37 — 12 giá trị). */
 const ROLE_OPTIONS: { value: string; label: string }[] = [
     { value: "student", label: "Học sinh" },
     { value: "teacher", label: "Giáo viên" },
@@ -37,10 +36,10 @@ export default function AdminUsersPage() {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
-    /** Bản nháp chỉnh sửa theo từng user: role/status chưa lưu. */
+
     const [drafts, setDrafts] = useState<Record<string, { role: string; status: string }>>({});
     const [savingId, setSavingId] = useState<string | null>(null);
-    /** Vai trò thực tế trong `user_role_enum` (production có thể chỉ còn 6 giá trị). */
+
     const [enumRoles, setEnumRoles] = useState<string[]>([]);
     const roleOptions = enumRoles.length > 0
         ? enumRoles.map((value) => ({ value, label: ROLE_LABELS[value] || value }))
@@ -104,7 +103,7 @@ export default function AdminUsersPage() {
             toast.info('Không có thay đổi nào để lưu.');
             return;
         }
-        // Đổi vai trò là hành động nhạy cảm — luôn confirm.
+
         if (roleChanged) {
             const roleLabel = roleOptions.find(r => r.value === d.role)?.label || d.role;
             if (!window.confirm(`Đổi vai trò của ${u.email} thành “${roleLabel}”? Hành động này thay đổi quyền truy cập ngay lập tức.`))
@@ -255,7 +254,6 @@ export default function AdminUsersPage() {
               </table>
               </div>
 
-              
               <div className="p-4 sm:p-6 border-t border-border flex flex-wrap gap-3 justify-between items-center">
                 <p className="text-xs text-muted-foreground/60">
                   Hiển thị {users.length} trên {meta.total} người dùng

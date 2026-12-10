@@ -117,7 +117,7 @@ export default function ResourceExchangePage() {
             setSavedMatches(res.items || []);
         }
         catch (error) {
-            // Chưa đăng nhập / backend lạnh → danh sách rỗng, không chặn phần còn lại.
+
             console.error("Error fetching saved matches:", error);
             setSavedMatches([]);
         }
@@ -508,8 +508,7 @@ export default function ResourceExchangePage() {
         </div>
       </div>);
     };
-    // Ô lọc Loại/Khu vực trước đây chỉ ảnh hưởng lời gọi AI xếp hạng, không lọc
-    // danh sách hiển thị. Lọc ngay trên client để hai ô đó có tác dụng thật.
+
     const filteredResources = resources.filter((r) => {
         const typeOk = !typeFilter || String(r.type || "") === typeFilter;
         const regionOk = !regionFilter.trim() ||
@@ -543,7 +542,6 @@ export default function ResourceExchangePage() {
         })}
       </div>
 
-      
       {tab === "provide" && (<div>
           <div className="flex flex-col sm:flex-row gap-3 sm:items-end justify-between mb-5 p-4 bg-card/60 border border-border/80 rounded-2xl shadow-sm">
             <div className="flex flex-col sm:flex-row gap-3 sm:items-end flex-1">
@@ -576,7 +574,6 @@ export default function ResourceExchangePage() {
             </div>) : (<EmptyState title="Chưa có nguồn lực" description="Hãy đăng nguồn lực đầu tiên để bắt đầu chia sẻ." icon={<Package className="w-8 h-8 text-foreground/30"/>}/>)}
         </div>)}
 
-      
       {tab === "request" && (<div>
           {loading ? (<div className="space-y-4">
               {Array.from({ length: 3 }).map((_, i) => (<Card key={i} className="border-border h-36 animate-pulse"/>))}
@@ -585,7 +582,6 @@ export default function ResourceExchangePage() {
             </div>) : (<EmptyState title="Chưa có yêu cầu nào" description="Hãy đăng yêu cầu đầu tiên để tìm kiếm nguồn lực." icon={<PackageOpen className="w-8 h-8 text-foreground/30"/>}/>)}
         </div>)}
 
-      
       {tab === "matches" && (<div>
           <div className="flex flex-col sm:flex-row gap-3 sm:items-end justify-between mb-5 p-4 bg-card/60 border border-border/80 rounded-2xl shadow-sm">
             <div className="flex flex-col sm:flex-row gap-3 sm:items-end flex-1">
@@ -635,7 +631,6 @@ export default function ResourceExchangePage() {
                 {rankedMatches.map((match, idx) => (<MatchResultCard key={`${match.resource_id}-${match.request_id}`} match={match} idx={idx}/>))}
               </div>
 
-              
               {transportPlan.length > 0 && (<div className="mt-6">
                   <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                     <CalendarDays className="w-5 h-5 text-muted-foreground"/>
@@ -673,7 +668,6 @@ export default function ResourceExchangePage() {
           {!matchesCached && !loadingRank && rankedMatches.length === 0 && (<EmptyState title="Chưa có kết quả ghép" description="Chưa có kết quả ghép — bấm “Ghép bằng AI” để chạy ngay. Kết quả tự động của AI Auto-Scheduler sẽ hiển thị khi có." icon={<BrainCircuit className="w-8 h-8 text-foreground/30"/>}/>)}
           {matchesCached && !loadingRank && rankedMatches.length === 0 && (<EmptyState title="Chưa tìm thấy cặp ghép" description="AI đã phân tích nhưng chưa tìm thấy cặp cung–cầu phù hợp. Hãy thử thêm nguồn lực/yêu cầu mới hoặc điều chỉnh bộ lọc." icon={<Package className="w-8 h-8 text-foreground/30"/>}/>)}
 
-          
           <div className="mt-8">
             <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
               <ClipboardList className="w-5 h-5 text-muted-foreground"/>
@@ -727,7 +721,6 @@ export default function ResourceExchangePage() {
           </div>
         </div>)}
 
-      
       {showResourceModal && (<CreateResourceModal form={resourceForm} setForm={setResourceForm} onSave={handleCreateResource} onClose={() => setShowResourceModal(false)}/>)}
       {showRequestModal && (<CreateRequestModal form={requestForm} setForm={setRequestForm} onSave={handleCreateRequest} onClose={() => setShowRequestModal(false)}/>)}
 

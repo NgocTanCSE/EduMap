@@ -1,18 +1,3 @@
-//! Internship module — `/api/internships/*`: danh sách, chi tiết, tìm kiếm
-//! vị trí thực tập thường ngày (PostGIS), tạo cơ hội thực tập (chỉ doanh
-//! nghiệp) và ứng tuyển.
-//!
-//! Mirrors `backend/src/modules/internship/internship.controller.ts` +
-//! `internship.service.ts`.
-//! - `internships.company_id` -> `organizations.id` (join lấy tên + avatar).
-//! - `internships.location_point` là `GEOGRAPHY(POINT)` — đọc qua
-//!   `ST_AsText()`, ghi qua `ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)`.
-//! - `internship_applications.tracking_id` UNIQUE (trùng khóa -> `409`),
-//!   ứng tuyển phải `status = 'open' + chưa có hồ sơ`.
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-//! Postgres/PostGIS only.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -22,10 +7,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct InternshipListQuery {
@@ -40,7 +21,6 @@ pub struct InternshipNearbyQuery {
     pub radius: Option<f64>,
 }
 
-/// `status` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateInternshipForm {
@@ -57,17 +37,12 @@ pub struct CreateInternshipForm {
     pub longitude: Option<f64>,
 }
 
-/// `coverLetter` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
 #[allow(non_snake_case)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ApplyForm {
     pub coverLetter: Option<String>,
 }
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_LIST_BASE: &str = r#"
     SELECT i.id, i.title, i.description, i.field, i.salary_range, i.duration,
@@ -134,11 +109,6 @@ const DB_SELECT_EXISTING_APPLICATION: &str = r#"
     WHERE user_id::text = $1 AND internship_id::text = $2
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
-/// Parse a PostGIS `POINT (lng, lat)` text representation into `[lat, lng]`.
 fn parse_point_text(text: &str) -> Option<[f64; 2]> {
     let text = text.trim();
     let text = text.trim_start_matches("POINT(");
@@ -158,10 +128,6 @@ fn parse_point_text(text: &str) -> Option<[f64; 2]> {
     }
 }
 
-/// Build the JSON for one internship row.
-///
-/// `location_point` is a PostGIS `GEOGRAPHY(POINT)` — `ST_AsText()` emits
-/// `POINT (lng lat)`, so the first coordinate is the longitude.
 fn row_to_json(row: &sqlx::postgres::PgRow) -> Value {
     let location = crate::db::opt_text(&row, "location_point")
         .and_then(|s| parse_point_text(&s));
@@ -189,12 +155,6 @@ fn row_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Guards
-// ---------------------------------------------------------------------------
-
-/// Chuyển `sqlx::Error` sang `AppError`, biến đổi unique-violation (23505)
-// thành `Conflict` để frontend nhận được thông điệp rõ thay vì 500.
 fn to_app_error(e: sqlx::Error) -> AppError {
     if let Some(db_err) = e.as_database_error() {
         if db_err.code().map_or(false, |c| c == "23505") {
@@ -204,12 +164,6 @@ fn to_app_error(e: sqlx::Error) -> AppError {
     AppError::from(e)
 }
 
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/internships` — danh sách vị trí đang mở, phân trang.
 pub async fn get_internships(
     State(pool): State<DbPool>,
     Query(q): Query<InternshipListQuery>,
@@ -242,7 +196,6 @@ pub async fn get_internships(
     }))))
 }
 
-/// `GET /api/internships/nearby` — tìm vị trí thực tập theo bán kính (PostGIS).
 pub async fn get_nearby(
     State(pool): State<DbPool>,
     Query(q): Query<InternshipNearbyQuery>,
@@ -273,7 +226,6 @@ pub async fn get_nearby(
     }))))
 }
 
-/// `GET /api/internships/:id` — chi tiết vị trí thực tập.
 pub async fn get_internship_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -294,7 +246,6 @@ pub async fn get_internship_by_id(
     }
 }
 
-/// `POST /api/internships` — đăng tuyển (chỉ doanh nghiệp / JWT).
 pub async fn create_internship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -331,7 +282,6 @@ pub async fn create_internship(
     }))))
 }
 
-/// `POST /api/internships/:id/apply` — nộp hồ sơ ứng tuyển thực tập.
 pub async fn apply_internship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

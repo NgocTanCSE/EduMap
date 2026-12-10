@@ -1,12 +1,3 @@
-//! Certificate module — `/api/certificates/*`: cấp chứng nhận số, xác thực
-//! chứng nhận, hồ sơ năng lực và tải PDF chứng nhận.
-//!
-//! Mirrors `backend/src/modules/certificate/certificate.controller.ts` +
-//! `certificate.service.ts`. Dữ liệu mới lives in `certificate_templates` +
-//! `user_certificates` (bảng `certificates` legacy bị bỏ).
-//!
-//! Tất cả SQL dùng runtime API (`query!` cần DB khi compile).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -28,11 +19,6 @@ use std::io::{BufWriter, Cursor};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tracing::warn;
 
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-/// Tìm một chứng nhận theo mã xác thực (kèm người dùng, mẫu và tổ chức).
 const DB_SELECT_CERT_BY_CODE: &str = r#"
     SELECT uc.id, uc.user_id, uc.template_id,
            CAST(uc.issued_at AS TEXT) AS issued_at,
@@ -50,18 +36,15 @@ const DB_SELECT_CERT_BY_CODE: &str = r#"
     WHERE uc.verify_code = $1
 "#;
 
-/// Kiểm tra người dùng đã sở hữu chứng chỉ của mẫu này chưa.
 const DB_SELECT_EXISTING_CERT: &str = r#"
     SELECT id FROM user_certificates
     WHERE user_id::text = $1 AND template_id::text = $2
 "#;
 
-/// Kiểm tra mẫu chứng nhận tồn tại (và lấy tên để gửi sang blockchain).
 const DB_SELECT_TEMPLATE: &str = r#"
     SELECT id, name FROM certificate_templates WHERE id::text = $1
 "#;
 
-/// Cấp mã xác thực mới.
 const DB_INSERT_CERTIFICATE: &str = r#"
     INSERT INTO user_certificates
         (id, user_id, template_id, issued_at, verify_code,
@@ -76,7 +59,6 @@ const DB_INSERT_CERTIFICATE: &str = r#"
             status
 "#;
 
-/// Hồ sơ năng lực: các chứng nhận còn hiệu lực của người dùng.
 const DB_SELECT_PORTFOLIO: &str = r#"
     SELECT uc.id, uc.user_id, uc.template_id,
            CAST(uc.issued_at AS TEXT) AS issued_at,
@@ -94,11 +76,6 @@ const DB_SELECT_PORTFOLIO: &str = r#"
     ORDER BY uc.issued_at DESC
 "#;
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// `POST /api/certificates/issue` body (old backend: camelCase `userId`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct IssueCertificateBody {
     #[serde(rename = "userId", alias = "user_id")]
@@ -107,14 +84,8 @@ pub struct IssueCertificateBody {
     pub template_id: String,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Binary alphabet cho mã xác thực (0-9, A-Z).
 const BASE36_ALPHABET: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/// Mã hóa một số thành base-36 (chữ hoa).
 fn to_base36(mut value: u64) -> String {
     if value == 0 {
         return String::from("0");
@@ -127,10 +98,6 @@ fn to_base36(mut value: u64) -> String {
     chars.into_iter().rev().collect()
 }
 
-/// Tạo mã xác thực dạng `CERT-{millis base36}-{4 ký tự base36}`.
-///
-/// Giống cũ backend (`Date.now().toString(36) + Math.random().toString(36)`),
-/// nhưng không phụ thuộc vào `rand` (chưa có trong Cargo.toml).
 fn generate_verify_code() -> String {
     static SEED: AtomicU64 = AtomicU64::new(0);
 
@@ -139,7 +106,6 @@ fn generate_verify_code() -> String {
         .expect("time went backwards")
         .as_millis() as u64;
 
-    //Seed thay đổi theo thời gian + bộ đếm để tránh trùng trong cùng mili giây.
     let mixed = now ^ SEED.fetch_add(1, Ordering::Relaxed);
     let rand = (mixed & 0x0000_FFFF_FFFF_F000) >> 12;
 
@@ -150,8 +116,6 @@ fn generate_verify_code() -> String {
     )
 }
 
-
-/// Ký số chứng chỉ qua module blockchain.
 fn sign_with_blockchain(
     user_id: &str,
     cert_code: &str,
@@ -160,24 +124,6 @@ fn sign_with_blockchain(
     Some(crate::modules::blockchain::sign_certificate(user_id, cert_code, template_name))
 }
 
-// ---------------------------------------------------------------------------
-// Mount
-// ---------------------------------------------------------------------------
-
-
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/certificates/issue` — admin/moderator cấp chứng nhận số mới.
-///
-/// Body: `{ "userId": "...", "templateId": "..." }`.
-/// - Template không tồn tại → `404 NotFound`.
-/// - Người dùng đã sở hữu chứng chỉ này → `400 BadRequest`.
-/// - Gọi `POST /api/blockchain/sign` để ký số; nếu blockchain chưa port
-///   (`module` chưa có trong Rust), `blockchain_metadata = null` và
-///   `degraded = true`.
 pub async fn issue_certificate(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -248,10 +194,6 @@ pub async fn issue_certificate(
     }))))
 }
 
-/// `GET /api/certificates/verify/:code` — xác thực chứng nhận (công khai).
-///
-/// Trả về `{ isValid, message, details }`. Mã sai → 200 + `isValid = false`
-/// (không phải 404, để người quét mã không đoán được cấu trúc DB).
 pub async fn verify_certificate(
     State(pool): State<DbPool>,
     Path(code): Path<String>,
@@ -289,16 +231,12 @@ pub async fn verify_certificate(
     }))))
 }
 
-/// `GET /api/certificates/portfolio` — hồ sơ năng lực cá nhân (JWT).
-///
-/// Lỗi DB không làm 500: trả về `{ total: 0, certificates: [] }`.
 pub async fn get_portfolio(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Sai DB → trả về rỗng thay vì 500 (giống cũ service `getUserPortfolio`).
     let certs = match crate::db::query(DB_SELECT_PORTFOLIO)
         .bind(&user.id)
         .fetch_all(pool.db())
@@ -341,13 +279,6 @@ pub async fn get_portfolio(
     }))))
 }
 
-/// `GET /api/certificates/download/{*code}` — tải PDF chứng nhận (công khai).
-///
-/// `code` nhận toàn bộ phần còn lại của segment (bao gồm `.pdf` nếu có),
-/// handler tự strip hậu tố `.pdf` trước khi tìm chứng chỉ.
-///
-/// Trả về nhị phân PDF với `Content-Type: application/pdf` và
-/// `Content-Disposition: attachment`. Chứng chỉ không tìm thấy → 404.
 pub async fn download_certificate_pdf(
     State(pool): State<DbPool>,
     Path(code): Path<String>,
@@ -390,24 +321,13 @@ pub async fn download_certificate_pdf(
     Ok(response)
 }
 
-// ---------------------------------------------------------------------------
-// PDF generator (printpdf)
-// ---------------------------------------------------------------------------
-
-/// Khổ A4 nằm ngang (297 × 210 mm).
 const PAGE_W: f64 = 297.0;
 const PAGE_H: f64 = 210.0;
-/// Viền cách mép (mm).
+
 const MARGIN: f64 = 10.0;
 
-/// Font TrueType nhúng — hỗ trợ đầy đủ dấu tiếng Việt (font chuẩn 14 của PDF
-/// chỉ có WinAnsi, không đủ cho ă/đ/ơ/ư).
 const FONT_BYTES: &[u8] = include_bytes!("./certificate/DejaVuSans.ttf");
 
-/// Render một chứng nhận thành bộ nhớ đệm.
-///
-/// Bố cục giống cũ `certificate.service.ts`: viền vàng, tiêu đề căn giữa,
-/// tên người nhận nổi bật, mã xác thực + QR code ở góc dưới phải.
 fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppError> {
     let (doc, page, layer) =
         PdfDocument::new("Chứng nhận EduMap", Mm(PAGE_W), Mm(PAGE_H), "Layer 1");
@@ -418,7 +338,6 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
         .add_external_font(&mut font_cursor)
         .map_err(|e| AppError::Internal(format!("không nạp được font: {}", e)))?;
 
-    // Viền màu vàng (#eab308), dày 5 pt.
     let mut border = Line::from_iter(vec![
         (Point::new(Mm(MARGIN), Mm(MARGIN)), false),
         (Point::new(Mm(PAGE_W - MARGIN), Mm(MARGIN)), false),
@@ -439,7 +358,6 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
     layer.set_fill_color(dark.clone());
     layer.begin_text_section();
 
-    // Tiêu đề
     let title = "CHỨNG NHẬN HOÀN THÀNH";
     layer.set_font(&font, 40.0);
     layer.set_text_cursor(
@@ -448,13 +366,11 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
     );
     layer.write_text(title, &font);
 
-    // Dòng trao tặng
     let subtitle = "Hệ thống Bản đồ Giáo dục EduMap Biên Hòa trân trọng trao tặng cho:";
     layer.set_font(&font, 20.0);
     layer.set_text_cursor(center_x(subtitle, 20.0), Mm(135.0));
     layer.write_text(subtitle, &font);
 
-    // Tên người nhận (màu vàng, lớn)
     let recipient: String = crate::db::opt_text(&row, "full_name").unwrap_or_default();
     let recipient_name = if recipient.is_empty() {
         "Học viên EduMap".to_string()
@@ -466,7 +382,6 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
     layer.set_text_cursor(center_x(&recipient_name, 35.0), Mm(110.0));
     layer.write_text(&recipient_name, &font);
 
-    // Lý do
     layer.set_fill_color(dark.clone());
     layer.set_font(&font, 20.0);
     layer.set_text_cursor(
@@ -475,13 +390,11 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
     );
     layer.write_text("Vì đã hoàn thành xuất sắc:", &font);
 
-    // Tên mẫu chứng chỉ
     let template_name: String = crate::db::text(&row, "template_name");
     layer.set_font(&font, 25.0);
     layer.set_text_cursor(center_x(&template_name, 25.0), Mm(70.0));
     layer.write_text(&template_name, &font);
 
-    // Mã xác thực + ngày cấp
     layer.set_font(&font, 12.0);
     layer.set_text_cursor(Mm(30.0), Mm(38.0));
     layer.write_text(
@@ -496,17 +409,12 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
 
     layer.end_text_section();
 
-    // QR code: quét để xác thực online.
     let verify_code: String = crate::db::text(&row, "verify_code");
     let qr_url = format!("https://edumap.vn/verify/{}", verify_code);
     let qr_code = QrCode::new(qr_url.as_bytes())
         .map_err(|e| AppError::Internal(format!("tạo QR thất bại: {}", e)))?;
     let qr_image = qr_code.render::<Luma<u8>>().build();
 
-    // `printpdf::image` (image 0.24) chấp nhận `ImageDecoder` — `ImageBuffer`
-    // (image 0.23, do `@qr` crate generate) KHÔNG triển khai trait này. Nén QR
-    // thành PNG (image 0.23 `PngEncoder`), sau đó đọc lại qua
-    // `printpdf::image_crate` (image 0.24 `PngDecoder`) để `Image::try_from`.
     let qr_png = {
         use ::image::ImageEncoder;
         let mut png = Vec::new();
@@ -537,7 +445,6 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
         },
     );
 
-    // Nhãn dưới mã QR (giống cũ `generateCertificatePdf`).
     layer.begin_text_section();
     layer.set_font(&font, 8.0);
     layer.set_text_cursor(Mm(PAGE_W - MARGIN - qr_size - 10.0), Mm(27.0));
@@ -551,7 +458,6 @@ fn render_certificate_pdf(row: &sqlx::postgres::PgRow) -> Result<Vec<u8>, AppErr
     Ok(out)
 }
 
-/// Căn ngang một dòng văn bản (ước lượng độ rộng ký tự ≈ 0.55 × cỡ chữ).
 fn center_x(text: &str, font_size: f64) -> Mm {
     let width_mm = text.chars().count() as f64 * font_size * 0.55 * 25.4 / 72.0;
     Mm((PAGE_W - width_mm) / 2.0)

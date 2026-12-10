@@ -1,15 +1,9 @@
-//! Health + status endpoints.
-
 use crate::common::response::ApiResponse;
 use crate::db::pool::{is_healthy, DbPool};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::extract::State;
 
-/// `/api/health` — public, checked by the proxy (no JWT required).
-///
-/// The response is the standard JSON envelope with a `Ping` field so the
-/// frontend can tell whether the database is reachable.
 pub async fn get_health(
     State(pool): State<DbPool>,
 ) -> impl axum::response::IntoResponse {
@@ -25,7 +19,6 @@ pub async fn get_health(
     (status, axum::Json(ApiResponse::<serde_json::Value>::ok(data))).into_response()
 }
 
-/// `/api/health/db` — the pool status (the connection string works or not).
 pub async fn get_db_status(
     State(pool): State<DbPool>,
 ) -> impl axum::response::IntoResponse {

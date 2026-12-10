@@ -1,6 +1,8 @@
 "use client";
 import { useEscapeKey } from "@/src/hooks/useEscapeKey";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
+import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
 import { avatarFallback, ILLUSTRATIONS, onImageError } from '@/src/lib/illustrations';
 import { MessageSquare, Heart, Share2, Search, Users, Flame, ShieldAlert, FileText, X, CheckCircle2 } from 'lucide-react';
@@ -16,7 +18,7 @@ import { DetailPopup } from '@/components/ui/DetailPopup';
 import Thumb from "@/components/ui/Thumb";
 export default function CommunityPage() {
     const [posts, setPosts] = useState<any[]>([]);
-    // Phản ánh trạng thái like thật (khởi tạo từ cờ `liked` của API).
+
     const [likedPosts, setLikedPosts] = useState<Set<string>>(() => new Set());
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(1);
@@ -28,7 +30,7 @@ export default function CommunityPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedPost, setSelectedPost] = useState<any>(null);
     const [isCreating, setIsCreating] = useState(false);
-    // Esc đóng hộp thoại đăng bài (modal tự viết, không dùng DetailPopup).
+
     useEscapeKey(isCreating, () => setIsCreating(false));
     const [newTitle, setNewTitle] = useState('');
     const [newContent, setNewContent] = useState('');
@@ -55,8 +57,7 @@ export default function CommunityPage() {
             const fetchedPosts = payload.posts || [];
             if (page === 1) {
                 setPosts(fetchedPosts);
-                // Nút thích phải đúng ngay sau khi tải lại: API trả `liked` cho
-                // người đang đăng nhập (đọc từ `post_likes`).
+
                 setLikedPosts(new Set(fetchedPosts
                     .filter((p: any) => p.is_liked ?? p.liked)
                     .map((p: any) => String(p.id))));
@@ -135,7 +136,7 @@ export default function CommunityPage() {
                 setPosts([created, ...posts]);
             }
             else {
-                // Không có object bài trả về (edge) → refetch để chắc chắn thấy bài mới.
+
                 toast.success('Đăng bài thành công!');
                 await fetchPosts(selectedGroupId || undefined, searchTerm || undefined);
             }
@@ -150,16 +151,14 @@ export default function CommunityPage() {
             setIsSubmitting(false);
         }
     };
-    // Like/unlike thật: backend ghi `post_likes` (UNIQUE user+post) và trigger
-    // đồng bộ `posts.like_count`, nên thao tác lặp không còn cộng dồn và bấm lại
-    // là bỏ thích. `likedPosts` khởi tạo từ cờ `liked` của API.
+
     const handleLike = async (postId: string) => {
         if (!authService.isLoggedIn()) {
             toast.error('Bạn cần đăng nhập để thích bài viết.');
             return;
         }
         const wasLiked = likedPosts.has(postId);
-        // Cập nhật lạc quan để nút phản hồi ngay.
+
         setLikedPosts((prev) => {
             const next = new Set(prev);
             if (wasLiked)
@@ -182,7 +181,7 @@ export default function CommunityPage() {
             }
         }
         catch (error) {
-            // Hoàn tác khi server từ chối.
+
             setLikedPosts((prev) => {
                 const next = new Set(prev);
                 if (wasLiked)
@@ -211,11 +210,10 @@ export default function CommunityPage() {
         }
         return '@edumap_member';
     };
-    return (<div className="w-full bg-background px-4 py-6 text-foreground sm:px-6 sm:py-8 lg:px-8 xl:px-10">
+    return (<ContentShell>
       <HubTabBar hubId="community"/>
       <div className="w-full flex flex-col lg:flex-row gap-8 items-start">
 
-        
         <div className="flex-1 w-full space-y-6 min-w-0">
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-border/80 shadow-sm">
             <div>
@@ -242,7 +240,6 @@ export default function CommunityPage() {
             </div>
           </header>
 
-          
           {isCreating && (<div className="fixed inset-0 z-modal flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
                   <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 w-full max-w-2xl relative shadow-xl">
                       <button onClick={() => setIsCreating(false)} className="absolute top-5 right-5 text-muted-foreground hover:text-foreground">
@@ -265,13 +262,12 @@ export default function CommunityPage() {
                   </div>
               </div>)}
 
-          
           <div className="space-y-4">
             {loading && page === 1 ? (<div className="space-y-4">
                   <CardSkeleton /><CardSkeleton /><CardSkeleton />
                 </div>) : posts.length > 0 ? (<>
                 {posts.map(post => (<article key={post.id} className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm hover:shadow-md transition-all hover:border-foreground/20 relative group">
-                        
+
                         <div className="flex items-start justify-between gap-3 mb-3">
                             <div className="flex items-center gap-3 min-w-0">
                                 <img src={post.author?.avatar_url || avatarFallback(post.author?.full_name)} onError={onImageError(avatarFallback(post.author?.full_name))} alt="" className="w-11 h-11 rounded-full border border-border object-cover shrink-0 ring-2 ring-border"/>
@@ -298,7 +294,6 @@ export default function CommunityPage() {
                             <BookmarkButton targetType="community_post" targetId={post.id} size="sm"/>
                         </div>
 
-                        
                         <div onClick={() => setSelectedPost(post)} className="cursor-pointer space-y-2 mb-4">
                             <h3 className="text-base sm:text-lg font-bold text-foreground group-hover:text-foreground/70 transition-colors">
                                 {post.title}
@@ -312,7 +307,6 @@ export default function CommunityPage() {
                               </a>)}
                         </div>
 
-                        
                         <div className="pt-3 border-t border-border/70 flex items-center justify-between text-muted-foreground text-xs max-w-md">
                             <button type="button" onClick={() => setSelectedPost(post)} className="flex items-center gap-2 hover:text-foreground transition-colors py-1 px-2.5 rounded-lg hover:bg-secondary group/btn">
                                 <MessageSquare size={16} className="group-hover/btn:scale-110 transition-transform"/>
@@ -349,7 +343,6 @@ export default function CommunityPage() {
           </div>
         </div>
 
-        
         <aside className="w-full lg:w-80 shrink-0 space-y-6">
             <div className="bg-card border border-border/80 rounded-2xl p-5 space-y-5 shadow-sm sticky top-6">
                 <div>
@@ -394,7 +387,6 @@ export default function CommunityPage() {
 
       </div>
 
-      
       {selectedPost && (<DetailPopup open={!!selectedPost} onClose={() => setSelectedPost(null)} title={selectedPost.title} subtitle={selectedPost.author?.full_name} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-3 pb-3 border-b border-border">
@@ -439,5 +431,5 @@ export default function CommunityPage() {
             </div>
           </div>
         </DetailPopup>)}
-    </div>);
+    </ContentShell>);
 }

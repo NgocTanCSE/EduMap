@@ -5,6 +5,7 @@ import { careerService } from '../../src/services/career.service';
 import { authService } from '../../src/services/auth.service';
 import { StatSkeleton, CardSkeleton } from '../../src/components/ui/Skeleton';
 import { HubTabBar } from '@/components/hubs/HubTabBar';
+import ContentShell from '@/components/ui/ContentShell';
 function CareerDashboard() {
     const [stats, setStats] = useState({
         skillsCount: 0,
@@ -32,8 +33,7 @@ function CareerDashboard() {
                 careerService.searchJobs({ limit: 3 }).catch(() => ({ jobs: [] })),
                 careerService.getCareerSuggestions().catch(() => ({ top_suggestions: [] }))
             ]);
-            // Ba endpoint này trả `{ total, items }` (career.rs:973), không phải
-            // mảng — `skills.length` là `undefined` nên thẻ thống kê trống trơn.
+
             const countOf = (payload: any): number => {
                 if (Array.isArray(payload))
                     return payload.length;
@@ -167,13 +167,13 @@ function CareerDashboard() {
     </div>);
 }
 export default function CareerPage() {
-    return (<div className="min-h-dvh w-full bg-background overflow-hidden flex flex-col">
+    return (<div className="h-dvh w-full overflow-hidden flex flex-col bg-background">
       <HubTabBar hubId="career" />
 
       <div className="flex-1 overflow-y-auto">
-        <div className="page-shell">
+        <ContentShell>
           <CareerDashboard />
-        </div>
+        </ContentShell>
       </div>
     </div>);
 }

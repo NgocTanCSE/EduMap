@@ -214,7 +214,7 @@ class ResourceExchangeService {
         const qs = refresh ? '?refresh=true' : '';
         return this.fetchWithAuth(`${API_BASE_URL}/cached-matches${qs}`);
     }
-    /** `GET /api/resource-exchange/matches` — các cặp ghép đã lưu (vòng đời thật). */
+
     async getMatches(params?: {
         resource_id?: string;
         request_id?: string;
@@ -233,8 +233,7 @@ class ResourceExchangeService {
         const query = qs.toString();
         const url = query ? `${API_BASE_URL}/matches?${query}` : `${API_BASE_URL}/matches`;
         const raw = await this.fetchWithAuth(url);
-        // Backend Rust trả camelCase (resourceId/requestId/matchScore/createdAt) —
-        // chuẩn hoá về shape `ResourceMatch` (snake_case) để trang dùng thống nhất.
+
         const items = (raw?.items || []).map((row: any): ResourceMatch => ({
             id: String(row.id ?? ""),
             resource_id: String(row.resource_id ?? row.resourceId ?? ""),
@@ -249,14 +248,14 @@ class ResourceExchangeService {
         }));
         return { items, total: Number(raw?.total ?? items.length) };
     }
-    /** `POST /api/resource-exchange/matches` — lưu cặp ghép AI đề xuất (pending). */
+
     async saveMatch(payload: SaveMatchPayload): Promise<{ id: string; status: MatchStatus; existing?: boolean }> {
         return this.fetchWithAuth(`${API_BASE_URL}/matches`, {
             method: "POST",
             body: JSON.stringify(payload),
         });
     }
-    /** `PATCH /api/resource-exchange/matches/{id}/status` — đổi trạng thái cặp ghép. */
+
     async updateMatchStatus(id: string, status: MatchStatus): Promise<any> {
         return this.fetchWithAuth(`${API_BASE_URL}/matches/${id}/status`, {
             method: "PATCH",

@@ -1,15 +1,3 @@
-//! Business module — `/api/business/*`: hồ sơ doanh nghiệp (danh sách, chi tiết,
-//! tạo/cập nhật, xác minh), sản phẩm và dịch vụ (CRUD, theo chủ sở hữu),
-//! đánh giá (một đánh giá/một người/một mục), giỏ hàng (thêm/xóa/xoá sạch),
-//! thanh toán (một giao dịch Postgres原子 — rollback khi lỗi) và đơn hàng
-//! (góc nhìn người mua + góc nhìn doanh nghiệp).
-//!
-//! Mirrors `backend/src/modules/business/business.controller.ts` +
-//! `business.service.ts`. Các endpoint danh sách/chi tiết là public (phục vụ
-//! marketplace/storefront); các handler write tự xác thực.
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -21,17 +9,6 @@ use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-// ---------------------------------------------------------------------------
-// Auth helpers (giống career.rs / admin.rs)
-// ---------------------------------------------------------------------------
-
-/// Người dùng đã đăng nhập: các route public của business (danh sách sản phẩm,
-// dịch vụ, hồ sơ) không nhận `AuthUser` từ router (`PUBLIC_PATHS`), nên các
-// handler write tự kiểm và trả `401` khi JWT thiếu.
-
-/// Kiểm tra người gọi có phải là chủ sở hữu của hồ sơ doanh nghiệp hay không.
-// Các thao tác CRUD sản phẩm/dịch vụ bị khoá theo `user_id` của hồ sơ —
-// tương đương với `@Roles(EMPLOYER, ADMIN)` kết hợp kiểm tra owner ở old service.
 async fn ensure_owner(
     pool: &DbPool,
     bp_id: &str,
@@ -58,7 +35,6 @@ async fn ensure_owner(
     Ok(())
 }
 
-/// `business_profiles` của người gọi (dùng cho góc nhìn vendor).
 async fn user_business_profile(pool: &DbPool, user: &AuthUser) -> Result<String, AppError> {
     let row = crate::db::query(r#"SELECT "id" FROM business_profiles WHERE "user_id"::text = $1"#)
         .bind(&user.id)
@@ -72,8 +48,6 @@ async fn user_business_profile(pool: &DbPool, user: &AuthUser) -> Result<String,
     }
 }
 
-/// Chuyển `sqlx::Error` sang `AppError`, biến đổi unique-violation (23505)
-// thành `Conflict` để frontend nhận được thông điệp rõ thay vì 500.
 fn to_app_error(e: sqlx::Error) -> AppError {
     if let Some(db_err) = e.as_database_error() {
         if db_err.code().map_or(false, |c| c == "23505") {
@@ -82,12 +56,6 @@ fn to_app_error(e: sqlx::Error) -> AppError {
     }
     AppError::from(e)
 }
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-// --- business_profiles -------------------------------------------------------
 
 const DB_SELECT_PROFILES: &str = r#"
     SELECT "id", "user_id", "name", "description", "industry", "website",
@@ -156,8 +124,6 @@ const DB_VERIFY_PROFILE: &str = r#"
     RETURNING "id", "is_verified", CAST("updated_at" AS TEXT) AS updated_at
 "#;
 
-// --- products ----------------------------------------------------------------
-
 const DB_SELECT_PRODUCTS: &str = r#"
     SELECT "id", "name", "description", CAST("price" AS TEXT) AS price, "currency",
            "category", "stock", "image_url", "business_profile_id",
@@ -198,8 +164,6 @@ const DB_UPDATE_PRODUCT: &str = r#"
 const DB_DELETE_PRODUCT: &str = r#"
     DELETE FROM products WHERE "id"::text = $1 AND "business_profile_id"::text = $2
 "#;
-
-// --- business_services -------------------------------------------------------
 
 const DB_SELECT_SERVICES: &str = r#"
     SELECT "id", "name", "description", CAST("price" AS TEXT) AS price, "currency",
@@ -242,8 +206,6 @@ const DB_DELETE_SERVICE: &str = r#"
     DELETE FROM business_services WHERE "id"::text = $1 AND "business_profile_id"::text = $2
 "#;
 
-// --- reviews -----------------------------------------------------------------
-
 const DB_SELECT_PRODUCT_REVIEWS: &str = r#"
     SELECT r."id", r."user_id", u.full_name, r."rating", r."comment",
            CAST(r."created_at" AS TEXT) AS created_at
@@ -258,8 +220,6 @@ const DB_SELECT_SERVICE_REVIEWS: &str = r#"
     WHERE r."service_id" = $1 ORDER BY r."created_at" DESC
 "#;
 
-/// Phát hiện đánh giá đã tồn tại của cùng một người dùng trên cùng một mục.
-// `reviews` không có unique constraint nên phải kiểm bằng query.
 const DB_CHECK_REVIEW: &str = r#"
     SELECT "id" FROM reviews
     WHERE "user_id"::text = $1 AND COALESCE("product_id", "service_id") = $2
@@ -270,8 +230,6 @@ const DB_INSERT_REVIEW: &str = r#"
     VALUES ($1::uuid,$2::uuid,$3,$4,$5)
     RETURNING "id", CAST("created_at" AS TEXT) AS created_at
 "#;
-
-// --- cart --------------------------------------------------------------------
 
 const DB_SELECT_CART: &str = r#"
     SELECT ci."id", ci."userId", ci."productId", ci."serviceId", ci."quantity",
@@ -312,8 +270,6 @@ const DB_CLEAR_CART: &str = r#"
     DELETE FROM cart_items WHERE "userId"::text = $1
 "#;
 
-// --- checkout (single transaction) ------------------------------------------
-
 const DB_CHECKOUT_LOCK_CART: &str = r#"
     SELECT ci."id", ci."userId", ci."productId", ci."serviceId", ci."quantity",
            p.name AS product_name, CAST(p.price AS TEXT) AS product_price,
@@ -348,8 +304,6 @@ const DB_INSERT_TRANSACTION: &str = r#"
     RETURNING "id"
 "#;
 
-// --- orders ------------------------------------------------------------------
-
 const DB_SELECT_MY_ORDERS: &str = r#"
     SELECT "id", "userId", CAST("totalAmount" AS TEXT) AS total_amount, "currency",
            "status", "shippingAddress", CAST("created_at" AS TEXT) AS created_at
@@ -379,10 +333,6 @@ const DB_SELECT_VENDOR_ORDERS: &str = r#"
     WHERE p."business_profile_id"::text = $1 OR s."business_profile_id"::text = $1
     ORDER BY o."created_at" DESC
 "#;
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ProfileForm {
@@ -443,9 +393,6 @@ pub struct ReviewForm {
     pub comment: Option<String>,
 }
 
-/// Body của `POST /api/business/cart/add`. Client gửi camelCase (`itemId`,
-/// `itemType`) nhưng bản cũ chỉ nhận snake_case nên request thật bị 422 —
-/// nhận cả hai kiểu.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CartAddForm {
     #[serde(alias = "itemId")]
@@ -460,10 +407,6 @@ pub struct CheckoutForm {
     pub shipping_address: String,
     pub payment_method: String,
 }
-
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
 
 fn profile_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
@@ -608,11 +551,6 @@ fn vendor_order_item_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Lấy danh sách đánh giá của một sản phẩm/dịch vụ (kèm tên người đánh giá).
 async fn fetch_reviews(
     pool: &DbPool,
     kind: &str,
@@ -630,16 +568,10 @@ async fn fetch_reviews(
     Ok(rows.iter().map(review_to_json).collect())
 }
 
-/// Từ chối các trường trống/whitespace (tương đương `@IsNotEmpty`).
 fn is_blank(s: Option<&String>) -> bool {
     s.as_ref().map(|v| v.trim().is_empty()).unwrap_or(true)
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — business_profiles
-// ---------------------------------------------------------------------------
-
-/// `GET /api/business` — danh sách tất cả hồ sơ doanh nghiệp liên kết.
 pub async fn get_profiles(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_SELECT_PROFILES)
         .fetch_all(pool.db())
@@ -651,7 +583,6 @@ pub async fn get_profiles(State(pool): State<DbPool>) -> Result<Json<ApiResponse
     }))))
 }
 
-/// `GET /api/business/:id/profile` — chi tiết hồ sơ doanh nghiệp.
 pub async fn get_profile(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -676,7 +607,6 @@ pub async fn get_profile(
     }
 }
 
-/// `POST /api/business/profile` — tạo mới hoặc cập nhật hồ sơ doanh nghiệp.
 pub async fn create_or_update_profile(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -694,8 +624,6 @@ pub async fn create_or_update_profile(
         .await
         .map_err(to_app_error)?;
 
-    // Cập nhật: old service chỉ ghi đè name / description / industry /
-    // website / logo_url; address / lat / lng giữ nguyên.
     if existing.is_some() {
         crate::db::query(DB_UPDATE_PROFILE)
             .bind(form.name.as_deref())
@@ -708,7 +636,7 @@ pub async fn create_or_update_profile(
             .await
             .map_err(to_app_error)?;
     } else {
-        // Tạo mới: `is_verified = false`, chờ admin/moderator xác minh.
+
         crate::db::query(DB_INSERT_PROFILE)
             .bind(&user.id)
             .bind(form.name.as_deref().unwrap())
@@ -716,16 +644,15 @@ pub async fn create_or_update_profile(
             .bind(form.industry.as_deref())
             .bind(form.website.as_deref())
             .bind(form.logo_url.as_deref())
-            .bind::<Option<String>>(None) // address
-            .bind::<Option<String>>(None) // lat
-            .bind::<Option<String>>(None) // lng
+            .bind::<Option<String>>(None)
+            .bind::<Option<String>>(None)
+            .bind::<Option<String>>(None)
             .bind(false)
             .execute(pool.db())
             .await
             .map_err(to_app_error)?;
     }
 
-    // Trả lại toàn bộ hồ sơ (giống old service trả về entity đã save).
     let row = crate::db::query(DB_SELECT_PROFILE_BY_USER)
         .bind(&user.id)
         .fetch_one(pool.db())
@@ -743,7 +670,6 @@ pub async fn create_or_update_profile(
     }))))
 }
 
-/// `POST /api/business/:id/verify` — xác minh hồ sơ (dành cho quản trị viên).
 pub async fn verify_profile(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -769,11 +695,6 @@ pub async fn verify_profile(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — products
-// ---------------------------------------------------------------------------
-
-/// `POST /api/business/:bpId/products` — tạo sản phẩm mới.
 pub async fn create_product(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -807,7 +728,6 @@ pub async fn create_product(
     }))))
 }
 
-/// `GET /api/business/:bpId/products` — danh sách sản phẩm của một hồ sơ.
 pub async fn get_products(
     State(pool): State<DbPool>,
     Path(bp_id): Path<String>,
@@ -823,7 +743,6 @@ pub async fn get_products(
     }))))
 }
 
-/// `GET /api/business/products/:id` — chi tiết sản phẩm theo ID.
 pub async fn get_product(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -843,7 +762,6 @@ pub async fn get_product(
     }
 }
 
-/// `PUT /api/business/:bpId/products/:id` — cập nhật sản phẩm.
 pub async fn update_product(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -877,7 +795,6 @@ pub async fn update_product(
     }
 }
 
-/// `DELETE /api/business/:bpId/products/:id` — xóa sản phẩm.
 pub async fn delete_product(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -901,11 +818,6 @@ pub async fn delete_product(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — business_services
-// ---------------------------------------------------------------------------
-
-/// `POST /api/business/:bpId/services` — tạo dịch vụ mới.
 pub async fn create_service(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -939,7 +851,6 @@ pub async fn create_service(
     }))))
 }
 
-/// `GET /api/business/:bpId/services` — danh sách dịch vụ của một hồ sơ.
 pub async fn get_services(
     State(pool): State<DbPool>,
     Path(bp_id): Path<String>,
@@ -955,7 +866,6 @@ pub async fn get_services(
     }))))
 }
 
-/// `GET /api/business/services/:id` — chi tiết dịch vụ theo ID.
 pub async fn get_service(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -975,7 +885,6 @@ pub async fn get_service(
     }
 }
 
-/// `PUT /api/business/:bpId/services/:id` — cập nhật dịch vụ.
 pub async fn update_service(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1009,7 +918,6 @@ pub async fn update_service(
     }
 }
 
-/// `DELETE /api/business/:bpId/services/:id` — xóa dịch vụ.
 pub async fn delete_service(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1033,11 +941,6 @@ pub async fn delete_service(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — reviews
-// ---------------------------------------------------------------------------
-
-/// `POST /api/business/products/:id/reviews` — đánh giá sản phẩm.
 pub async fn create_product_review(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1061,7 +964,6 @@ pub async fn create_product_review(
         return Err(AppError::Conflict("Bạn đã gửi đánh giá cho mục này rồi.".to_string()));
     }
 
-    // Xác nhận sản phẩm tồn tại (giống old service).
     let product = crate::db::query(r#"SELECT "id" FROM products WHERE "id"::text = $1"#)
         .bind(&id)
         .fetch_optional(pool.db())
@@ -1089,7 +991,6 @@ pub async fn create_product_review(
     }))))
 }
 
-/// `GET /api/business/products/:id/reviews` — danh sách đánh giá sản phẩm.
 pub async fn get_product_reviews(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1105,7 +1006,6 @@ pub async fn get_product_reviews(
     }))))
 }
 
-/// `POST /api/business/services/:id/reviews` — đánh giá dịch vụ.
 pub async fn create_service_review(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1156,7 +1056,6 @@ pub async fn create_service_review(
     }))))
 }
 
-/// `GET /api/business/services/:id/reviews` — danh sách đánh giá dịch vụ.
 pub async fn get_service_reviews(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1172,11 +1071,6 @@ pub async fn get_service_reviews(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — cart
-// ---------------------------------------------------------------------------
-
-/// `GET /api/business/cart` — nội dung giỏ hàng của người dùng.
 pub async fn get_cart(State(pool): State<DbPool>, user: Option<Extension<AuthUser>>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
     let rows = crate::db::query(DB_SELECT_CART)
@@ -1190,8 +1084,6 @@ pub async fn get_cart(State(pool): State<DbPool>, user: Option<Extension<AuthUse
     }))))
 }
 
-/// `POST /api/business/cart/add` — thêm sản phẩm/dịch vụ vào giỏ (cộng dồn
-// quantity nếu mục đã tồn tại).
 pub async fn add_to_cart(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1250,7 +1142,6 @@ pub async fn add_to_cart(
     }))))
 }
 
-/// `DELETE /api/business/cart/:id` — xóa một mục khỏi giỏ.
 pub async fn remove_from_cart(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1273,7 +1164,6 @@ pub async fn remove_from_cart(
     }))))
 }
 
-/// `DELETE /api/business/cart` — xóa toàn bộ giỏ hàng.
 pub async fn clear_cart(State(pool): State<DbPool>, user: Option<Extension<AuthUser>>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
@@ -1288,14 +1178,6 @@ pub async fn clear_cart(State(pool): State<DbPool>, user: Option<Extension<AuthU
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — checkout
-// ---------------------------------------------------------------------------
-
-/// `POST /api/business/checkout` — thanh toán và tạo đơn hàng trong một
-// giao dịch Postgres duy nhất: khóa các dòng giỏ hàng (`FOR UPDATE`), kiểm
-// tồn kho, trừ stock, ghi `orders` + `order_items` + `business_transactions`,
-// xóa giỏ, commit. Bất kỳ bước nào thất bại → rollback.
 pub async fn checkout(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1410,11 +1292,6 @@ pub async fn checkout(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers — orders
-// ---------------------------------------------------------------------------
-
-/// `GET /api/business/orders/me` — lịch sử đơn hàng của người dùng.
 pub async fn get_my_orders(State(pool): State<DbPool>, user: Option<Extension<AuthUser>>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
@@ -1469,7 +1346,6 @@ pub async fn get_my_orders(State(pool): State<DbPool>, user: Option<Extension<Au
     }))))
 }
 
-/// `GET /api/business/orders/vendor` — danh sách đơn hàng của doanh nghiệp.
 pub async fn get_vendor_orders(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

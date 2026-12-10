@@ -1,20 +1,3 @@
-//! Payment module — `/api/payment/*`: xử lý thanh toán mô phỏng (tăng
-//! `business_transactions` → `orders` → `bookings`), giống old backend.
-//!
-//! Routing table (JWT — cả 2 endpoint đều yêu cầu token):
-//!
-//! ```text
-//! POST /api/payment/process/:transactionId -> JWT, thanh toán giao dịch
-//! POST /api/payment/booking/:bookingId    -> JWT, tạo giao dịch thanh toán lịch hẹn
-//! ```
-//!
-//! Mirrors `backend/src/modules/payment/payment.controller.ts` +
-//! `payment.service.ts`. Marketplace (order) và mentor (booking) chạy chung
-//! `business_transactions` (camelCase columns).
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị
-//! cấm). Postgres-only.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -25,33 +8,18 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// Body của `POST /api/payment/process/:transactionId` (đối tượng `method`).
 #[derive(Debug, Deserialize)]
 pub struct ProcessForm {
-    /// Trường `method` (alias `paymentMethod`) — giữ nghĩa.
+
     #[serde(alias = "paymentMethod", default)]
     payment_method: Option<String>,
 }
 
-/// Body của `POST /api/payment/booking/:bookingId`.
 #[derive(Debug, Deserialize)]
 pub struct BookingForm {
     #[serde(alias = "paymentMethod", default)]
     payment_method: Option<String>,
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_TRANSACTION: &str = r#"
     SELECT "id", "orderId", "paymentMethod", "status",
@@ -90,8 +58,6 @@ const DB_UPDATE_ORDER_STATUS: &str = r#"
     WHERE "id"::text = $1
 "#;
 
-/// Giao dịch chưa có `orderId` (booking): chèn `PENDING` với `orderId = NULL`,
-/// vì `business_transactions.orderId` cho phép NULL để hỗ trợ thanh toán lịch hẹn.
 const DB_INSERT_TRANSACTION: &str = r#"
     INSERT INTO "business_transactions" ("orderId", "paymentMethod", "status", "amount")
     VALUES ($1, $2, $3, $4)
@@ -117,10 +83,6 @@ const DB_UPDATE_BOOKING_PAYMENT: &str = r#"
     WHERE "id"::text = $2 AND "student_id"::text = $3
 "#;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 fn is_staff_role(role: &str) -> bool {
     matches!(role, "admin" | "moderator")
 }
@@ -138,13 +100,6 @@ fn transaction_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/payment/process/:transactionId` — thanh toán một giao dịch
-/// (demo): luôn thành công, tăng `transaction.status` → `SUCCESS`, đơn hàng
-/// → `PAID` khi có, giao dịch → `paid`.
 pub async fn process_payment(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -169,7 +124,6 @@ pub async fn process_payment(
         }
     };
 
-    // Giao dịch đã được thanh toán trước đó (replayed request).
     if crate::db::opt_text(&transaction, "status") == Some("SUCCESS".to_string()) {
         return Ok(Json(ApiResponse::ok(serde_json::json!({
             "message": "Giao dịch này đã được thanh toán thành công.",
@@ -180,7 +134,6 @@ pub async fn process_payment(
 
     let txn_id: String = transaction.get("id");
 
-    // Ownership: chỉ chủ giao dịch (order/booking) hoặc staff được thanh toán.
     let role = user.role.clone();
     let order_id = crate::db::opt_text(&transaction, "orderId");
     if let Some(order_id) = order_id.as_deref() {
@@ -223,7 +176,6 @@ pub async fn process_payment(
         .await
         .map_err(AppError::from)?;
 
-    // Thanh toán đơn hàng (nếu giao dịch có order_id).
     if let Some(order_id) = crate::db::opt_text(&transaction, "orderId") {
         let order = crate::db::query(DB_SELECT_ORDER_BY_ID)
             .bind(&order_id)
@@ -251,11 +203,6 @@ pub async fn process_payment(
     }))))
 }
 
-/// `POST /api/payment/booking/:bookingId` — tạo giao dịch thanh toán cho
-/// lịch hẹn Mentor: chèn `PENDING` `business_transactions` từ `booking.amount`
-/// và liên kết `bookings.transaction_id` + `payment_status` = `paid`.
-///
-/// Loop lại (`payment_status='paid'`) → trả về `message` lịch hẹn đã thanh toán.
 pub async fn create_booking_transaction(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -288,8 +235,6 @@ pub async fn create_booking_transaction(
         }))));
     }
 
-    // Chèn giao dịch `PENDING` cho thanh toán (nếu không thể — ràng buộc
-    // `orderId` — log cảnh báo và vẫn thực thi liên kết nếu được).
     let txn = match crate::db::query(DB_INSERT_TRANSACTION)
         .bind(None::<Option<String>>)
         .bind(payment_method)

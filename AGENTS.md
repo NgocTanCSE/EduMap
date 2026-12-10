@@ -5171,3 +5171,90 @@ Chủ repo phản hồi 4 điểm trên web thật
   (chỉ TS2307 môi trường).
 - `unused2.js` sạch trên mọi file đã sửa.
 - Runtime truth = host sau khi người dùng deploy (Vercel + Render).
+
+## 52. Đồng bộ toàn bộ hub + dọn sạch comment (2026-12-10)
+
+Yêu cầu: việc ở §51 phải áp cho **toàn bộ dự án**, không chỉ 3 trang; và các
+trang dành cho vai trò khác student phải khác UI/UX + logic nghiệp vụ (không
+port y chang); đồng thời dọn hết comment trong file đã sửa.
+
+### 52.1 Khung trang đồng nhất (mọi hub)
+
+Trước đây mỗi trang tự dựng khung (padding, `max-w`, hero căn giữa) → chat chội.
+Nay toàn bộ trang hub dùng chung `ContentShell` + `HubTabBar` + `SectionHeader`:
+
+| Trang | Trước | Sau |
+|---|---|---|
+| `/intl` | div riêng + hero "Vươn Ra Biển Lớn" | ContentShell + SectionHeader "Du học & Trao đổi"; tab `role=tablist`; thẻ mở `DetailPopup` |
+| `/surveys` | div riêng + hero bo tròn | ContentShell + SectionHeader "Ý kiến đóng góp"; danh sách thẻ `card-surface`; **bấm thẻ mở popup làm khảo sát tại chỗ** (trước là điều hướng `/surveys/[id]`) |
+| `/community` | `div px-4 py-6 … xl:px-10` | `ContentShell` (giữ header 2 cột trong trang) |
+| `/hs-connection` | div riêng | ContentShell + SectionHeader "Kết nối & Học hỏi" |
+| `/leaderboard` | div riêng + hero căn giữa | ContentShell + SectionHeader "Bảng xếp hạng" |
+| `/mentor` | div riêng | ContentShell (giữ hero gradient + AI match CTA) |
+| `/library` | `<main>` tự padding | `ContentShell` |
+| `/opportunities` | `min-h-dvh` + `page-shell`, hero căn giữa | ContentShell + SectionHeader "Cơ hội & Cuộc thi" |
+| `/impact` | div tự padding | `ContentShell` |
+| `/language-bridge` | div tự padding | `ContentShell` |
+| `/career` | `min-h-dvh` + `page-shell` | `h-dvh` + `ContentShell` trong vùng cuộn (né `min-h-screen` tràn) |
+| `/career/predictive` | div tự padding + hero | ContentShell + SectionHeader "Dự báo nghề nghiệp AI" |
+| `/career/roadmap` | `p-8` + hero "AI Personalized Generator" | ContentShell + SectionHeader "Lộ trình nghề nghiệp" |
+| `/scholarships` | header nằm giữa trang | header gộp dưới `HubTabBar` |
+| `/volunteer` | div riêng | thêm `SectionHeader` trong `page-shell` |
+
+### 52.2 Chi tiết mở dạng popup (đồng bộ toàn site)
+
+| Trang danh sách | Trước | Sau |
+|---|---|---|
+| `/career/jobs` | `Link → /career/jobs/{id}` | `DetailPopup` (mô tả, kỹ năng, nộp hồ sơ + CV inline); deep-link `?job=<id>` |
+| `/internships` | `Link → /internships/{id}` | `DetailPopup` (mô tả, trạng thái, ứng tuyển inline) |
+| `/hackathon` | `Link → /hackathon/{id}` | `DetailPopup` (mô tả đã tách provenance + nút mở trang cuộc thi) |
+| `/surveys` | `Link → /surveys/{id}` | `DetailPopup` làm khảo sát tại chỗ |
+| `/scholarships`, `/opportunities`, `/events` | đã popup từ trước | giữ nguyên |
+
+Trang chi tiết `[id]` vẫn tồn tại (deep link/SEO). Thẻ có `BookmarkButton` dùng
+`div role="button"` để tránh `<button>` lồng `<button>`.
+
+### 52.3 UI/UX + nghiệp vụ riêng cho từng vai trò
+
+- `RoleDashboardShell` có thêm dải **"Hành động nhanh"** — mỗi vai trò một bộ
+  nút khác nhau (khai báo `quickActions` trong `src/lib/role-dashboard.ts`):
+  - `teacher` → Đăng học liệu, Lịch mentoring, Xem hồ sơ công khai
+  - `school` → Tạo học bổng, Tạo sự kiện, Trang học bổng công khai
+  - `sponsor` → Đăng nhu cầu, Ghép nối AI, Chiến dịch quyên góp
+  - `moderator` → Duyệt nội dung, Quản lý người dùng, Cộng đồng
+  - `admin` → Người dùng, Thống kê, Duyệt nội dung
+- `components/ui/RoleConsoleStrip.tsx` (mới): dải nhận diện vai trò (icon + nhãn
+  vai trò + tóm tắt + chip số liệu), màu theo vai trò (school = primary,
+  teacher = info, sponsor = success) — gắn trên `/school`, `/teacher`, `/sponsor`
+  ngay dưới `SectionHeader`, để 3 console không còn trông giống trang student.
+- `/school`, `/teacher`, `/sponsor` đã ẩn khỏi `/features` và `HubTabBar` với
+  vai trò không đủ quyền (§51.4, `Feature.roles` + `canAccessFeature`).
+
+### 52.4 Backend: `description` cho khảo sát
+
+`surveys.description` đã có trong DB nhưng câu SELECT danh sách/chi tiết không
+đọc → popup khảo sát chỉ có tiêu đề. Đã thêm `description` vào
+`DB_SELECT_SURVEYS` + `DB_SELECT_SURVEY_BY_ID` + `survey_to_json`; đồng thời
+danh sách lọc `status IN ('active','open')` (CHECK constraint cho phép
+`active/inactive/draft/closed`; UI trước đây hiển thị `open` nhưng DB không có).
+`Survey` type FE thêm `description?: string | null`.
+
+### 52.5 Dọn comment toàn bộ
+
+`/tmp/opencode/strip_comments.py` (state-machine, nhận biết chuỗi/regex/raw
+string) xoá comment ở **145 file** (84 frontend, 61 backend): `//`, `/* */`,
+`{/* */}`, `//!` module doc. Giữ nguyên directive (`//!` bị xoá nhưng
+`eslint-disable-next-line`, `@ts-*`, `//! [` không còn trong code). Kết quả:
+`grep -rlE '^\s*//|\{/\*|^\s*/\*' frontend … backend/src` → 0 file (trừ 1
+`eslint-disable-next-line` hợp lệ ở `career/jobs/page.tsx`).
+
+Đã revert 2 file bị stripper cắt nhầm chuỗi `https://` trong JSX
+(`hackathon/[id]`, `impact-match`) và dọn thủ công.
+
+### 52.6 Kiểm chứng (local)
+
+- `cargo check` 0 error · `cargo test` 22/22 · 161 endpoint sweep 0 statement leak
+  (14 lỗi 5xx còn lại là proxy ai-service không chạy local).
+- Parse toàn bộ `.ts/.tsx` frontend: OK. `tsc --noEmit` 406 file → 0 lỗi type thật.
+- Backend runtime: `/api/surveys` trả `description`; `/api/surveys/{id}` trả
+  `questions_json` đúng.

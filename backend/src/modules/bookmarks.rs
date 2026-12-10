@@ -1,23 +1,3 @@
-//! Bookmarks module — `/api/bookmarks/*`: đánh dấu (bookmark) nội dung yêu
-//! thích, có lọc theo loại (`?target_type=`) — danh sách join tiêu đề của
-//! từng loại, toggle bỏ/ưa thích.
-//!
-//! Routing table (tất cả các endpoints cần JWT):
-//!
-//! ```text
-//! GET  /api/bookmarks?target_type=... -> JWT, danh sách bookmark (title join)
-//! POST /api/bookmarks                 -> JWT, toggle (ưa/bỏ)
-//! ```
-//!
-//! Mirrors `backend/src/modules/bookmarks/bookmarks.controller.ts` +
-//! `bookmarks.service.ts` (`listBookmarksDetailed` + `toggleBookmark`).
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị
-//! cấm). Postgres-only.
-//!
-//! Tiền bối của old service: `TITLE_JOINS` — 11 loại có join; loại khác trả
-//! về `title = null`.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -29,17 +9,6 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// `GET /api/bookmarks?target_type=` — bộ lọc đối tượng bookmark.
-/// `target_type` giữ lại để client gửi kèm (không đọc).
 #[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct ListQuery {
@@ -47,15 +16,12 @@ pub struct ListQuery {
     target_type: Option<String>,
 }
 
-/// Body của `POST /api/bookmarks` (toggle).
 #[derive(Debug, Deserialize)]
 pub struct ToggleForm {
     target_type: String,
     target_id: String,
 }
 
-/// Đối tượng bookmark trả về (bảng `bookmarks`).
-/// `title` không đọc (tiêu đề lấy theo `target_type` riêng — xem `list()`).
 #[allow(dead_code)]
 struct BookmarkItem {
     target_type: String,
@@ -64,8 +30,6 @@ struct BookmarkItem {
     created_at: String,
 }
 
-/// Nhóm bookmark theo `target_type` để fetch title cho từng loại; giống
-/// `TITLE_JOINS` của old backend (11 loại + graceful cho loại còn lại).
 #[derive(Debug)]
 struct TitleJoin {
     table: String,
@@ -98,8 +62,6 @@ fn title_join(type_name: &str) -> Option<TitleJoin> {
     }
 }
 
-/// Lấy tiêu đề của một nhóm `target_id` cho một loại (query với `IN`).
-/// Lỗi DB → trả về bản đồ rỗng (title giảm xuống `null`).
 async fn title_lookup(
     pool: &sqlx::PgPool,
     target_type: &str,
@@ -153,10 +115,6 @@ async fn title_lookup(
     Ok(map)
 }
 
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
-
 const DB_SELECT_BOOKMARKS: &str = r#"
     SELECT "id", "user_id", "target_type", "target_id",
            CAST("created_at" AS TEXT) AS "created_at"
@@ -181,12 +139,6 @@ const DB_DELETE_BOOKMARK: &str = r#"
     WHERE "user_id"::text = $1 AND "target_type" = $2 AND "target_id" = $3
 "#;
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/bookmarks?target_type=` — danh sách bookmark + tiêu đề (title
-/// join cho mỗi loại). Trả về `{ items }`.
 pub async fn list(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -212,7 +164,6 @@ pub async fn list(
         })
         .collect();
 
-    // Nhóm theo `target_type` để lấy tiêu đề cho từng loại.
     let mut types: HashMap<String, Vec<String>> = HashMap::new();
     for item in &items {
         types
@@ -221,7 +172,6 @@ pub async fn list(
             .push(item.target_id.clone());
     }
 
-    // Lỗi không làm 500: trả về `title: null` cho loại đó.
     let mut titles: HashMap<String, HashMap<String, String>> = HashMap::new();
     for (target_type, ids) in types {
         match title_lookup(pool.db(), &target_type, &ids).await {
@@ -251,9 +201,6 @@ pub async fn list(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": jsons }))))
 }
 
-/// `POST /api/bookmarks` — toggle một bookmark (ưa/bỏ).
-///
-/// Body: `{ "target_type": "...", "target_id": "..." }`.
 pub async fn toggle(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -277,7 +224,6 @@ pub async fn toggle(
 
     let bookmarked = existing.is_none();
 
-    // `existing` is moved into the block by this match.
     match existing {
         Some(_row) => {
             crate::db::query(DB_DELETE_BOOKMARK)

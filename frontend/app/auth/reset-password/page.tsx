@@ -38,7 +38,7 @@ function ResetPasswordForm() {
         try {
             await authService.resetPassword(token.trim(), password);
             setDone(true);
-            // Đưa người dùng về trang đăng nhập sau khi đọc xong thông báo.
+
             setTimeout(() => router.push("/auth/login?reset=1"), 2200);
         } catch (err: any) {
             setError(err?.message || "Đặt lại mật khẩu thất bại.");

@@ -1,26 +1,3 @@
-//! Gamification module — `/api/gamification/*`: bảng xếp hạng, tiến độ cá
-//! nhân, huy hiệu, nộp hoạt động xanh và cấp điểm/huy hiệu bởi admin.
-//!
-//! Routing table (applied by `Router::layer(AuthLayer)` in `router.rs`;
-//! `leaderboard` là công khai, các endpoint khác tự kiểm JWT):
-//!
-//! ```text
-//! GET  /api/gamification/leaderboard         -> public, top 10 theo điểm
-//! GET  /api/gamification/my-progress         -> JWT, tiến độ + hạng của mình
-//! GET  /api/gamification/my-badges           -> JWT, danh sách huy hiệu
-//! POST /api/gamification/submit-activity     -> JWT, nộp hoạt động xanh (+50đ)
-//! GET  /api/gamification/progress/:userId    -> JWT, tiến độ user khác
-//! POST /api/gamification/grant-points       -> JWT + admin/mod, cộng điểm
-//! POST /api/gamification/grant-achievement  -> JWT + admin/mod, cấp huy hiệu
-//! ```
-//!
-//! Mirrors `backend/src/modules/gamification/gamification.controller.ts` +
-//! `gamification.service.ts`. Các write handler tự lấy `AuthUser` từ request
-//! và trả `401` khi thiếu token; `grant-*` kiểm vai trò (`admin`/`moderator`),
-//! `progress/:userId` chỉ cho phép chủ tài khoản hoặc staff.
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -33,19 +10,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use serde_json::Map;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-/// Staff (admin / moderator) được xem tiến độ của người khác.
 fn is_staff(user: &AuthUser) -> bool {
     matches!(user.role.as_str(), "admin" | "moderator")
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_LEADERBOARD: &str = r#"
     SELECT CAST("up"."user_id" AS TEXT) AS "user_id",
@@ -122,10 +89,6 @@ const DB_SUBMIT_ACTIVITY: &str = r#"
     RETURNING CAST("id" AS TEXT) AS "id"
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn progress_json(user_id: &str, total: i64, badge_names: Vec<String>) -> Value {
     let level = (total / 100) + 1;
     serde_json::json!({
@@ -161,12 +124,6 @@ fn badge_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Shared helpers
-// ---------------------------------------------------------------------------
-
-/// Cộng điểm cho một người dùng (dùng chung bởi submit/grant/đăng ký sự kiện).
-/// `reference_id` để tránh cộng trùng khi một hoạt động được gửi hai lần.
 async fn award_points(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     user_id: &str,
@@ -186,7 +143,6 @@ async fn award_points(
     Ok(())
 }
 
-/// Lấy tổng điểm + danh sách huy hiệu của một người dùng.
 async fn fetch_progress(
     pool: &sqlx::PgPool,
     user_id: &str,
@@ -211,10 +167,6 @@ async fn fetch_progress(
     Ok((total, badges))
 }
 
-// ---------------------------------------------------------------------------
-// Request forms
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubmitActivityForm {
@@ -237,12 +189,6 @@ pub struct GrantAchievementForm {
     achievement: String,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/gamification/leaderboard` — bảng xếp hạng 10 người dẫn đầu
-/// (public).
 pub async fn get_leaderboard(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let rows = crate::db::query(DB_LEADERBOARD)
         .fetch_all(pool.db())
@@ -266,8 +212,6 @@ pub async fn get_leaderboard(State(pool): State<DbPool>) -> Result<Json<ApiRespo
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(users))))
 }
 
-/// `GET /api/gamification/my-progress` — tiến độ, hạng và huy hiệu của
-/// người dùng đăng nhập (JWT).
 pub async fn get_my_progress(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -299,7 +243,6 @@ pub async fn get_my_progress(
     ))))
 }
 
-/// `GET /api/gamification/my-badges` — danh sách huy hiệu đã nhận (JWT).
 pub async fn get_user_badges(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -316,8 +259,6 @@ pub async fn get_user_badges(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(badges))))
 }
 
-/// `POST /api/gamification/submit-activity` — nộp hoạt động xanh
-/// (activityType + proofUrl bắt buộc), trạng thái `pending` và cộng 50 điểm.
 pub async fn submit_activity(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -366,8 +307,6 @@ pub async fn submit_activity(
     Ok(Json(ApiResponse::ok(progress_json(&user.id, total, badges))))
 }
 
-/// `GET /api/gamification/progress/:userId` — tiến độ của một người dùng
-/// khác (chủ tài khoản hoặc staff mới được xem).
 pub async fn get_user_progress(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -383,14 +322,12 @@ pub async fn get_user_progress(
 
     let (total, badges) = fetch_progress(pool.db(), &user_id).await?;
     if total == 0 {
-        // Keep parity with the old NotFoundException behaviour when there is
-        // genuinely no row, but a zero sum is a valid (empty) progress.
+
     }
 
     Ok(Json(ApiResponse::ok(progress_json(&user_id, total, badges))))
 }
 
-/// `POST /api/gamification/grant-points` — cộng điểm thủ công (admin/mod).
 pub async fn grant_points(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -418,8 +355,6 @@ pub async fn grant_points(
     Ok(Json(ApiResponse::ok(progress_json(&body.user_id, total, badges))))
 }
 
-/// `POST /api/gamification/grant-achievement` — cấp huy hiệu thủ công
-/// (admin/mod); tạo huy hiệu mới nếu tên chưa tồn tại.
 pub async fn grant_achievement(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

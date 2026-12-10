@@ -1,23 +1,3 @@
-//! Pins module — `/api/pins/*`: ghim lên bản đồ (danh sách, chi tiết, tạo,
-//! sửa, xóa).
-//!
-//! Routing table (áp dụng `Router::layer(AuthLayer)` trong `router.rs`; các
-//! endpoint đọc danh sách là `PUBLIC_PATHS` nên khách vãng lai cũng đến được,
-//! các handler viết tự kiểm JWT và trả `401` khi token thiếu):
-//!
-//! ```text
-//! GET  /api/pins            -> public, danh sách pin đã duyệt (hoặc ?mine=true
-//!                             khi đăng nhập)
-//! GET  /api/pins/:id        -> public, chi tiết pin đã duyệt
-//! POST /api/pins            -> JWT, tạo pin (mặc định `pending` chờ admin duyệt)
-//! PATCH /api/pins/:id       -> JWT, sửa pin (chủ sở hữu / admin)
-//! DELETE /api/pins/:id      -> JWT, xóa mềm pin (chủ sở hữu / admin)
-//! ```
-//!
-//! Mirrors `backend/src/modules/pin/pin.controller.ts` + `pin.service.ts`.
-//! `pins.location` là cột `GEOMETRY(Geometry, 4326)`: đọc `ST_AsText`
-//! (`POINT (lng lat)`), viết `ST_SetSRID(ST_GeomFromGeoJSON(<geojson>), 4326)`.
-
 use crate::common::auth::{authenticated_user, optional_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -28,17 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Auth helpers (auth layer + admin role)
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-/// `SELECT` một pin theo id (đã bao gồm cả các trường rejected/pending cho
-/// chủ sở hữu + admin).
 const DB_SELECT_PIN_BY_ID: &str = r#"
     SELECT id, title, content, CAST(type AS TEXT) AS type,
            poster_name, posted_by, ST_AsText(location) AS location,
@@ -49,7 +18,6 @@ const DB_SELECT_PIN_BY_ID: &str = r#"
     FROM pins WHERE id::text = $1 AND deleted_at IS NULL
 "#;
 
-/// `SELECT` danh sách pin (filter NEWS INTO SQL text, `limit/offset` bind).
 const DB_SELECT_PINS: &str = r#"
     SELECT id, title, content, CAST(type AS TEXT) AS type,
            poster_name, posted_by, ST_AsText(location) AS location,
@@ -60,7 +28,6 @@ const DB_SELECT_PINS: &str = r#"
     FROM pins WHERE deleted_at IS NULL
 "#;
 
-/// Insert một pin mới + `RETURNING` để trả về field đầy đủ.
 const DB_INSERT_PIN: &str = r#"
     INSERT INTO pins (title, content, type, poster_name, posted_by,
                       location, city, district, province, status, photos, tags,
@@ -75,14 +42,9 @@ const DB_INSERT_PIN: &str = r#"
               CAST(updated_at AS TEXT) AS updated_at
 "#;
 
-/// `SELECT` `full_name` của một user dùng cho `poster_name` (dùng khi tạo pin).
 const DB_USER_FULL_NAME: &str = r#"
     SELECT full_name FROM users WHERE id::text = $1
 "#;
-
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
 
 fn pin_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
@@ -105,10 +67,6 @@ fn pin_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "updated_at": crate::db::text(&row, "updated_at"),
     })
 }
-
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Default, Deserialize)]
 pub struct PinListQuery {
@@ -154,12 +112,6 @@ pub struct UpdatePinRequest {
     pub status: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// HTTP helpers
-// ---------------------------------------------------------------------------
-
-/// Parse `bbox=w,s,e,n` into 4 envelopes (w = min lng, s = min lat, e = max
-/// lng, n = max lat — the `array(#[w, #s, #e, #n])` order of the old service).
 fn bbox_to_envelope(bbox: &str) -> Result<(f64, f64, f64, f64), AppError> {
     let parts: Vec<&str> = bbox.split(',').collect();
     if parts.len() != 4 {
@@ -182,25 +134,15 @@ fn bbox_to_envelope(bbox: &str) -> Result<(f64, f64, f64, f64), AppError> {
     Ok((w, s, e, n))
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/pins` — danh sách pin lên bản đồ (công khai: chỉ các pin đã
-/// duyệt `published`; `?mine=true` = pin của riêng bạn).
 pub async fn find_pins(
     State(pool): State<DbPool>,
     Query(q): Query<PinListQuery>,
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let mut filters: Vec<String> = Vec::new();
-    // Binds are plain text: `serde_json::Value` encodes as JSONB in sqlx, which
-    // then fails every `text vs jsonb` / `uuid vs jsonb` comparison. Values are
-    // bound as `&str` and cast explicitly in SQL where needed.
+
     let mut binds: Vec<String> = Vec::new();
 
-    // `mine=true` đòi hỏi người gọi đăng nhập (ghi danh được pin của riêng
-    // họ — public pages cũng bật được `?mine=true` khi đăng nhập).
     let user = optional_user(user)?;
     if q.mine.as_deref() == Some("true") {
         let user_id = match user.as_ref() {
@@ -210,7 +152,7 @@ pub async fn find_pins(
             )),
         };
         binds.push(user_id);
-        // $1/$2 are LIMIT/OFFSET (bound first) — filter params start at $3.
+
         filters.push(format!("posted_by::text = ${}", binds.len() + 2));
     } else {
         filters.push("status = 'published'".to_string());
@@ -271,8 +213,6 @@ pub async fn find_pins(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(pins))))
 }
 
-/// `GET /api/pins/{id}` — chi tiết một pin (công khai: pin đã duyệt; pin
-/// `pending` chỉ hiện với chủ sở hữu / admin).
 pub async fn get_pin(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -289,7 +229,6 @@ pub async fn get_pin(
         None => return Err(AppError::NotFound("Pin không tồn tại.".to_string())),
     };
 
-    // Pin chưa duyệt (hoặc bị từ chối) chỉ hiện với chủ sở hữu và admin.
     let status = crate::db::text(&row, "status");
     if status == "published" {
         return Ok(Json(ApiResponse::ok(pin_to_json(&row))));
@@ -310,8 +249,6 @@ pub async fn get_pin(
     Err(AppError::NotFound("Pin không tồn tại.".to_string()))
 }
 
-/// `POST /api/pins` — tạo pin đăng tin lên bản đồ (poster tự gắn; mặc định
-/// `pending` chờ admin duyệt).
 pub async fn create_pin(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -324,12 +261,10 @@ pub async fn create_pin(
         _ => return Err(AppError::BadRequest("Tiêu đề pin không được rỗng.".to_string())),
     };
 
-    // `photos`/`tags` → JSON text (jsonb), `location` → ST_GeomFromGeoJSON.
     let photos = body.photos.as_deref().map(|v| serde_json::to_string(v).unwrap_or_default());
     let tags = body.tags.as_deref().map(|v| serde_json::to_string(v).unwrap_or_default());
     let location = body.location.as_ref().map(|v| serde_json::to_string(v).unwrap_or_default());
 
-    // resolve poster_name = full_name của người đăng (ẩn danh nếu chưa đặt).
     let poster_name: Option<String> = crate::db::query(DB_USER_FULL_NAME)
         .bind(&user.id)
         .fetch_optional(pool.db())
@@ -371,7 +306,6 @@ pub async fn create_pin(
     Ok(Json(ApiResponse::ok(pin_to_json(&row))))
 }
 
-/// `PATCH /api/pins/{id}` — sửa pin (chủ sở hữu, hoặc admin).
 pub async fn update_pin(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -400,10 +334,8 @@ pub async fn update_pin(
         ));
     }
 
-    // Builds `SET a = $1, b = $2` + binds (order = bindings.len + id).
     let mut set: Vec<String> = Vec::new();
-    // Text binds only (see `find_pins`): JSONB binds break uuid/text/varchar
-    // comparisons and assignments.
+
     let mut binds: Vec<String> = Vec::new();
 
     let mut push = |field: &str, value: Option<&str>| {
@@ -430,7 +362,6 @@ pub async fn update_pin(
         set.push(format!("tags = ${}::jsonb", binds.len()));
     }
 
-    // `location` = GeoJSON text (postgis).
     if let Some(location) = body.location.as_ref() {
         let geo = serde_json::to_string(location).unwrap_or_default();
         if !geo.is_empty() {
@@ -477,7 +408,6 @@ pub async fn update_pin(
     }
 }
 
-/// `DELETE /api/pins/{id}` — xóa mềm pin (chủ sở hữu hoặc admin).
 pub async fn delete_pin(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

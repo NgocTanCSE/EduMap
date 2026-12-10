@@ -214,8 +214,7 @@ export default function ProfilePage() {
               <div className="text-[10px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1 flex items-center justify-center sm:justify-start gap-1.5">
                 <Trophy className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-accent"/> Xếp hạng
               </div>
-              {/* Trước đây hardcode "Top 10%" cho mọi người. API đã trả
-                  `rank` + `total_users` thật — hiển thị đúng, chưa có dữ liệu thì "—". */}
+              {}
               <div className="text-xl sm:text-2xl font-bold text-foreground">
                 {typeof progress?.rank === "number" && (progress?.total_users ?? 0) > 0
                     ? `#${progress.rank}/${progress.total_users}`
@@ -243,9 +242,8 @@ export default function ProfilePage() {
             </button>))}
         </div>
 
-        
         {activeTab === 'overview' && (<div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-300">
-            
+
             <div className="lg:col-span-2 space-y-6">
               <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
                 <h3 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -279,7 +277,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              
               {progress && (<div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
                   <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                     <Zap className="w-4 h-4 text-accent"/> Thanh tiến độ kinh nghiệm
@@ -297,9 +294,8 @@ export default function ProfilePage() {
                 </div>)}
             </div>
 
-            
             <div className="space-y-6">
-              
+
               <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -323,7 +319,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              
               <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm space-y-3">
                 <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Lối tắt nhanh</h3>
                 <div className="space-y-2">
@@ -344,9 +339,8 @@ export default function ProfilePage() {
             </div>
           </div>)}
 
-        
         {activeTab === 'gamification' && progress && (<div className="space-y-6 animate-in fade-in duration-300">
-            
+
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
                 <Award className="w-5 h-5 text-muted-foreground"/> Kệ Huy Hiệu Vinh Danh ({badges.length})
@@ -369,9 +363,8 @@ export default function ProfilePage() {
             </div>
           </div>)}
 
-        
         {activeTab === 'settings' && (<div className="space-y-6 animate-in fade-in duration-300 max-w-4xl">
-            
+
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-base sm:text-lg font-bold text-foreground mb-5 flex items-center gap-2">
                 <Settings className="w-5 h-5 text-muted-foreground"/> Cập nhật hồ sơ cá nhân
@@ -432,7 +425,6 @@ export default function ProfilePage() {
               </form>
             </div>
 
-            
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-base sm:text-lg font-bold text-foreground mb-5 flex items-center gap-2">
                 <Lock className="w-5 h-5 text-destructive"/> Đổi mật khẩu tài khoản
@@ -478,7 +470,6 @@ export default function ProfilePage() {
               </form>
             </div>
 
-            
             <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-8 shadow-sm">
               <h3 className="text-base sm:text-lg font-bold text-foreground mb-4 flex items-center gap-2">
                 <Bell className="w-5 h-5 text-muted-foreground"/> Tùy chọn thông báo

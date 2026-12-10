@@ -45,7 +45,7 @@ export default function EventsListPage() {
             return events;
         return events.filter((event) => `${event.title} ${event.location || ""} ${event.type || ""}`.toLowerCase().includes(needle));
     }, [events, searchTerm]);
-    // Đổi từ khoá khi đang ở trang cuối → trang đó không còn tồn tại.
+
     useEffect(() => {
         setPage(1);
     }, [searchTerm]);
@@ -67,8 +67,7 @@ export default function EventsListPage() {
                 const capacity = Math.max(1, Number(event.capacity) || 100);
                 const progress = Math.min(100, Math.round(((Number(event.registered_count) || 0) / capacity) * 100));
                 const startDate = new Date(event.start_date);
-                // Nhãn tính từ ngày thật: backend mặc định `status = 'upcoming'`, nên
-                // điều kiện `=== 'active'` cũ gắn "ĐÃ KẾT THÚC" cho mọi sự kiện sắp tới.
+
                 const badge = (daysUntilLabel(event.start_date) || 'SẮP DIỄN RA').toUpperCase();
                 return (<button key={event.id} onClick={() => setSelectedEvent(event)} className="group text-left w-full">
                 <Card className="flex flex-col h-full">
@@ -119,7 +118,6 @@ export default function EventsListPage() {
         </div>) : (<EmptyState title="Không tìm thấy sự kiện nào" description="Thử điều chỉnh từ khóa tìm kiếm của bạn."/>)}
       {!loading && filteredEvents.length > 0 && (<Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={filteredEvents.length} pageSize={pageSize}/>)}
 
-      
       {selectedEvent && (<DetailPopup open={!!selectedEvent} onClose={() => setSelectedEvent(null)} title={selectedEvent.title} subtitle={selectedEvent.location} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <Thumb src={selectedEvent.image_url} fallbackSrc={eventIllustration(selectedEvent.type, selectedEvent.title)} alt={selectedEvent.title} aspect="16/10" className="rounded-lg"/>

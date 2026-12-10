@@ -21,6 +21,7 @@ import {
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
 import SectionHeader from "@/components/ui/SectionHeader";
+import { RoleConsoleStrip } from "@/components/ui/RoleConsoleStrip";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/src/lib/toast";
@@ -62,10 +63,6 @@ type EventForm = {
     capacity: string;
 };
 
-// `school` là vai trò sau khi gộp 12 → 6 (AGENTS §37, migration
-// `consolidate_user_roles.sql`). Thiếu nó thì tài khoản trường thật bị chặn khỏi
-// trang này ("Bạn không có quyền truy cập"). Giữ các tên cũ để DB chưa chạy
-// migration vẫn hoạt động.
 const ALLOWED_ROLES = [
     "school",
     "school_rep",
@@ -228,7 +225,6 @@ function SchoolConsolePageInner() {
 
     const [scholarshipModal, setScholarshipModal] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
     const [eventModal, setEventModal] = useState<{ mode: "create" | "edit"; id?: string } | null>(null);
-    // Esc đóng modal học bổng / sự kiện (form tự viết, không dùng DetailPopup).
     useEscapeKey(!!scholarshipModal, () => setScholarshipModal(null));
     useEscapeKey(!!eventModal, () => setEventModal(null));
     const [scholarshipForm, setScholarshipForm] = useState<ScholarshipForm>(EMPTY_SCHOLARSHIP_FORM);
@@ -443,9 +439,6 @@ function SchoolConsolePageInner() {
     }
 
     if (!canManage) {
-        // Không hiện một trang "không có quyền" chết chóc cho học sinh: chuyển
-        // họ về bảng điều khiển (kèm đăng nhập nếu chưa có tài khoản). Trang này
-        // chỉ dành cho vai trò quản trị nội dung (§50.5).
         if (!user) {
             return (
                 <ContentShell>
@@ -500,6 +493,17 @@ function SchoolConsolePageInner() {
                             </Button>
                         </div>
                     }
+                />
+
+                <RoleConsoleStrip
+                    icon={SchoolIcon}
+                    tone="primary"
+                    roleLabel="Nhà trường"
+                    summary="Bạn đang đăng học bổng và sự kiện hiển thị ngay trên trang công khai."
+                    chips={[
+                        { label: "học bổng", value: String(scholarships.length) },
+                        { label: "sự kiện", value: String(events.length) },
+                    ]}
                 />
 
                 <div className="flex flex-wrap items-center gap-2">

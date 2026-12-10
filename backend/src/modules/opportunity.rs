@@ -1,11 +1,3 @@
-//! Opportunity module — `/api/opportunities/*`: cơ hội (thực tập, học bổng,
-//! cuộc thi) trên bản đồ, đăng tải, tìm đồng đội và Opportunity Radar (ghép
-//! hồ sơ người dùng ↔ cơ hội qua AI).
-//!
-//! Mirrors `backend/src/modules/opportunity/opportunity.controller.ts`,
-//! `opportunity.service.ts` + `opportunity-matching.service.ts`. Endpoint đọc
-//! là public; `POST`, `team-finding` và `match` tự kiểm JWT.
-
 use crate::common::auth::{AuthUser, authenticated_user};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -16,10 +8,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct OpportunitiesQuery {
@@ -47,7 +35,6 @@ pub struct OpportunityBody {
     pub field_tags: Option<Value>,
 }
 
-/// `field` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct MatchQuery {
@@ -86,10 +73,6 @@ struct NormalizedOpportunity {
     status: String,
 }
 
-/// The `opportunities.type` column has a CHECK constraint limited to
-/// `scholarship | internship | hackathon | research | volunteer | job | other`.
-/// The frontend historically posted `"opportunity"` / arbitrary labels, which
-/// made every create fail with a constraint violation.
 fn normalize_opportunity_type(raw: Option<&str>) -> &'static str {
     match raw.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
         Some("scholarship") => "scholarship",
@@ -103,8 +86,6 @@ fn normalize_opportunity_type(raw: Option<&str>) -> &'static str {
     }
 }
 
-/// `serde_json` `Value::to_string()` on `None` produced `""`, which is not valid
-/// JSON and made the `jsonb` bind fail. Serialise a real array/object instead.
 fn json_or_empty_array(v: Option<&Value>) -> String {
     match v {
         Some(serde_json::Value::Null) | None => "[]".to_string(),
@@ -112,10 +93,6 @@ fn json_or_empty_array(v: Option<&Value>) -> String {
         Some(val) => serde_json::json!([val]).to_string(),
     }
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_OPPORTUNITIES: &str = r#"
 SELECT id, title, description, type, organization,
@@ -140,8 +117,6 @@ SELECT id, title, description, type, organization,
        CAST(created_at AS TEXT) AS created_at, CAST(updated_at AS TEXT) AS updated_at
 FROM opportunities WHERE id::text = $1 AND deleted_at IS NULL
 "#;
-
-
 
 const DB_TOGGLE_TEAM_FINDING: &str = r#"
 UPDATE opportunities SET is_team_finding_open = NOT is_team_finding_open,
@@ -177,19 +152,11 @@ SELECT id, full_name, major,
 FROM users WHERE id::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 fn parse_json_array(v: &Value) -> Vec<String> {
     v.as_array().map(|a| {
         a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()
     }).unwrap_or_default()
 }
-
-
-
-
 
 fn escape_like(value: &str) -> String {
     value.replace('\\', "\\\\").replace('%', "\\%").replace("_", "\\_")
@@ -203,11 +170,6 @@ fn build_opportunity_sql(filters: &[String]) -> String {
     sql
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/opportunities?type=&field=&bounds=` — danh sách cơ hội.
 pub async fn get_opportunities(
     State(pool): State<DbPool>,
     Query(q): Query<OpportunitiesQuery>,
@@ -266,7 +228,6 @@ pub async fn get_opportunities(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `POST /api/opportunities` — đăng tải cơ hội mới.
 pub async fn create_opportunity(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -312,7 +273,6 @@ RETURNING id
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id") }))))
 }
 
-/// `GET /api/opportunities/:id` — chi tiết một cơ hội.
 pub async fn find_one(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -347,8 +307,6 @@ pub async fn find_one(
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `POST /api/opportunities/:id/team-finding` — bật/tắt tìm đồng đội.
-/// Chỉ người tạo mới được thay đổi (kiểm `created_by`).
 pub async fn toggle_team_finding(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -377,9 +335,6 @@ pub async fn toggle_team_finding(
     }
 }
 
-/// `POST /api/opportunities/match` — Opportunity Radar: tiền lọc cơ hội (jobs,
-// scholarships, opportunities) sau đó xếp hạng qua ai-service. Khi ai-service
-// unavailable, tự xếp hạng theo từ khoá (keyword fallback).
 pub async fn match_opportunities(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -413,7 +368,6 @@ pub async fn match_opportunities(
     let type_filter = query.type_.as_ref().map(|s| s.trim());
     let has_type = type_filter.map(|t| !t.is_empty()).unwrap_or(false);
 
-    // opportunities
     let mut opp_filters = vec!["deleted_at IS NULL".to_string(), "(status = 'active' OR status IS NULL)".to_string()];
     opp_filters.push("(deadline IS NULL OR deadline > NOW())".to_string());
     if has_type {
@@ -501,7 +455,6 @@ pub async fn match_opportunities(
         });
     }
 
-    // filter by type / deadline
     let now = chrono::Utc::now();
     if has_type {
         let t = type_filter.unwrap().to_lowercase();
@@ -544,8 +497,6 @@ pub async fn match_opportunities(
     }
 }
 
-/// Fallback xếp hạng theo từ khoá (giống `_keywordFallback` cũ) — chạy khi
-// ai-service không phản hồi, để endpoint luôn trả về thay vì 502.
 fn keyword_fallback(profile: &UserProfile, candidates: &[NormalizedOpportunity], error: &str) -> Value {
     let profile_terms: Vec<String> = vec![profile.major.clone()]
         .into_iter()

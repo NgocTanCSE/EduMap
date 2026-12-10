@@ -57,7 +57,6 @@ const formatLongDate = (): string =>
         year: "numeric",
     }).format(new Date());
 
-
 const PANEL_ICONS: RoleStatIcon[] = ["book", "users", "heart", "shield"];
 
 export type RoleDashboardShellProps = {
@@ -167,6 +166,28 @@ export function RoleDashboardShell({
                     );
                 })}
             </section>
+
+            {config.quickActions && config.quickActions.length > 0 ? (
+                <section aria-label="Hành động nhanh" className="rounded-[22px] border border-border bg-card p-4 shadow-orvel sm:p-5">
+                    <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Hành động nhanh</p>
+                    <div className={`grid gap-2.5 ${isDrawer ? "grid-cols-1" : "sm:grid-cols-3"}`}>
+                        {config.quickActions.map((action) => {
+                            const ActionIcon = STAT_ICONS[action.icon];
+                            return (
+                                <Link
+                                    key={action.href + action.label}
+                                    href={action.href}
+                                    className="group inline-flex min-h-[44px] items-center gap-2.5 rounded-xl border border-border bg-secondary/50 px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                                >
+                                    <ActionIcon className="h-4 w-4 shrink-0 text-foreground/70 transition-colors group-hover:text-primary" />
+                                    <span className="truncate">{action.label}</span>
+                                    <ArrowRight className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                                </Link>
+                            );
+                        })}
+                    </div>
+                </section>
+            ) : null}
 
             <section className={`grid gap-6 ${isDrawer ? "grid-cols-1" : "lg:grid-cols-2"}`}>
                 {config.panels.map((panel, index) => {

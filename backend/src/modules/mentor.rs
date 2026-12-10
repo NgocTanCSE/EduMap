@@ -1,16 +1,3 @@
-//! Mentoring module — `/api/mentoring/*`: mentor registration, mentor search,
-//! AI mentor recommendations, availability slots, booking and booking status.
-//!
-//! Mirrors `backend/src/modules/mentor/mentor.controller.ts` +
-//! `mentor.service.ts`. Every route is public at the `AuthLayer` level so the
-//! mentor pages keep working for guests; the write handlers authenticate
-//! themselves and answer `401`/`403` when the token is missing or the actor is
-//! not allowed to touch the record.
-//!
-//! All SQL uses the runtime API (`query!` requires a live DB at compile time).
-//! `mentors.user_id` is the primary key (there is no `id` column), so every
-//! mentor query binds/fetches `user_id`.
-
 use crate::common::auth::{authenticated_user, ensure_admin, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -23,37 +10,29 @@ use chrono::{Datelike, NaiveDate, Utc};
 use serde::Deserialize;
 use tracing::warn;
 
-/// The demo user the old backend fell back to when a student profile was
-/// missing (mirrors `backend/src/common/constants/dev-user.constants.ts`).
 const DEV_USER_UUID: &str = "f379e1c3-81a0-46d0-905a-2472667ad129";
-/// How many pre-filtered mentors are sent to the ai-service (the LLM prompt
-/// size cap in `ai-service/services/llm_service.py::match_mentors`).
-const MAX_MENTORS_TO_LLM: usize = 15;
-/// The meeting URL prefix for a new booking (the old backend sliced the first
-/// 8 characters of the mentor UUID).
-const MEET_JITSI_PREFIX: &str = "https://meet.jit.si/edumap-mentor-";
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
+const MAX_MENTORS_TO_LLM: usize = 15;
+
+const MEET_JITSI_PREFIX: &str = "https://meet.jit.si/edumap-mentor-";
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct RegisterMentorForm {
     pub bio: Option<String>,
-    /// Accepts either a JSON array or a comma-separated string.
+
     #[serde(default, deserialize_with = "de_opt_string_list")]
     pub specialties: Option<Vec<String>>,
-    /// Accepts a number or a numeric string.
+
     #[serde(default, alias = "experienceYears", deserialize_with = "de_opt_num_str")]
     pub experience_years: Option<String>,
-    /// Accepts a number or a numeric string.
+
     #[serde(default, alias = "hourlyRate", deserialize_with = "de_opt_num_str")]
     pub hourly_rate: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AvailabilityForm {
-    /// FE gửi snake_case (`day_of_week`); alias nhận thêm camelCase (`dayOfWeek`).
+
     #[serde(alias = "dayOfWeek")]
     pub day_of_week: i64,
     #[serde(alias = "startTime")]
@@ -65,7 +44,7 @@ pub struct AvailabilityForm {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookMentorForm {
-    /// FE gửi camelCase (`mentorId`); alias nhận thêm snake_case (`mentor_id`).
+
     #[serde(alias = "mentor_id")]
     pub mentor_id: String,
     pub slot: BookingSlot,
@@ -87,8 +66,6 @@ pub struct UpdateBookingStatusForm {
     pub status: String,
 }
 
-/// Accept a JSON number or a numeric string, normalising to `Option<String>`
-/// so the existing `.parse()` call sites keep working.
 fn de_opt_num_str<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -125,10 +102,6 @@ where
         _ => None,
     }))
 }
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_USER: &str = r#"
     SELECT id, full_name, email, avatar_url, major, mbti_type, CAST(location AS TEXT) AS location,
@@ -198,9 +171,6 @@ const DB_AVAILABILITIES: &str = r#"
     ORDER BY day_of_week, start_time
 "#;
 
-// Bind `$3/$4` dạng text nhưng cột là `TIME`: phải cast `::time` (nếu không
-// Postgres báo "column start_time is of type time ... expression is of type
-// text" → 500). `RETURNING` cũng cast id/time sang text để decode an toàn.
 const DB_INSERT_AVAILABILITY: &str = r#"
     INSERT INTO mentor_availabilities (mentor_id, day_of_week, start_time,
                                        end_time, is_active)
@@ -225,7 +195,6 @@ const DB_SLOTS: &str = r#"
     ORDER BY a.start_time
 "#;
 
-/// Khung giờ có nằm trong lịch rảnh đang hoạt động của mentor không?
 const DB_SLOT_IN_AVAILABILITY: &str = r#"
     SELECT 1 FROM mentor_availabilities a
     WHERE a.mentor_id::text = $1
@@ -236,8 +205,6 @@ const DB_SLOT_IN_AVAILABILITY: &str = r#"
     LIMIT 1
 "#;
 
-// `slot_start/slot_end` là `TIMESTAMPTZ` nhưng bind dạng text → cần `::timestamptz`
-// (drift §41/§44: nếu không Postgres từ chối "expression is of type text").
 const DB_INSERT_BOOKING: &str = r#"
     INSERT INTO bookings (mentor_id, student_id, slot_start, slot_end, status,
                           payment_status, amount, meeting_url)
@@ -251,9 +218,6 @@ const DB_INSERT_BOOKING: &str = r#"
               CAST(created_at AS TEXT) AS created_at
 "#;
 
-/// Chống trùng thật: khung giờ mới giao với bất kỳ lịch chưa huỷ nào của cùng
-/// mentor (trước đây chỉ so `slot_start` khớp tuyệt đối và bỏ qua lịch `pending`
-/// → hai học sinh vẫn đặt trùng được).
 const DB_CONFLICT_BOOKING: &str = r#"
     SELECT id FROM bookings
     WHERE mentor_id::text = $1
@@ -307,9 +271,6 @@ const DB_STUDENT_BOOKINGS: &str = r#"
     ORDER BY b.slot_start DESC
 "#;
 
-/// Lịch của "tôi" — cả khi tôi là học sinh lẫn khi tôi là mentor (trang
-/// /teacher cần thấy các buổi học sinh đặt với mình). Trước đây chỉ lọc
-/// `student_id` → mentor không bao giờ thấy buổi của mình.
 const DB_MY_ALL_BOOKINGS: &str = r#"
     SELECT b.id, b.mentor_id, b.student_id,
            CAST(b.slot_start AS TEXT) AS slot_start,
@@ -344,33 +305,21 @@ const DB_MENTOR_BOOKINGS: &str = r#"
     ORDER BY b.slot_start DESC
 "#;
 
-// ---------------------------------------------------------------------------
-// Guards
-// ---------------------------------------------------------------------------
-
-
-/// Whether the actor may touch this record (`self-or-admin`).
 fn ensure_self_or_admin(user: &AuthUser, target: &str, only_self: &str) -> Result<(), AppError> {
     if user.id == target {
         return Ok(());
     }
-    // Người dùng bình thường cũng chỉ được xem/chỉnh sửa lịch của chính mình.
+
     match ensure_admin(user) {
         Ok(()) => Ok(()),
         Err(_) => Err(AppError::Forbidden(only_self.to_string())),
     }
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Escape a single quote for a Postgres string literal.
 fn esc(s: &str) -> String {
     s.replace('\'', "''")
 }
 
-/// Build a JSON string literal for a `jsonb` `@>` filter.
 fn json_string_literal(s: &str) -> String {
     let mut out = String::from("\"");
     for c in s.chars() {
@@ -387,19 +336,16 @@ fn json_string_literal(s: &str) -> String {
     out
 }
 
-/// Parse a `YYYY-MM-DD` (or an ISO date prefix) into a `NaiveDate`.
 fn parse_date(s: &str) -> Result<NaiveDate, AppError> {
     let v = s.trim();
     if let Ok(d) = NaiveDate::parse_from_str(v, "%Y-%m-%d") {
         return Ok(d);
     }
-    // Fallback: `2024-05-06T10:00:00Z` → chỉ lấy phần ngày.
+
     let d = v.split('T').next().and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
     d.ok_or_else(|| AppError::BadRequest("Ngày không hợp lệ (cần dạng YYYY-MM-DD)".to_string()))
 }
 
-/// Parse an ISO-8601 timestamp into `DateTime<Utc>` (the frontend sends
-/// `slot.start` / `slot.end` from `toISOString()`).
 fn parse_timestamp(s: &str) -> Result<chrono::DateTime<Utc>, AppError> {
     chrono::DateTime::parse_from_rfc3339(s)
         .ok()
@@ -417,8 +363,6 @@ fn parse_timestamp(s: &str) -> Result<chrono::DateTime<Utc>, AppError> {
         .ok_or_else(|| AppError::BadRequest("Giờ không hợp lệ".to_string()))
 }
 
-/// Trả lại vec đã cho, hoặc giá trị mặc định khi vec rỗng (Vec không có
-/// `if_empty` trong std).
 fn if_empty<T: Clone>(vec: &[T], default: Vec<T>) -> Vec<T> {
     if vec.is_empty() {
         default
@@ -427,8 +371,6 @@ fn if_empty<T: Clone>(vec: &[T], default: Vec<T>) -> Vec<T> {
     }
 }
 
-/// Decode a TEXT[] column that Postgres returns as a Postgres-array string
-/// (`{a,b}`) or as a JSON string.
 fn text_array_to_vec(raw: Option<String>) -> Vec<String> {
     match raw {
         Some(v) if !v.trim().is_empty() => {
@@ -448,8 +390,6 @@ fn text_array_to_vec(raw: Option<String>) -> Vec<String> {
     }
 }
 
-/// Turn a joined mentor/user row into the object the frontend expects
-/// (`user_id`, mentor fields + a nested `user` block).
 fn mentor_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     let user_id = crate::db::text(&row, "user_id");
     let full_name = crate::db::opt_text(&row, "full_name");
@@ -478,7 +418,6 @@ fn mentor_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     })
 }
 
-/// A bookings row, with the mentor/student names flattened.
 fn booking_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -496,8 +435,6 @@ fn booking_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     })
 }
 
-/// The degraded AI-match reply (never a 502): an empty match list with an
-/// honest reason, matching `ai-service/routers/mentor.py::MentorMatchResponse`.
 fn degraded_matches(student_id: &str, err: &str) -> serde_json::Value {
     serde_json::json!({
         "student_id": student_id,
@@ -507,14 +444,6 @@ fn degraded_matches(student_id: &str, err: &str) -> serde_json::Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/mentoring/register/:userId` — đăng ký làm Mentor.
-///
-/// Self-or-admin: một tài khoản chỉ có thể đăng ký mentor cho chính mình, trừ
-/// khi người dùng có vai trò admin/moderator.
 pub async fn register_mentor(
     State(pool): State<DbPool>,
     Path(user_id): Path<String>,
@@ -571,8 +500,6 @@ pub async fn register_mentor(
     Ok(Json(ApiResponse::ok(mentor_to_json(&inserted))))
 }
 
-/// `GET /api/mentoring/mentors` — danh sách Mentor đã duyệt, lọc theo chuyên
-/// môn.
 pub async fn get_mentors(
     State(pool): State<DbPool>,
     Query(q): Query<MentorsQuery>,
@@ -603,7 +530,6 @@ pub async fn get_mentors(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(mentors))))
 }
 
-/// `GET /api/mentoring/mentors/:id` — chi tiết một Mentor.
 pub async fn get_mentor_by_id(
     State(pool): State<DbPool>,
     Path(mentor_id): Path<String>,
@@ -620,14 +546,12 @@ pub async fn get_mentor_by_id(
     }
 }
 
-/// `GET /api/mentoring/mentors/recommend/:userId` — gợi ý Mentor bằng AI
-/// (pre-filter theo chuyên môn/khu vực ≤15 mentor).
 pub async fn recommend_mentors(
     State(pool): State<DbPool>,
     Path(user_id): Path<String>,
     Query(q): Query<RecommendQuery>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
-    // Sinh viên: lấy hồ sơ thật, nếu không có thì dùng tài khoản demo.
+
     let user_row = crate::db::query(DB_SELECT_USER)
         .bind(&user_id)
         .fetch_optional(pool.db())
@@ -758,8 +682,6 @@ pub async fn recommend_mentors(
     }
 }
 
-/// `GET /api/mentoring/mentors/:mentorId/slots` — khung giờ rảnh của Mentor
-/// theo ngày (loại trừ lịch đã được xác nhận).
 pub async fn get_mentor_slots(
     State(pool): State<DbPool>,
     Path(mentor_id): Path<String>,
@@ -799,7 +721,6 @@ pub async fn get_mentor_slots(
     }))))
 }
 
-/// `POST /api/mentoring/availability` — thêm khung giờ rảnh (Mentor).
 pub async fn add_availability(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -812,8 +733,7 @@ pub async fn add_availability(
             "day_of_week phải nằm trong khoảng 0-6".to_string(),
         ));
     }
-    // FE gửi `HH:MM`; chấp nhận cả `HH:MM:SS` (script/curl). Trước đây chỉ nhận
-    // đúng 2 dấu ':' → mọi request `08:00` của FE đều bị 400.
+
     let is_time = |s: &str| {
         let parts: Vec<&str> = s.trim().split(':').collect();
         (parts.len() == 2 || parts.len() == 3)
@@ -844,7 +764,6 @@ pub async fn add_availability(
     }))))
 }
 
-/// `GET /api/mentoring/me/availability` — danh sách lịch rảnh của tôi.
 pub async fn get_my_availability(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -876,7 +795,6 @@ pub async fn get_my_availability(
     }))))
 }
 
-/// `POST /api/mentoring/book` — đặt lịch hẹn tư vấn với Mentor.
 pub async fn book_session(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -909,9 +827,6 @@ pub async fn book_session(
         None => return Err(AppError::NotFound("Mentor không tồn tại".to_string())),
     };
 
-    // Có ít nhất một khung rảnh đang hoạt động chưa? Nếu mentor đã khai báo
-    // lịch rảnh thì buộc đặt trong khung đó; nếu chưa khai báo gì thì giữ
-    // hành vi cũ (đặt tự do) để không chặn các mentor cũ.
     let has_availability = crate::db::query(
         "SELECT 1 FROM mentor_availabilities WHERE mentor_id::text = $1 AND is_active = true LIMIT 1",
     )
@@ -972,7 +887,6 @@ pub async fn book_session(
     Ok(Json(ApiResponse::ok(booking_to_json(&saved))))
 }
 
-/// `PATCH /api/mentoring/bookings/:id/status` — cập nhật trạng thái lịch hẹn.
 pub async fn update_booking_status(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -999,13 +913,12 @@ pub async fn update_booking_status(
     let is_mentor = user.id == mentor_id;
     let is_student = user.id == student_id;
     if !is_mentor && !is_student {
-        // Chỉ admin/moderator mới được đụng lịch của người khác.
+
         ensure_admin(&user)?;
     }
 
     let status = form.status.trim().to_lowercase();
 
-    // Trạng thái phải thuộc tập hợp hợp lệ.
     const VALID_STATUSES: [&str; 5] = ["pending", "confirmed", "completed", "cancelled", "no_show"];
     if !VALID_STATUSES.contains(&status.as_str()) {
         return Err(AppError::BadRequest(format!(
@@ -1014,8 +927,6 @@ pub async fn update_booking_status(
         )));
     }
 
-    // Học sinh chỉ được tự huỷ buổi của mình; xác nhận/hoàn thành/no_show dành
-    // cho mentor hoặc admin.
     if is_student && !is_mentor {
         let student_can = matches!(status.as_str(), "cancelled");
         if !student_can && !matches!(user.role.as_str(), "admin" | "moderator") {
@@ -1025,7 +936,6 @@ pub async fn update_booking_status(
         }
     }
 
-    // Luồng trạng thái hợp lệ.
     let allowed: Vec<&str> = match current.as_str() {
         "pending" => vec!["confirmed", "cancelled"],
         "confirmed" => vec!["completed", "cancelled", "no_show"],
@@ -1047,7 +957,6 @@ pub async fn update_booking_status(
     Ok(Json(ApiResponse::ok(booking_to_json(&updated))))
 }
 
-/// `GET /api/mentoring/me/bookings` — lịch sử đặt lịch của tôi.
 pub async fn get_my_bookings(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1066,7 +975,6 @@ pub async fn get_my_bookings(
     }))))
 }
 
-/// `GET /api/mentoring/student/:studentId/bookings` — lịch đặt của học sinh.
 pub async fn get_student_bookings(
     State(pool): State<DbPool>,
     Path(student_id): Path<String>,
@@ -1088,7 +996,6 @@ pub async fn get_student_bookings(
     }))))
 }
 
-/// `GET /api/mentoring/mentor/:mentorId/bookings` — lịch hẹn của Mentor.
 pub async fn get_mentor_bookings(
     State(pool): State<DbPool>,
     Path(mentor_id): Path<String>,
@@ -1109,10 +1016,6 @@ pub async fn get_mentor_bookings(
         "bookings": bookings,
     }))))
 }
-
-// ---------------------------------------------------------------------------
-// Query helpers
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MentorsQuery {

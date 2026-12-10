@@ -1,5 +1,6 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 import { useEffect, useState, useCallback } from "react";
 import { BarChart3, RefreshCw, CheckCircle2, TrendingUp, MapPin, Users, Clock, Award, } from "lucide-react";
 import { toast } from "@/src/lib/toast";
@@ -195,7 +196,7 @@ export default function ImpactMeasurementPage() {
     const applyBbox = () => {
         setParams(p => ({ ...p, minLat: undefined, maxLat: undefined, minLng: undefined, maxLng: undefined, lat: 10.9525, lng: 106.8778, radiusKm: 15 }));
     };
-    return (<div className="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    return (<ContentShell>
       <HubTabBar hubId="contribute"/>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card p-6 rounded-2xl border border-border/80 shadow-sm">
         <div>
@@ -222,7 +223,6 @@ export default function ImpactMeasurementPage() {
         </div>
       </div>
 
-      
       <div className="bg-card/70 p-4 sm:p-5 rounded-2xl border border-border/80 shadow-sm">
         <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-3">Tùy biến tọa độ & thời gian khảo sát</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -268,9 +268,8 @@ export default function ImpactMeasurementPage() {
           <p className="text-sm">Chọn khu vực / ngày triển khai và nhấn "Làm mới báo cáo" để khởi tạo phân tích.</p>
         </div>)}
 
-      
       {report && (<div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
+
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm hover:shadow-md transition-all text-center flex flex-col justify-between">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-3">Điểm tác động AI</span>
@@ -283,7 +282,6 @@ export default function ImpactMeasurementPage() {
             </p>
           </div>
 
-          
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-3 text-center">Tỉ lệ tiếp cận (Bán kính 5 km)</span>
@@ -295,7 +293,6 @@ export default function ImpactMeasurementPage() {
             </div>
           </div>
 
-          
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm hover:shadow-md transition-all text-center flex flex-col justify-between">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block mb-3">Mức độ cải thiện độ phủ</span>
@@ -307,9 +304,8 @@ export default function ImpactMeasurementPage() {
           </div>
         </div>)}
 
-      
       {report && (<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-          
+
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border/80">
               <div className="flex items-center gap-2.5">
@@ -339,7 +335,6 @@ export default function ImpactMeasurementPage() {
             </p>
           </div>
 
-          
           <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-border/80">
               <div className="flex items-center gap-2.5">
@@ -356,7 +351,6 @@ export default function ImpactMeasurementPage() {
               </span>
             </div>
 
-            
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
               <div className="bg-muted/40 p-3.5 rounded-xl border border-border/60 text-center">
                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">Trước</span>
@@ -383,7 +377,6 @@ export default function ImpactMeasurementPage() {
               </div>
             </div>
 
-            
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-background border border-border/70">
                 <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0"/>
@@ -409,7 +402,6 @@ export default function ImpactMeasurementPage() {
           </div>
         </div>)}
 
-      
       {report && (<div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-secondary text-foreground/70 border border-border">
@@ -433,5 +425,5 @@ export default function ImpactMeasurementPage() {
             </span>
           </div>
         </div>)}
-    </div>);
+    </ContentShell>);
 }

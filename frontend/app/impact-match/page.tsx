@@ -14,7 +14,6 @@ import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import Pagination from '@/components/ui/Pagination';
 const NEED_CATEGORIES = ['Tất cả', 'education_equipment', 'scholarship', 'infrastructure', 'environment', 'social_welfare'];
 
-/** Vòng đời nhu cầu — mirrors Rust `update_need_status` (open|matched|funded|closed). */
 const NEED_STATUS_LABELS: Record<string, string> = {
     open: 'Đang tìm nhà tài trợ',
     matched: 'Đã ghép — đang đàm phán',
@@ -57,7 +56,6 @@ export default function ImpactMatchPage() {
     const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
     const [showNeedModal, setShowNeedModal] = useState(false);
     const [showSponsorModal, setShowSponsorModal] = useState(false);
-    // Esc đóng modal đang mở (nhu cầu hoặc nhà tài trợ).
     useEscapeKey(showNeedModal, () => setShowNeedModal(false));
     useEscapeKey(showSponsorModal, () => setShowSponsorModal(false));
     const [needForm, setNeedForm] = useState({ title: '', description: '', category: 'education_equipment', urgency: 'medium', cost_estimate: '', location: '', tags: '', apply_url: '' });
@@ -212,7 +210,6 @@ export default function ImpactMatchPage() {
             await impactMatchService.updateNeedStatus(need.id, status as NeedLifecycleStatus);
             toast.success(`Đã chuyển trạng thái: ${NEED_STATUS_LABELS[status] || status}`);
             setNeeds(prev => prev.map(n => n.id === need.id ? { ...n, status } : n));
-            // closed bị ẩn khỏi bộ lọc open → tải lại để khớp danh sách.
             if (status === 'closed')
                 await fetchData();
         }

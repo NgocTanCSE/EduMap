@@ -1,12 +1,3 @@
-//! Role module — `/api/roles/*`: quản lý vai trò RBAC (danh sách, chi tiết,
-//! tạo vai trò).
-//!
-//! Mirrors `backend/src/modules/role/role.controller.ts` + `role.service.ts`.
-//! Tất cả endpoint dành cho admin/moderator (old controller có
-//! `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles(ADMIN, MODERATOR)`).
-//!
-//! `roles.id` là `SERIAL` → đọc/đóng dưới `i64` (không phải UUID).
-
 use crate::common::auth::{AuthUser, authenticated_user, ensure_admin};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -17,10 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateRole {
     pub name: String,
@@ -29,10 +16,6 @@ pub struct CreateRole {
     pub level: Option<i64>,
     pub system_created: Option<bool>,
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_ROLES: &str = r#"
 SELECT id, name, display_name, description, level, system_created,
@@ -53,11 +36,6 @@ RETURNING id, name, display_name, description, level, system_created,
           CAST(created_at AS TEXT) AS created_at
 "#;
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/roles` — danh sách tất cả vai trò (admin/moderator).
 pub async fn find_all(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -88,7 +66,6 @@ pub async fn find_all(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `GET /api/roles/:id` — chi tiết một vai trò.
 pub async fn find_one(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -121,7 +98,6 @@ pub async fn find_one(
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `POST /api/roles` — tạo vai trò mới.
 pub async fn create(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

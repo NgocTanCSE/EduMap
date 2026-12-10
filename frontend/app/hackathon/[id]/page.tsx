@@ -35,7 +35,6 @@ function formatDay(value?: string | null): string {
     return date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-/** Tách tiêu đề khỏi khối "Nguồn chính thức: … · Kiểm chứng: …" cuối mô tả. */
 function splitDescription(raw?: string | null): { body: string; source?: string } {
     if (!raw)
         return { body: "" };
@@ -185,7 +184,6 @@ export default function HackathonDetailPage({ params }: { params: { id: string }
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
-          {/* Hero */}
           <section className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-6 sm:p-8">
             <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-primary/10 blur-3xl"/>
             <div className="relative flex flex-wrap items-start justify-between gap-4">
@@ -215,7 +213,6 @@ export default function HackathonDetailPage({ params }: { params: { id: string }
             </div>
           </section>
 
-          {/* Thể lệ */}
           <section className="rounded-2xl border border-border/80 bg-card p-6 sm:p-8">
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3">
               <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
@@ -232,7 +229,6 @@ export default function HackathonDetailPage({ params }: { params: { id: string }
           </section>
         </div>
 
-        {/* Sidebar */}
         <aside className="space-y-4 lg:sticky lg:top-4">
           {registeredTeam ? (<section className="rounded-2xl border border-accent/30 bg-card p-5">
               <div className="mb-4 flex items-center gap-2.5">

@@ -34,8 +34,7 @@ export function DetailPopup({ open, onClose, title, subtitle, children, contentC
                 onClose();
                 return;
             }
-            // Giữ focus trong panel: Tab từ phần tử cuối quay về đầu thay vì
-            // nhảy ra nội dung phía sau lớp phủ (§A11Y).
+
             if (e.key !== "Tab" || !panelRef.current)
                 return;
             const focusable = panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
@@ -56,7 +55,7 @@ export function DetailPopup({ open, onClose, title, subtitle, children, contentC
         const prevOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
         const previouslyFocused = document.activeElement as HTMLElement | null;
-        // Đưa focus vào panel để trình đọc màn hình đọc tiêu đề thay vì nội dung nền.
+
         closeRef.current?.focus();
         return () => {
             document.removeEventListener("keydown", onKey);

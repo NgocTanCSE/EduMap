@@ -20,8 +20,7 @@ export default function PostDetailPage({ params }: {
     const [loading, setLoading] = useState(true);
     const [newComment, setNewComment] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    // Backend chưa có bảng `post_likes` (mỗi request +1) → chặn like lặp.
-    // Trạng thái like thật từ API (`liked` / `is_liked`) thay vì đoán theo phiên.
+
     const [liked, setLiked] = useState(false);
     useEffect(() => {
         if (postId) {
@@ -51,8 +50,7 @@ export default function PostDetailPage({ params }: {
             toast.error('Vui lòng đăng nhập để thích');
             return;
         }
-        // Like ↔ bỏ thích thật: backend ghi/xoá `post_likes` và trigger cập nhật
-        // `posts.like_count`, nên bấm lại là bỏ thích (trước đây chỉ cộng dồn).
+
         const wasLiked = liked;
         setLiked(!wasLiked);
         setPost((prev) => (prev ? { ...prev, like_count: Math.max(0, Number(prev.like_count || 0) + (wasLiked ? -1 : 1)) } : prev));
@@ -67,7 +65,7 @@ export default function PostDetailPage({ params }: {
             }
         }
         catch (error) {
-            // Hoàn tác khi server từ chối.
+
             setLiked(wasLiked);
             setPost((prev) => (prev ? { ...prev, like_count: Math.max(0, Number(prev.like_count || 0) + (wasLiked ? 1 : -1)) } : prev));
             toast.error(wasLiked ? 'Không thể bỏ thích bài viết' : 'Không thể thích bài viết');

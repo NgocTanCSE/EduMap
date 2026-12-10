@@ -1,4 +1,3 @@
-/* Installs the mock API by patching window.fetch for same-origin /api/* requests. */
 import { resetDb } from './core';
 import { handleMockRequest } from './router';
 

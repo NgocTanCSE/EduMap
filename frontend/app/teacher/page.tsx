@@ -23,6 +23,7 @@ import {
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
 import SectionHeader from "@/components/ui/SectionHeader";
+import { RoleConsoleStrip } from "@/components/ui/RoleConsoleStrip";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/src/lib/toast";
@@ -229,7 +230,7 @@ function TeacherConsolePageInner() {
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const [materialModal, setMaterialModal] = useState(false);
-    // Esc đóng modal đăng học liệu (form tự viết, không dùng DetailPopup).
+
     useEscapeKey(materialModal, () => setMaterialModal(false));
     const [materialForm, setMaterialForm] = useState<MaterialForm>(EMPTY_MATERIAL_FORM);
     const [materialErrors, setMaterialErrors] = useState<Record<string, string>>({});
@@ -441,6 +442,17 @@ function TeacherConsolePageInner() {
                             <RefreshCw className="h-4 w-4" /> Làm mới
                         </Button>
                     }
+                />
+
+                <RoleConsoleStrip
+                    icon={BookOpen}
+                    tone="info"
+                    roleLabel="Giảng viên"
+                    summary="Bạn đang quản lý học liệu và lịch mentoring trên EduMap."
+                    chips={[
+                        { label: "học liệu", value: String(materials.length) },
+                        { label: "buổi mentoring", value: String(bookings.length) },
+                    ]}
                 />
 
                 <div className="flex flex-wrap items-center gap-2">

@@ -1,32 +1,10 @@
-//! Nén ảnh trước khi lưu.
-//!
-//! Render free tier không có dữ liệu bền vững, nên ảnh người dùng tải lên phải
-//! đi thẳng lên **Supabase Storage** (xem `storage.rs::upload_to_supabase`).
-//! Trước khi gửi, ảnh raster được nén lại tại đây để:
-//!
-//!  * giảm băng thông/egress (Supabase free tier tính egress),
-//!  * tránh file 8-10 MB từ điện thoại chụp trực tiếp,
-//!  * chuẩn hoá kích thước tối đa để grid thẻ hiển thị đồng đều.
-//!
-//! Quy tắc:
-//!  * Resize giữ tỉ lệ, cạnh dài ≤ `MAX_EDGE_PX` (mặc định 1600).
-//!  * JPEG/WebP: nén lại (JPEG quality 82, WebP lossless = false).
-//!  * PNG: giữ PNG (có alpha), chỉ resize.
-//!  * GIF: giữ nguyên (động, nén frame sẽ hỏng animation).
-//!  * SVG: bỏ qua hoàn toàn — nhẹ sẵn và là vector.
-//!
-//! Không bao giờ làm hỏng upload: lỗi giải mã/encode thì trả lại bytes gốc.
-
 use image::{GenericImageView, ImageOutputFormat};
 use std::io::Cursor;
 
-/// Cạnh dài tối đa sau khi resize. Ảnh lớn hơn sẽ được thu nhỏ giữ tỉ lệ.
 const MAX_EDGE_PX: u32 = 1600;
-/// Chất lượng JPEG sau khi nén (1-100). 82 là điểm cân bằng quen thuộc.
+
 const JPEG_QUALITY: u8 = 82;
 
-/// Kết quả nén: bytes mới, phần mở rộng & MIME mới (có thể đổi, vd. png → jpg),
-/// và cờ cho biết có thay đổi hay không.
 pub struct Compressed {
     pub bytes: Vec<u8>,
     pub ext: String,
@@ -35,12 +13,10 @@ pub struct Compressed {
     pub original_bytes: usize,
 }
 
-/// Định dạng ảnh cần nén, suy từ extension của tên file.
 pub fn is_compressible(ext: &str) -> bool {
     matches!(ext, "jpg" | "jpeg" | "png" | "webp")
 }
 
-/// Nén `data`. Thất bại ở bất kỳ bước nào → trả nguyên dữ liệu vào.
 pub fn compress_image(data: &[u8], ext: &str) -> Compressed {
     let original_bytes = data.len();
     let unchanged = || Compressed {
@@ -75,9 +51,6 @@ pub fn compress_image(data: &[u8], ext: &str) -> Compressed {
         (img, false)
     };
 
-    // image 0.23 chỉ có encoder JPEG/PNG. PNG giữ PNG (có alpha); còn lại
-    // (kể cả WebP) ghi ra JPEG chất lượng 82 — WebP gốc vẫn đọc được nhưng
-    // encode ngược không hỗ trợ ở version này.
     let (format, new_ext) = match ext {
         "png" => (ImageOutputFormat::Png, "png"),
         _ => (ImageOutputFormat::Jpeg(JPEG_QUALITY), "jpg"),
@@ -89,7 +62,7 @@ pub fn compress_image(data: &[u8], ext: &str) -> Compressed {
     match encoded {
         Ok(()) => {
             let bytes = out.into_inner();
-            // Chỉ dùng bản nén khi thật sự nhỏ hơn (ảnh đã tối ưu có thể phình ra).
+
             if bytes.len() < original_bytes {
                 Compressed {
                     bytes,
@@ -140,7 +113,7 @@ mod tests {
 
     #[test]
     fn huge_png_is_resized() {
-        // 40x10 PNG phóng lên 2400x600 rồi nén: phải nhỏ lại và không lỗi.
+
         let img = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
             2400,
             600,

@@ -1,20 +1,3 @@
-//! Impact Measurement AI (Idea #19) — `/api/impact-measurement/*`: báo cáo
-//! tác động đo lường AI (trước/sau triển khai, người trong bán kính, xu hướng,
-//! khoảng tin cậy, điểm tác động, suy luận nhân quả và lời kể).
-//!
-//! Mirrors `backend/src/modules/impact-measurement/impact-measurement.controller.ts` +
-//! `impact-measurement.service.ts`:
-//! - `GET /api/impact-measurement/metrics` proxy `GET /api/ai/impact/metrics`
-//!   của ai-service (population, before/after access rate, impact score,
-//!   coverage improvement).
-//! - `GET /api/impact-measurement/measure` proxy `POST /api/ai/impact/measure`
-//!   của ai-service (full AI impact report).
-//! - `GET /api/impact-measurement/auto-cached/:regionId` proxy
-//!   `GET /api/ai/auto/impact-measurement/{regionId}` (kết quả auto-scheduler).
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-//! Postgres/PostGIS only.
-
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
@@ -23,10 +6,6 @@ use axum::extract::{Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ImpactQuery {
@@ -42,11 +21,6 @@ pub struct ImpactQuery {
     pub facility_types: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Build the query string of a `GET` proxy (e.g. `?minLat=10.9&maxLat=11.0`).
 fn query_string(params: &ImpactQuery) -> String {
     let mut parts: Vec<String> = Vec::new();
     if let Some(v) = params.min_lat {
@@ -86,7 +60,6 @@ fn query_string(params: &ImpactQuery) -> String {
     }
 }
 
-/// Build the JSON body of a `POST` proxy into the ai-service `ImpactMeasureRequest`.
 fn proxy_body(params: &ImpactQuery) -> Value {
     let facility_types: Option<Vec<String>> = params.facility_types
         .as_ref()
@@ -107,12 +80,6 @@ fn proxy_body(params: &ImpactQuery) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/impact-measurement/metrics` — bản tin tác động nhẹ (proxy `GET
-/// /api/ai/impact/metrics` của ai-service).
 pub async fn get_metrics(
     State(_pool): State<DbPool>,
     Query(q): Query<ImpactQuery>,
@@ -124,8 +91,6 @@ pub async fn get_metrics(
     }))))
 }
 
-/// `GET /api/impact-measurement/measure` — báo cáo AI tác động đầy đủ. Các
-/// tham số đến từ query, body JSON được POST vào `/api/ai/impact/measure`.
 pub async fn measure(
     State(_pool): State<DbPool>,
     Query(q): Query<ImpactQuery>,
@@ -137,8 +102,6 @@ pub async fn measure(
     }))))
 }
 
-/// `GET /api/impact-measurement/auto-cached/:regionId` — báo cáo auto-scheduler
-/// (dữ liệu đã tính sẵn, không chờ LLM).
 pub async fn get_auto_cached_measure(
     State(_pool): State<DbPool>,
     Path(region_id): Path<String>,

@@ -24,7 +24,7 @@ export interface AlumniNetwork {
     status: string;
     created_at: string;
 }
-/** Backend có endpoint trả mảng trần, endpoint trả `{ items, meta }` — chuẩn hoá. */
+
 function toItems<T = unknown>(payload: any): T[] {
     if (Array.isArray(payload))
         return payload as T[];
@@ -40,8 +40,7 @@ class IntlService {
             const response = await fetchWithRetry(url);
             if (!response.ok)
                 throw new Error('Không thể tải danh sách chương trình quốc tế');
-            // Backend trả `{ items, meta }` — trả nguyên object làm trang đọc
-            // `data.data` ra undefined và tab Chương trình luôn rỗng.
+
             return toItems(unwrapApiResponse<any>(await response.json())) as InternationalProgram[];
         }
         catch (error) {

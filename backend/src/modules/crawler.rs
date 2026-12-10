@@ -1,15 +1,3 @@
-//! Crawler module — `/api/crawler/*`: quy trình crawl WiFi, trường học,
-//! không gian xanh và sách (OpenLibrary) vào DB.
-//!
-//! Mirrors `backend/src/modules/crawler/crawler.controller.ts` +
-//! `crawler.service.ts`. Tất cả endpoint là admin/moderator (class-level
-//! `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles(ADMIN, MODERATOR)` ở old
-//! backend) — self-check qua `authenticated_user` + `ensure_admin`.
-//!
-//! Trạng thái (`isRunning`, `history`) được giữ trong bộ nhớ (giống old service
-//! `this.crawlStatus` / `this.crawlHistory`) và đồng bộ vào bảng `crawl_history`
-//! để không mất sau khi khởi động lại.
-
 use crate::common::auth::{AuthUser, authenticated_user, ensure_admin};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -24,20 +12,11 @@ use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct TriggerBody {
     pub type_: String,
     pub params: Option<Value>,
 }
-
-
-// ---------------------------------------------------------------------------
-// In-memory state (giống `this.crawlStatus` / `this.crawlHistory` cũ)
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Default)]
 pub struct CrawlStatus {
@@ -98,15 +77,7 @@ fn epoch() -> i64 {
         .as_secs() as i64
 }
 
-// ---------------------------------------------------------------------------
-// Crawl type whitelist
-// ---------------------------------------------------------------------------
-
 const VALID_CRAWL_TYPES: &[&str] = &["map", "wifi", "schools", "books", "green_spaces", "all"];
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_INSERT_CRAWL_HISTORY: &str = r#"
 INSERT INTO crawl_history (crawl_type, status, records_added, records_updated,
@@ -129,7 +100,6 @@ SELECT id, crawl_type AS type, status, records_added, errors, error_message AS m
 FROM crawl_history ORDER BY started_at DESC LIMIT 200
 "#;
 
-
 const DB_LEARNING_MATERIAL_EXISTS: &str = r#"
 SELECT id FROM learning_materials WHERE title = $1 LIMIT 1
 "#;
@@ -140,10 +110,6 @@ INSERT INTO learning_materials (title, description, type, subject, thumbnail_url
 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
 RETURNING id
 "#;
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 fn client() -> Client {
     static C: OnceLock<Client> = OnceLock::new();
@@ -157,20 +123,9 @@ fn client() -> Client {
     .clone()
 }
 
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-
-
 fn param_str(v: &Value, key: &str) -> Option<String> {
     v.get(key).and_then(|x| x.as_str()).map(|s| s.to_string())
 }
-
-// ---------------------------------------------------------------------------
-// Crawling
-// ---------------------------------------------------------------------------
 
 struct CrawlResult {
     success: bool,
@@ -178,7 +133,6 @@ struct CrawlResult {
     message: String,
 }
 
-/// HTTP GET (dùng cho OpenLibrary, book crawl).
 async fn http_get(client: &Client, url: &str) -> Result<Value, String> {
     let resp = client.get(url).send().await.map_err(|e| e.to_string())?;
     let status = resp.status();
@@ -189,11 +143,6 @@ async fn http_get(client: &Client, url: &str) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
-// ---------------------------------------------------------------------------
-// Crawling (POI đã crawl vào DB -- chỉ còn OpenLibrary sách)
-// ---------------------------------------------------------------------------
-
-/// Crawl rỗng: POI đã crawl vào DB, chỉ để báo cáo lịch sử.
 async fn crawl_no_op(_client: &Client, _pool: &DbPool) -> CrawlResult {
     CrawlResult {
         success: true,
@@ -249,11 +198,6 @@ async fn crawl_books(client: &Client, pool: &DbPool, keyword: String, limit: i64
     Ok(CrawlResult { success: true, added, message: format!("Đã thêm {added} cuốn sách mới.") })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/crawler/trigger` — kích hoạt một quy trình crawl.
 #[axum::debug_handler]
 pub async fn trigger_crawl(
     State(pool): State<DbPool>,
@@ -290,7 +234,7 @@ pub async fn trigger_crawl(
 
     let history_id = format!("crawl-{}", epoch());
     let started = now_iso();
-    // persist the running row
+
     let _ = crate::db::query(DB_INSERT_CRAWL_HISTORY)
         .bind(&body.type_)
         .bind("running")
@@ -308,7 +252,7 @@ pub async fn trigger_crawl(
     let params = body.params.clone().unwrap_or_default();
     let client = client();
     let result: Result<CrawlResult, String> = match body.type_.as_str() {
-        // map/wifi/schools/green_spaces: crawl thu hồi — POI đã crawl trong DB
+
         "map" => Ok(crawl_no_op(&client, &pool).await),
         "wifi" => Ok(crawl_no_op(&client, &pool).await),
         "schools" => Ok(crawl_no_op(&client, &pool).await),
@@ -358,7 +302,7 @@ pub async fn trigger_crawl(
     };
 
     let ended = now_iso();
-    // Nhả `MutexGuard` trước khi `.await` DB (Guard is not `Send`).
+
     let outcome = match result {
         Ok(r) => {
             {
@@ -401,7 +345,6 @@ pub async fn trigger_crawl(
         }
     };
 
-    // Ghi kết quả crawl vào DB sau khi nhả lock.
     let _ = crate::db::query(DB_UPDATE_CRAWL_HISTORY)
         .bind(&history_id)
         .bind(&outcome.0)
@@ -419,7 +362,6 @@ pub async fn trigger_crawl(
     }
 }
 
-/// `GET /api/crawler/status` — trạng thái crawl hiện tại.
 pub async fn get_crawl_status(State(_pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let arc = state();
     let st = arc.lock().unwrap();
@@ -433,7 +375,6 @@ pub async fn get_crawl_status(State(_pool): State<DbPool>) -> Result<Json<ApiRes
     }))))
 }
 
-/// `GET /api/crawler/history` — lịch sử crawl (50 bản gần nhất).
 #[axum::debug_handler]
 pub async fn get_crawl_history(State(pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let arc = state();
@@ -455,7 +396,7 @@ pub async fn get_crawl_history(State(pool): State<DbPool>) -> Result<Json<ApiRes
     let history: Vec<Value> = match history {
         Some(h) => h,
         None => {
-            // Khởi động lại: lịch sử còn trống -> lấy từ DB.
+
             crate::db::query(DB_HISTORY_ALL)
                 .fetch_all(pool.db())
                 .await
@@ -479,7 +420,6 @@ pub async fn get_crawl_history(State(pool): State<DbPool>) -> Result<Json<ApiRes
     Ok(Json(ApiResponse::ok(serde_json::json!({"history": history}))))
 }
 
-/// `GET /api/crawler/stats` — thống kê crawl.
 pub async fn get_crawl_stats(State(_pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     let arc = state();
     let st = arc.lock().unwrap();
@@ -504,7 +444,6 @@ pub async fn get_crawl_stats(State(_pool): State<DbPool>) -> Result<Json<ApiResp
     }))))
 }
 
-/// `GET /api/crawler/types` — danh sách kiểu crawl hợp lệ.
 pub async fn get_crawl_types(State(_pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     Ok(Json(ApiResponse::ok(serde_json::json!({"types": VALID_CRAWL_TYPES.iter().map(|s| s.to_string()).collect::<Vec<_>>() }))))
 }

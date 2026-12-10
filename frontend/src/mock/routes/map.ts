@@ -1,4 +1,3 @@
-/* Map + geo routes for the frontend mock layer. */
 import { fail, haversineKm, nowIso, num, ok, uid, type MockRoute } from '../core';
 import {
     buildClimateAlternatives,

@@ -128,7 +128,7 @@ export function SponsorDashboard({ user, variant = "page" }: SponsorDashboardPro
                 nextPanels.campaigns = campaigns.slice(0, 5).map((raw, index) => {
                     const item = (raw ?? {}) as Record<string, unknown>;
                     const current = formatMoney(item.current_amount);
-                    // `0` cũng là "chưa đặt mục tiêu" → tránh hiển thị "0 ₫ / 0 ₫".
+
                     const targetRaw = Number(item.target_amount);
                     const target = Number.isFinite(targetRaw) && targetRaw > 0
                         ? formatMoney(targetRaw)

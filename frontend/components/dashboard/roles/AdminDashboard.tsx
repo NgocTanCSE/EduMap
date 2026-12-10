@@ -141,8 +141,6 @@ export function AdminDashboard({ user, variant = "page" }: AdminDashboardProps) 
                     : undefined,
             );
 
-            // The data-quality report is an AI job (up to 45s). It runs after the
-            // shell renders so a slow ai-service never blocks the whole dashboard.
             try {
                 const report = await adminService.getDataQualityReport({ limit: 200 });
                 if (cancelledRef.current) return;
@@ -160,7 +158,7 @@ export function AdminDashboard({ user, variant = "page" }: AdminDashboardProps) 
                     })),
                 }));
             } catch {
-                // degraded: the panel keeps its honest empty state
+
             }
         })();
 

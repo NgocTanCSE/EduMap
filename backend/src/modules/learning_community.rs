@@ -1,21 +1,3 @@
-//! Learning Community (Learning Spaces) module — `/api/learning-spots/*`:
-//! địa điểm học tập (cafe, thư viện, phòng học), tìm lân cận, kiểm tra chỗ
-//! trống, gợi ý AI (xếp hạng + giải thích).
-//!
-//! Mirrors `backend/src/modules/learning-community/learning-community.service.ts`
-//! + `learning-community.controller.ts` + `learning-space-recommender.service.ts`:
-//! - `GET /learning-spots/nearby` — PostGIS, `?latitude=&longitude=&radius=`.
-//! - `GET /learning-spots/:id/availability` — tình trạng chỗ ngồi (tại máy,
-//!   lấy giờ hiện tại).
-//! - `GET /learning-spots/recommend` — xếp hạng theo khoảng cách/đánh giá/
-//!   wifi/yên tĩnh/hiện đang mở/sức chứa + trọng số (mặc định, chuẩn hóa khi
-//!   tổng khác 1) + giải thích AI cho các top kết quả.
-//! - `POST /learning-spots/explain` — proxy giải thích AI từ ai-service.
-//! - `POST /learning-spots` — JWT, tạo địa điểm mới.
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-//! Postgres/PostGIS only.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -27,10 +9,6 @@ use axum::Json;
 use chrono::{DateTime, Datelike, Timelike, Utc};
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SpotNearbyQuery {
@@ -74,10 +52,6 @@ pub struct CreateSpotForm {
     pub amenities: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
 const DB_SELECT_SPOT_BY_ID: &str = r#"
     SELECT id, name, ST_AsText(location) AS location_point, type, address,
            description, has_wifi, has_power_outlets, quietness, opening_hours,
@@ -114,12 +88,6 @@ const DB_INSERT_SPOT: &str = r#"
               CAST(last_updated AS TEXT) AS last_updated
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
-/// Parse a PostGIS `POINT (lng, lat)` text representation into a GeoJSON
-/// `Point` with `[lng, lat]` (the shape the frontend reads).
 fn point_to_geojson(text: Option<&str>) -> Option<Value> {
     let text = text?;
     let text = text.trim().trim_start_matches("POINT(").trim_end_matches(')');
@@ -135,8 +103,6 @@ fn point_to_geojson(text: Option<&str>) -> Option<Value> {
     }))
 }
 
-/// Reads `{"monday":"08:00-17:00", ...}` (JSONB) into a list of
-/// `(day, open, close)` where open/close are minutes since 00:00.
 fn parse_opening_hours(json: Option<&str>) -> Vec<(String, i64, i64)> {
     let json = match json {
         Some(v) => v,
@@ -169,7 +135,6 @@ fn parse_opening_hours(json: Option<&str>) -> Vec<(String, i64, i64)> {
     out
 }
 
-/// Whether the spot is open right now (day of week of the server's clock).
 fn is_open_now(opening_hours: Option<&str>) -> bool {
     let hours = parse_opening_hours(opening_hours);
     if hours.is_empty() {
@@ -187,8 +152,6 @@ fn is_open_now(opening_hours: Option<&str>) -> bool {
     }
 }
 
-/// `to_latlng` — `POINT (lng lat)` text → `[lat, lng]`, GeoJSON object
-/// `coordinates` (`[lng, lat]`) → `[lat, lng]`.
 fn to_latlng(location: Option<&Value>) -> Option<[f64; 2]> {
     match location {
         Some(Value::String(s)) => {
@@ -214,7 +177,7 @@ fn to_latlng(location: Option<&Value>) -> Option<[f64; 2]> {
             if pairs.len() != 2 {
                 return None;
             }
-            // GeoJSON is [lng, lat].
+
             Some([pairs[1], pairs[0]])
         }
         None => None,
@@ -241,14 +204,8 @@ fn spot_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Scoring helpers (mirrored from the old recommender service)
-// ---------------------------------------------------------------------------
-
 const DEFAULT_WEIGHTS: [f64; 6] = [0.35, 0.20, 0.10, 0.15, 0.10, 0.10];
 
-/// `[distance, rating, wifi, quietness, open_now, capacity]`.
-/// Các trường này không đọc (cấu hình trọng số `DEFAULT_WEIGHTS` lấy từ chỉ mục).
 #[allow(dead_code)]
 struct Criterion {
     distance: f64,
@@ -271,7 +228,6 @@ fn criterion_label<'a>(key: &'a str) -> &'a str {
     }
 }
 
-/// `Math.max(0, min(1, v / scale))` — rating/quietness/capacity.
 fn norm(value: Option<&Value>, scale: f64) -> f64 {
     match value {
         Some(Value::Number(n)) => (n.as_f64().unwrap_or(0.0) / scale).max(0.0).min(1.0),
@@ -280,7 +236,6 @@ fn norm(value: Option<&Value>, scale: f64) -> f64 {
     }
 }
 
-/// Haversine in km (R = 6371 km).
 fn haversine_km(lat1: f64, lng1: f64, lat2: f64, lng2: f64) -> f64 {
     let r = 6371.0;
     let dlat = (lat2 - lat1) * std::f64::consts::PI / 180.0;
@@ -291,7 +246,6 @@ fn haversine_km(lat1: f64, lng1: f64, lat2: f64, lng2: f64) -> f64 {
     r * c
 }
 
-/// Score one spot (exactly like the old recommender service).
 fn score_spot(spot: &Value, user_lat: f64, user_lng: f64, radius_km: f64) -> (Value, Criterion) {
     let weighted = [
         DEFAULT_WEIGHTS[0],
@@ -378,16 +332,6 @@ fn score_spot(spot: &Value, user_lat: f64, user_lng: f64, radius_km: f64) -> (Va
     )
 }
 
-// ---------------------------------------------------------------------------
-// Guards
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/learning-spots/nearby` — địa điểm học tập lân cận (PostGIS).
 pub async fn get_nearby(
     State(pool): State<DbPool>,
     Query(q): Query<SpotNearbyQuery>,
@@ -415,8 +359,6 @@ pub async fn get_nearby(
     }))))
 }
 
-/// `GET /api/learning-spots/:id/availability` — tình trạng chỗ ngồi theo giờ
-/// hiện tại (tính tại máy, giống old backend).
 pub async fn get_availability(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -468,10 +410,6 @@ pub async fn get_availability(
     }
 }
 
-/// `GET /api/learning-spots/recommend` — gợi ý địa điểm học tập theo vị trí +
-/// tiêu chí, xếp hạng (trọng số mặc định, chuẩn hóa khi tổng khác 1), sau đó
-/// proxy giải thích AI cho các top kết quả (lỗi từng chỗ không làm lỗi cả
-/// request).
 pub async fn recommend_spots(
     State(pool): State<DbPool>,
     Query(q): Query<RecommendSpotsQuery>,
@@ -482,7 +420,6 @@ pub async fn recommend_spots(
     let radius_km = radius_m / 1000.0;
     let limit = q.limit.unwrap_or_else(|| "20".to_string()).parse::<i64>().unwrap_or(20).max(1).min(100);
 
-    // Trọng số: mặc định + override (chuẩn hóa khi tổng khác 1).
     let mut w: Vec<(String, f64)> = vec![
         ("distance".into(), DEFAULT_WEIGHTS[0]),
         ("rating".into(), DEFAULT_WEIGHTS[1]),
@@ -512,7 +449,6 @@ pub async fn recommend_spots(
         }
     }
 
-    // Tất cả các địa điểm trong bán kính.
     let rows = crate::db::query(DB_SELECT_SPOTS_NEARBY)
         .bind(&lng)
         .bind(&lat)
@@ -559,8 +495,6 @@ pub async fn recommend_spots(
         sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    // Proxy giải thích AI cho các top kết quả (giống old backend: từng chỗ —
-    // lỗi của chỗ nào, degrade chỗ đó, không giết cả request).
     let mut degraded = false;
     let mut reason: Option<String> = None;
     let total = scored.len();
@@ -623,19 +557,15 @@ pub async fn recommend_spots(
     }))))
 }
 
-/// `POST /api/learning-spots/explain` — proxy bộ giải thích AI của
-/// ai-service (`POST /api/ai/learning-space/explain`).
 pub async fn explain_spot(
     State(pool): State<DbPool>,
     Json(body): Json<Value>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
-    let _pool = pool; // reserved (no DB read needed for the proxy path).
+    let _pool = pool;
     let result = proxy_to_ai_service("/api/ai/learning-space/explain", body).await?;
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `POST /api/learning-spots` — đăng ký địa điểm học tập (cafe, thư viện,
-/// phòng học...) — JWT.
 pub async fn create_spot(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -673,10 +603,6 @@ pub async fn create_spot(
         "spot": spot_to_json(&row),
     }))))
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 #[allow(non_snake_case)]
 fn Boolean(v: Option<&Value>) -> bool {

@@ -1,8 +1,3 @@
-//! Authentication (JWT): the NestJS `passport-jwt` + `RolesGuard` port.
-//!
-//! The middleware layer (`AuthLayer`) extracts `Authorization: Bearer <jwt>`,
-//! decodes it, and merges the claims (`id / email / role`) into the request
-//! extensions so handlers can read them (`user.id`, `user.role`).
 use axum::body::Body;
 use axum::extract::Extension;
 use axum::http::StatusCode;
@@ -17,18 +12,11 @@ use std::task::{Context, Poll};
 use tower::Layer;
 use tower::Service;
 
-/// The full request type used by `tower::Service` in axum.
 type ServiceRequest = axum::http::Request<Body>;
 
-/// A boxed future whose output mirrors the wrapped service's `Response`/`Error`
-/// (the middleware must answer for whatever the inner service answers).
-///
-/// The inner service is moved into the async block, so the boxed future is
-/// `'static`: nothing borrows from the middleware outlives the reply.
 type BoxFuture<S, E> =
     Pin<Box<dyn std::future::Future<Output = Result<S, E>> + Send + 'static>>;
 
-/// JWT claims — the same shape as the NestJS `passport-jwt` strategy.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Claims {
     pub sub: String,
@@ -38,7 +26,6 @@ pub struct Claims {
     pub exp: i64,
 }
 
-/// The state that survives a decoded token.
 #[derive(Debug, Clone)]
 pub struct AuthUser {
     pub id: String,
@@ -46,15 +33,6 @@ pub struct AuthUser {
     pub role: String,
 }
 
-/// Paths that never need a token (previously `@Public()`).
-///
-/// Read/list endpoints are public; write handlers authenticate themselves by
-/// calling `authenticated_user` (answering 401 when there is no token).
-///
-/// The list is intentionally exhaustive: a handful of modules (`auth`, `ai`,
-/// `impact-measurement` auto-cached, `offline-tutor`) validate the JWT inside
-/// the handler instead of delegating to `AuthLayer`, so every route has to be
-/// public here or a logged-in user would be blocked by the middleware.
 pub const PUBLIC_PATHS: &[&str] = &[
     "/api/ai/agent/chat",
     "/api/ai/agent/chat-stream",
@@ -293,17 +271,10 @@ pub const PUBLIC_PATHS: &[&str] = &[
     "/api/wifi/locations/nearby",
 ];
 
-/// Whether the given path is in the public list (prefix match, `:id` wildcard).
 pub fn is_public_path(path: &str) -> bool {
     PUBLIC_PATHS.iter().any(|pattern| path_matches(pattern, path))
 }
 
-/// Does a request `path` match one of the `PUBLIC_PATHS` entries?
-///
-/// Plain segments must be equal, `:param` matches any single segment and a
-/// catch-all (`*rest` or `{*rest}`) matches **everything that follows**, so a
-/// single entry covers deep URLs like `/api/ai/knowledge/query` or
-/// `/api/ai/auto/impact-measurement/dong_nai`.
 fn path_matches(pattern: &str, path: &str) -> bool {
     let p_parts: Vec<&str> = pattern.split('/').collect();
     let q_parts: Vec<&str> = path.split('/').collect();
@@ -311,9 +282,9 @@ fn path_matches(pattern: &str, path: &str) -> bool {
     for (index, p) in p_parts.iter().enumerate() {
         let q = match q_parts.get(index) {
             Some(q) => *q,
-            None => return false, // the path is shorter than the pattern
+            None => return false,
         };
-        // Strip `{...}` so `{*rest}` and `*rest` are handled identically.
+
         let p = p.strip_prefix('{').unwrap_or(p).trim_end_matches('}');
         if p.starts_with('*') {
             return q_parts.len() >= index + 1;
@@ -324,12 +295,9 @@ fn path_matches(pattern: &str, path: &str) -> bool {
         return false;
     }
 
-    // The pattern ran out: the path may not have more segments than it (a
-    // catch-all already returned early).
     p_parts.len() == q_parts.len()
 }
 
-/// Axum middleware: decodes the Bearer JWT and attaches the user to the request.
 #[derive(Clone)]
 pub struct AuthLayer;
 
@@ -341,9 +309,6 @@ impl<S> Layer<S> for AuthLayer {
     }
 }
 
-/// `Clone` is required by `Router::layer` (the middleware is applied to a
-/// `Router`, which is `Arc`-based and thus `Clone` already; the inner service
-/// is shared by reference).
 #[derive(Clone)]
 pub struct AuthService<S>(S);
 
@@ -365,8 +330,6 @@ where
         let path = req.uri().path().to_string();
         let is_pub = is_public_path(&path);
 
-        // Compute the user once (only for non-public paths) and hand the
-        // decision to the async block so `self.0.call` stays movable.
         let maybe_user = if !is_pub {
             decode_user(&req)
         } else if req.headers().contains_key("authorization") {
@@ -375,9 +338,6 @@ where
             Ok(None)
         };
 
-        // The boxed future must be `'static`, so the inner service is cloned
-        // and moved into it — `self.0` can't be borrowed out of `&mut self`
-        // for the lifetime of the future.
         let mut svc = self.0.clone();
 
         Box::pin(async move {
@@ -401,7 +361,6 @@ where
     }
 }
 
-/// Read + validate the token from `Authorization: Bearer <jwt>`.
 fn decode_user(req: &ServiceRequest) -> Result<Option<AuthUser>, String> {
     let header = match req.headers().get("authorization") {
         Some(h) => h,
@@ -434,19 +393,16 @@ fn decode_user(req: &ServiceRequest) -> Result<Option<AuthUser>, String> {
     }))
 }
 
-/// Reads the decoded user from the request (401 when absent).
 pub fn authenticated_user(user: Option<Extension<AuthUser>>) -> Result<AuthUser, crate::common::error::AppError> {
     Ok(user.map(|u| u.0).ok_or_else(|| {
         crate::common::error::AppError::Unauthorized("Bạn cần đăng nhập để sử dụng api này.".to_string())
     })?)
 }
 
-/// Reads the decoded user from the request (None when absent).
 pub fn optional_user(user: Option<Extension<AuthUser>>) -> Result<Option<AuthUser>, crate::common::error::AppError> {
     Ok(user.map(|u| u.0))
 }
 
-/// Rejects anyone who is not admin/moderator.
 pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppError> {
     if !matches!(user.role.as_str(), "admin" | "moderator") {
         return Err(crate::common::error::AppError::Forbidden(
@@ -456,13 +412,6 @@ pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppErro
     Ok(())
 }
 
-/// Rejects anyone who cannot publish educational content: staff (admin,
-/// moderator) plus the organisation/publisher roles (school_rep,
-/// university_rep, business_partner, teacher, mentor, sponsor) that the
-/// /school, /teacher and /sponsor consoles are built for. The consoles open
-/// for those roles, so the API must accept them too (otherwise the UI offers a
-/// button that always answers 403). Ownership beyond the role is not enforced
-/// yet (no org scope column wired into these tables).
 pub fn ensure_content_author(user: &AuthUser) -> Result<(), crate::common::error::AppError> {
     if !matches!(
         user.role.as_str(),
@@ -476,9 +425,6 @@ pub fn ensure_content_author(user: &AuthUser) -> Result<(), crate::common::error
     Ok(())
 }
 
-/// Re-reads the role + status from the DB and rejects anyone who is not an
-/// active admin/moderator (blocks downgraded/banned users whose
-/// 24h token is still valid).
 pub async fn require_admin_db(
     pool: &sqlx::PgPool,
     user: &AuthUser,
@@ -503,28 +449,17 @@ pub async fn require_admin_db(
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// JWT keys (the old backend signed/verified with a single `JWT_SECRET`).
-// ---------------------------------------------------------------------------
-
-/// The secret used to *encode* both access and refresh tokens.
 pub static JWT_ENCODING_KEY: Lazy<jsonwebtoken::EncodingKey> =
     Lazy::new(|| jsonwebtoken::EncodingKey::from_secret(crate::config::JWT_SECRET.as_bytes()));
 
-/// The secret used to *encode* refresh tokens (a separate handle on the same
-/// secret so the two token types keep distinct headers).
 pub static JWT_REFRESH_ENCODING_KEY: Lazy<jsonwebtoken::EncodingKey> =
     Lazy::new(|| jsonwebtoken::EncodingKey::from_secret(crate::config::JWT_SECRET.as_bytes()));
 
-/// The shared secret *decoded* key (checksum verification uses the same key
-/// pair because the new backend uses `HS256`).
 pub static JWT_DECODING_KEY: Lazy<jsonwebtoken::DecodingKey> =
     Lazy::new(|| jsonwebtoken::DecodingKey::from_secret(crate::config::JWT_SECRET.as_bytes()));
 
-/// A base32-safe secret string (32 chars, RFC 4648: `A-Z2-7`) used by the 2FA
-/// setup flow — the old backend used `totp-rs`'s `Secret` option.
 pub fn generate_totp_secret() -> String {
-    // Only base32-uppercase characters (`A-Z`, `2-7`), no `I/O/1/0` confusion.
+
     let mut out = String::with_capacity(32);
     let mut state: u64 = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -540,8 +475,6 @@ pub fn generate_totp_secret() -> String {
     out
 }
 
-/// SHA-256 hash of a refresh token (the old backend's `hashRefreshToken`),
-/// written into `user_refresh_tokens.token_hash`.
 pub fn hash_refresh_token(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
 }

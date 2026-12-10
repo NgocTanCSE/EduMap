@@ -24,7 +24,7 @@ export interface MapPopupContentProps {
     address?: string;
     description?: string;
     photos?: string[];
-    /** Nguồn của POI. Không render trong popup (đã bỏ theo yêu cầu chủ repo). */
+
     sourceUrl?: string;
     amenities?: PoiAmenity[];
     nearbyPoints?: NearbyFacility[];
@@ -38,7 +38,6 @@ export interface MapPopupContentProps {
     poiId?: string;
 }
 
-/** Số tiện ích hiện trước khi phải bấm "xem thêm" — popup Leaflet rất hẹp. */
 const NEARBY_PREVIEW = 3;
 
 export function MapPopupContent({ title, address, description, photos, amenities, nearbyPoints, showNearby = false, onRouteNearby, onRouteHere, showVerified = false, facilityIcons, poiId, }: MapPopupContentProps) {

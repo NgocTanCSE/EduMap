@@ -37,7 +37,7 @@ export default function ScholarshipPage() {
         [key: string]: EligibilityResponse;
     }>({});
     const [showApplyModal, setShowApplyModal] = useState(false);
-    // Esc đóng hộp thoại nộp hồ sơ (modal tự viết, không dùng DetailPopup).
+
     useEscapeKey(showApplyModal, () => setShowApplyModal(false));
     const [selectedScholarship, setSelectedScholarship] = useState<Scholarship | null>(null);
     const [selectedScholarshipDetail, setSelectedScholarshipDetail] = useState<Scholarship | null>(null);
@@ -175,9 +175,7 @@ export default function ScholarshipPage() {
             setSubmitting(false);
         }
     };
-    // Curated + crawler đều chưa công bố con số cụ thể (value_amount = 0), nên bộ
-    // lọc cũ `>= 10000` loại sạch mọi dòng và tab "Giá trị lớn" luôn rỗng. Lọc
-    // theo "đã công bố giá trị" là điều dữ liệu thực sự trả lời được (§26).
+
     const hasValue = (s: Scholarship) => Number(s.value_amount) > 0;
     const filteredScholarships = scholarships.filter(s => {
         const matchesSearch = s.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -192,7 +190,7 @@ export default function ScholarshipPage() {
     return (<ContentShell>
       <HubTabBar hubId="learn"/>
       <SectionHeader title="Quỹ Học bổng Tương lai" subtitle="EduMap tự động đối chiếu hồ sơ học thuật và hoạt động ngoại khóa để tìm học bổng phù hợp nhất." icon={GraduationCap} right={<span className="text-xs text-muted-foreground">{scholarships.length} chương trình</span>}/>
-      
+
       {showApplyModal && selectedScholarship && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="bg-card border border-border rounded-xl p-8 max-w-2xl w-full shadow-lg relative">
             <button onClick={() => setShowApplyModal(false)} className="absolute top-6 right-6 text-muted-foreground/60 hover:text-foreground">
@@ -342,7 +340,6 @@ export default function ScholarshipPage() {
             </div>)}
         </div>) : (<EmptyState title="Không tìm thấy học bổng nào" description="Thử điều chỉnh từ khóa hoặc bộ lọc của bạn."/>)}
 
-      
       {selectedScholarshipDetail && (<DetailPopup open={!!selectedScholarshipDetail} onClose={() => setSelectedScholarshipDetail(null)} title={selectedScholarshipDetail.title} subtitle={selectedScholarshipDetail.provider || "Đang cập nhật"} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <p className="text-foreground/80 leading-relaxed">

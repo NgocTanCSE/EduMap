@@ -3,20 +3,6 @@ import * as React from "react";
 import { cn } from "@/src/lib/utils";
 import { avatarInitials, placeholderColors } from "@/src/lib/illustrations";
 
-/**
- * Ảnh có fallback **vector** (SVG thuần, không phải ảnh raster hỏng).
- *
- * Trước đây các thẻ dùng `<img onError={...display:none}>` hoặc rơi về
- * `/images/default-content.svg`, nên khi ảnh lỗi/không có thì khung trắng hoặc
- * ảnh vỡ. Component này:
- *
- *  - `src` hợp lệ  → render `<img>`, lỗi thì chuyển sang fallback;
- *  - không có `src` → render SVG sinh từ tên (gradient + chữ cái đầu + icon
- *    theo `kind`), đúng khung tỉ lệ nên không nhảy layout;
- *  - `kind="avatar"` bo tròn, `kind="cover"` giữ bo góc.
- *
- * Màu lấy từ `placeholderColors` (bảng màu sẵn có) nên hợp palette 60/30/10.
- */
 export type MediaKind = "cover" | "avatar" | "square";
 
 export interface MediaImageProps {
@@ -25,9 +11,9 @@ export interface MediaImageProps {
     kind?: MediaKind;
     aspect?: string;
     className?: string;
-    /** Hiện tên dưới chữ cái đầu (chỉ khung vuông/n gang). */
+
     showLabel?: boolean;
-    /** Ký tự/emoji thay chữ cái đầu — để trống dùng chữ cái đầu của `alt`. */
+
     glyph?: string;
 }
 
@@ -43,8 +29,6 @@ export default function MediaImage({ src, alt, kind = "cover", aspect = "16/10",
         return (<img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className={cn("h-full w-full object-cover", isAvatar ? "rounded-full" : "rounded-lg", className)} style={isAvatar ? undefined : { aspectRatio: aspect }}/>);
     }
 
-    // Vector fallback: gradient 2 lớp + vòng sáng + monogram. Không dựa vào file
-    // SVG bên ngoài nên không thể 404.
     return (<div role="img" aria-label={alt} className={cn("relative flex min-h-14 min-w-14 items-center justify-center overflow-hidden", isAvatar ? "rounded-full" : "rounded-lg", className)} style={{
             aspectRatio: isAvatar ? "1/1" : aspect,
             backgroundImage: `radial-gradient(circle at 20% 14%, rgba(255,255,255,0.18), transparent 44%), radial-gradient(circle at 82% 86%, rgba(0,0,0,0.22), transparent 48%), linear-gradient(135deg, ${from}, ${to})`,

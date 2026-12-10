@@ -1,15 +1,16 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
+import SectionHeader from "@/components/ui/SectionHeader";
 import React, { useEffect, useState } from 'react';
-import { Users, UserPlus, Check, X, Search, MapPin, Loader2, Sparkles, UserCheck } from 'lucide-react';
-import { hsConnectionService, NetworkResponse, HSUser } from '../../src/services/hs-connection.service';
+import { Users, UserPlus, Check, X, Search, Loader2, Sparkles } from 'lucide-react';
+import { hsConnectionService, NetworkResponse } from '../../src/services/hs-connection.service';
 import { toast } from "@/src/lib/toast";
 import { avatarFallback, onImageError } from '@/src/lib/illustrations';
 export default function HSConnectionPage() {
     const [network, setNetwork] = useState<NetworkResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState<string | null>(null);
-    // Ô "Tìm bạn bè" trước đây không có state/handler nên gõ không lọc gì.
     const [friendQuery, setFriendQuery] = useState("");
     useEffect(() => {
         fetchNetwork();
@@ -65,19 +66,11 @@ export default function HSConnectionPage() {
                 <Loader2 className="w-10 h-10 text-muted-foreground animate-spin"/>
             </div>);
     }
-    return (<div className="min-h-dvh bg-background text-foreground w-full px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    return (<ContentShell>
       <HubTabBar hubId="community"/>
-            <div className="w-full mx-auto space-y-12">
+      <SectionHeader title="Kết nối & Học hỏi" subtitle="Mở rộng mạng lưới bạn bè, chia sẻ kinh nghiệm học tập và cùng nhau phát triển trên EduMap." icon={Users}/>
 
-                <div className="text-center space-y-4 max-w-2xl mx-auto">
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-widest">
-                        <Sparkles className="w-4 h-4"/> Mạng lưới Học sinh
-                    </div>
-                    <h1 className="text-2xl font-semibold tracking-tight">Kết nối & Học hỏi</h1>
-                    <p className="text-muted-foreground/60">Mở rộng mạng lưới bạn bè, chia sẻ kinh nghiệm học tập và cùng nhau phát triển trên EduMap.</p>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
                     <div className="lg:col-span-2 space-y-8">
 
@@ -163,6 +156,5 @@ export default function HSConnectionPage() {
                     </div>
 
                 </div>
-            </div>
-        </div>);
+    </ContentShell>);
 }

@@ -1,13 +1,3 @@
-//! Audit-log module — `/api/audit-logs`: nhật ký hoạt động hệ thống (admin /
-//! moderator), lọc theo người dùng, hành động và tài nguyên, phân trang.
-//!
-//! Mirrors `backend/src/modules/audit-log/audit-log.controller.ts` +
-//! `audit-log.service.ts` (`findAll`). Every route requires a JWT with the
-//! `admin`/`moderator` role (`@Roles(ADMIN, MODERATOR)` + `JwtAuthGuard` ở
-//! old backend — giao diện xác thực được tự kiểm ở handler).
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -18,17 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-/// Nhật ký + thông tin người thực hiện (join trái với `users`): `item.user`
-/// là `{ full_name, email }` cho giao diện.
 const DB_SELECT_LOGS: &str = r#"
     SELECT a.id, a.user_id, a.action, a.resource, a.resource_id,
            a.old_data, a.new_data, a.ip_address, a.user_agent,
@@ -40,7 +19,6 @@ const DB_SELECT_LOGS: &str = r#"
     ORDER BY a.created_at DESC
 "#;
 
-/// Bản tóm tắt tổng số (không `ORDER BY`, không `LIMIT`/`OFFSET`).
 const DB_COUNT_LOGS: &str = r#"
     SELECT COUNT(*) FROM (
         SELECT a.id
@@ -50,11 +28,6 @@ const DB_COUNT_LOGS: &str = r#"
     ) t
 "#;
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// `GET /api/audit-logs` — bộ lọc + phân trang của old backend.
 #[derive(Debug, Clone, Deserialize)]
 pub struct AuditLogQuery {
     pub page: Option<i64>,
@@ -64,12 +37,6 @@ pub struct AuditLogQuery {
     pub resource: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Một fragment `WHERE a.user_id = '...' AND ...` (trống khi không có bộ
-/// lọc) — nhúng sẵn vào SQL, chỉ `limit`/`offset` được bind ở runtime.
 fn filter_clause(fields: &AuditLogQuery) -> String {
     let mut masks: Vec<String> = Vec::new();
 
@@ -91,11 +58,6 @@ fn filter_clause(fields: &AuditLogQuery) -> String {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/audit-logs` — danh sách nhật ký hoạt động (admin / moderator).
 pub async fn get_logs(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

@@ -12,8 +12,7 @@ interface HubTabBarProps {
 export function HubTabBar({ hubId }: HubTabBarProps) {
     const pathname = usePathname() || "";
     const { user } = useAuth();
-    // Ẩn tab mà vai trò hiện tại không mở được (vd. tab Giảng viên/Nhà trường với
-    // học sinh) — nếu không sẽ hiện liên kết dẫn tới trang "không có quyền" (§50.5).
+
     const tabs = useMemo(
         () => featuresForGroup(hubId).filter((tab) => canAccessFeature(tab, user?.role)),
         [hubId, user?.role],

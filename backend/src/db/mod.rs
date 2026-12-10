@@ -1,27 +1,9 @@
-//! Database layer: the Postgres (PostGIS) pool.
-//!
-//! `query()` below forces sqlx to use an **unnamed** prepared statement
-//! (`persistent(false)`). Supabase's PgBouncer runs in transaction mode,
-//! where named statements (`sqlx_s_N`) collide across pooled server
-//! connections and surface as `prepared statement "sqlx_s_N" already exists`.
-//! Unnamed statements carry no server-side name, so pooling is safe.
-//!
-//! Call sites use `crate::db::query(...)` instead of `sqlx::query(...)`.
-//!
-//! `text()` / `opt_text()` / `num()` / `opt_num()` replace `row.get::<T, _>()`
-//! for JSON serialisation. `Row::get` panics when the column type does not
-//! match the Rust type — UUID columns read as `String`, `TIMESTAMPTZ` read as
-//! `String`, `NUMERIC` read as `f64`. Those panics abort the whole server
-//! (`panic = "unwind"` keeps it alive but the endpoint still fails), so the
-//! readers below try every plausible representation and fall back instead.
-
 pub mod pool;
 
 use sqlx::query::Query;
 use sqlx::postgres::PgRow;
 use sqlx::{database::HasStatementCache, Database, Row, ValueRef};
 
-/// `sqlx::query` equivalent that never keeps a named prepared statement.
 pub fn query<'q, DB>(sql: &'q str) -> Query<'q, DB, <DB as Database>::Arguments<'q>>
 where
     DB: Database + HasStatementCache,
@@ -36,7 +18,6 @@ where
     value.to_string()
 }
 
-/// Read a column as `String`, accepting text/UUID/timestamp/number columns.
 pub fn text(row: &PgRow, col: &str) -> String {
     if let Ok(v) = row.try_get::<String, _>(col) {
         return v;
@@ -80,7 +61,6 @@ pub fn text(row: &PgRow, col: &str) -> String {
     String::new()
 }
 
-/// `Option<String>` counterpart of [`text`].
 pub fn opt_text(row: &PgRow, col: &str) -> Option<String> {
     if let Ok(v) = row.try_get::<Option<String>, _>(col) {
         return v;
@@ -125,7 +105,6 @@ pub fn opt_text(row: &PgRow, col: &str) -> Option<String> {
     None
 }
 
-/// Read a column as `f64`, accepting float/int/numeric-as-text columns.
 pub fn num(row: &PgRow, col: &str) -> f64 {
     if let Ok(v) = row.try_get::<f64, _>(col) {
         return v;
@@ -144,7 +123,6 @@ pub fn num(row: &PgRow, col: &str) -> f64 {
     0.0
 }
 
-/// `Option<f64>` counterpart of [`num`].
 pub fn opt_num(row: &PgRow, col: &str) -> Option<f64> {
     if let Ok(v) = row.try_get::<Option<f64>, _>(col) {
         return v;
@@ -158,7 +136,6 @@ pub fn opt_num(row: &PgRow, col: &str) -> Option<f64> {
     opt_text(row, col).and_then(|s| s.parse::<f64>().ok())
 }
 
-/// Read a column as `i64`, accepting int/float/numeric-as-text columns and NULL.
 pub fn int(row: &PgRow, col: &str) -> i64 {
     if let Ok(v) = row.try_get::<i64, _>(col) {
         return v;
@@ -180,7 +157,6 @@ pub fn int(row: &PgRow, col: &str) -> i64 {
     0
 }
 
-/// `Option<i64>` counterpart of [`int`].
 pub fn opt_int(row: &PgRow, col: &str) -> Option<i64> {
     if let Ok(v) = row.try_get::<Option<i64>, _>(col) {
         return v;
@@ -194,7 +170,6 @@ pub fn opt_int(row: &PgRow, col: &str) -> Option<i64> {
     opt_text(row, col).and_then(|s| s.parse::<i64>().ok())
 }
 
-/// Read a JSON column, accepting `jsonb` or a text cast of it.
 pub fn json(row: &PgRow, col: &str) -> Option<serde_json::Value> {
     if let Ok(v) = row.try_get::<Option<serde_json::Value>, _>(col) {
         return v;
@@ -205,7 +180,6 @@ pub fn json(row: &PgRow, col: &str) -> Option<serde_json::Value> {
     opt_text(row, col).and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
 }
 
-/// Read a boolean column, accepting `bool`, int or text representations.
 pub fn flag(row: &PgRow, col: &str) -> bool {
     if let Ok(v) = row.try_get::<bool, _>(col) {
         return v;
@@ -222,7 +196,6 @@ pub fn flag(row: &PgRow, col: &str) -> bool {
     }
 }
 
-/// `Option<bool>` counterpart of [`flag`].
 pub fn opt_flag(row: &PgRow, col: &str) -> Option<bool> {
     if let Ok(v) = row.try_get::<Option<bool>, _>(col) {
         return v;
@@ -236,7 +209,6 @@ pub fn opt_flag(row: &PgRow, col: &str) -> Option<bool> {
     opt_text(row, col).map(|s| matches!(s.as_str(), "t" | "true" | "1" | "yes"))
 }
 
-/// Read a text array (JSON array or Postgres array literal).
 pub fn text_list(row: &PgRow, col: &str) -> Vec<String> {
     if let Ok(v) = row.try_get::<Option<Vec<String>>, _>(col) {
         return v.unwrap_or_default();
@@ -249,12 +221,6 @@ pub fn text_list(row: &PgRow, col: &str) -> Vec<String> {
     Vec::new()
 }
 
-/// Resolve the Postgres internal type name (`udt_name`) of a column.
-///
-/// Production drifted from `schema.sql` in places (e.g.
-/// `learning_materials.tags` is `TEXT[]` on Supabase but `jsonb` in the
-/// schema), so writes that must work on both need to know the real type.
-/// Returns `None` when the column (or table) does not exist.
 pub async fn udt(pool: &sqlx::PgPool, table: &str, col: &str) -> Option<String> {
     let row = query::<sqlx::Postgres>(
         "SELECT udt_name FROM information_schema.columns \

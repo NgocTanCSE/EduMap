@@ -1,16 +1,3 @@
-//! Career module — `/api/career/*`: jobs (list/search/create/update/delete),
-//! career paths, skill roadmaps, user careers, user skills, applications,
-//! resume upload, AI career advice (`predictCareerPath` +
-//! `recommendCareerSemantic`).
-//!
-//! Mirrors `backend/src/modules/career/career.controller.ts` +
-//! `career.service.ts`. `/api/career/jobs{,/:id}`, `/api/career/paths{,/:id}`
-//! and `/api/career/roadmap/:id` are public (the old backend had no
-//! `@UseGuards` on them); every other route needs a JWT
-//! (`@UseGuards(JwtAuthGuard)` in the old backend).
-//!
-//! All SQL uses the runtime API (`query!` requires a live DB at compile time).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -25,17 +12,9 @@ use std::fs;
 use std::path::PathBuf;
 use tracing::error;
 
-/// The upload directory for `/api/career/upload-resume`: CVs are stored on the
-/// Docker volume and served (static) at `/api/storage/media/<objectName>`.
-/// The file uses `original_name` + a timestamp prefix so names never collide.
 fn uploads_dir() -> PathBuf {
     PathBuf::from("/tmp/edumap-uploads")
 }
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_JOBS: &str = r#"
     SELECT id, title, description, company_name, location, job_type::text AS job_type,
@@ -197,10 +176,6 @@ const DB_INSERT_USER_FILE: &str = r#"
               CAST(created_at AS TEXT) AS created_at
 "#;
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct SearchJobsQuery {
     pub keyword: Option<String>,
@@ -306,12 +281,6 @@ pub struct Roadmap {
     pub roadmap: Option<serde_json::Value>,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// A `jobs` row as a single `serde_json::Value` (the **detail** query also
-/// selects `u.full_name AS posted_by_name`, so it reads that field).
 fn job_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -334,8 +303,6 @@ fn job_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     })
 }
 
-/// A jobs **list** row (same column set *without* `posted_by_name`, like the
-/// old `searchJobs` that didn't load the `posted_by` relation).
 fn job_list_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -356,28 +323,23 @@ fn job_list_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     })
 }
 
-/// Parse an optional `YYYY-MM-DD` / ISO-8601 string into a `Timestamp with time
-/// zone` chrono `DateTime<Utc>` for binding into Postgres `TIMESTAMP WITH TIME
-/// ZONE` columns. The front-end sends dates as plain strings (the old backend
-/// used TypeORM's implicit text→timestamptz cast), so this helper normalises the
-/// formats: `2025-12-01`, `2025-12-01T00:00:00Z`.
 fn to_naive_datetime(s: &Option<String>) -> Option<chrono::DateTime<chrono::Utc>> {
     match s {
         Some(v) if !v.trim().is_empty() => {
             let v = v.trim();
-            // Full ISO-8601 (`2025-12-01T10:00:00Z`) → `DateTime<Utc>` straight.
+
             Some(
                 chrono::DateTime::parse_from_rfc3339(v)
                     .ok()
                     .map(|t| t.with_timezone(&chrono::Utc))
-                // Date-only strings (`2025-12-01`) → midnight.
+
                 .or_else(|| {
                     NaiveDate::parse_from_str(v, "%Y-%m-%d")
                         .ok()
                         .and_then(|d| d.and_hms_opt(0, 0, 0))
                         .map(|t| t.and_utc())
                 })
-                // Naive datetimes (`YYYY-MM-DDTHH:MM:SS`, `YYYY-MM-DD HH:MM:SS`).
+
                 .or_else(|| {
                     NaiveDateTime::parse_from_str(v, "%Y-%m-%dT%H:%M:%S%.f%:z")
                         .ok()
@@ -400,8 +362,6 @@ fn to_naive_datetime(s: &Option<String>) -> Option<chrono::DateTime<chrono::Utc>
     }
 }
 
-/// The old backend's `suggestCareer` answer when the AI service is unreachable
-/// (`degraded: true`).
 fn template_suggestions() -> serde_json::Value {
     serde_json::json!([
         {
@@ -434,13 +394,6 @@ fn template_suggestions() -> serde_json::Value {
     ])
 }
 
-// ---------------------------------------------------------------------------
-// Job list + search
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/jobs` — public job search (mirrors `searchJobs` in the old
-/// backend: keyword/location/job_type/experience_level/salary_range/
-/// career_path_id + pagination).
 pub async fn get_jobs(
     State(pool): State<DbPool>,
     Query(q): Query<SearchJobsQuery>,
@@ -459,10 +412,6 @@ pub async fn get_jobs(
         .max(1);
     let offset = (page - 1) * limit;
 
-    // The old backend used `query-builder` `andWhere` on every filter (all
-    // joined with AND). The SQL mask below reads the same filters as text
-    // literals — so the binds are two numbers (`limit`/`offset`) and nothing
-    // else.
     let mut filters: Vec<String> = Vec::new();
 
     if let Some(keyword) = q.keyword.as_ref().filter(|v| !v.trim().is_empty()) {
@@ -518,7 +467,6 @@ pub async fn get_jobs(
         format!(" AND ({})", filters.join(" AND "))
     };
 
-    // `COUNT(*)` in the same conditions (no binds).
     let count_sql = format!(
         "SELECT COUNT(*) FROM jobs WHERE status = 'active'{}",
         where_clause
@@ -529,7 +477,6 @@ pub async fn get_jobs(
         .map_err(AppError::from)?
         .get::<i64, usize>(0);
 
-    // The job list (page + order by `created_at` DESC).
     let list_sql = format!("{}{}", DB_SELECT_JOBS, where_clause);
     let list_sql = format!("{} LIMIT $1 OFFSET $2", list_sql);
     let rows = crate::db::query(&list_sql)
@@ -549,12 +496,6 @@ pub async fn get_jobs(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Job detail + CRUD
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/jobs/:id` — public (mirrors `getJobById`, which bumps
-/// `views`).
 pub async fn get_job_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -579,7 +520,6 @@ pub async fn get_job_by_id(
     Ok(Json(ApiResponse::ok(job)))
 }
 
-/// `POST /api/career/jobs` — sign a new job listing (JWT guarded).
 pub async fn create_job(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -615,7 +555,6 @@ pub async fn create_job(
     }))))
 }
 
-/// `PATCH /api/career/jobs/:id` — the employer updates their own listing.
 pub async fn update_job(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -652,7 +591,6 @@ pub async fn update_job(
     }
 }
 
-/// `DELETE /api/career/jobs/:id` — the employer removes their own listing.
 pub async fn delete_job(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -677,16 +615,11 @@ pub async fn delete_job(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Career paths + roadmap
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/paths` — public career path list (`field` filter).
 pub async fn get_paths(
     State(pool): State<DbPool>,
     Query(q): Query<SearchJobsQuery>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
-    // Optional `field` filter (the old `getPaths` used `where: { field }`).
+
     let use_field = q.field.as_ref().filter(|v| !v.trim().is_empty());
     let sql = match use_field {
         Some(_field) => format!("{} WHERE field = $1 ORDER BY created_at DESC", DB_SELECT_PATHS),
@@ -724,7 +657,6 @@ pub async fn get_paths(
     }))))
 }
 
-/// `GET /api/career/paths/:id` — public (mirrors `getPathById`).
 pub async fn get_path_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -755,8 +687,6 @@ pub async fn get_path_by_id(
     Ok(Json(ApiResponse::ok(path)))
 }
 
-/// `GET /api/career/roadmap/:id` — public skill roadmap for a career path
-/// (mirrors `getSkillRoadmap`).
 pub async fn get_skill_roadmap(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -780,7 +710,7 @@ pub async fn get_skill_roadmap(
         },
         None => return Ok(Json(ApiResponse::ok(serde_json::json!(null)))),
     };
-    // `roadmap_json` is optional (nullable) — fall back to the old template.
+
     let roadmap = road
         .roadmap
         .clone()
@@ -799,7 +729,6 @@ pub async fn get_skill_roadmap(
     }))))
 }
 
-/// `POST /api/career/paths` — create a career path (admin/mod only).
 pub async fn create_path(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -826,11 +755,6 @@ pub async fn create_path(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// User careers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/user-careers` — own goal list (JWT guarded).
 pub async fn get_user_careers(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -860,7 +784,6 @@ pub async fn get_user_careers(
     }))))
 }
 
-/// `POST /api/career/user-careers` — add a career goal (JWT guarded).
 pub async fn create_user_career(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -892,7 +815,6 @@ pub async fn create_user_career(
     }))))
 }
 
-/// `PATCH /api/career/user-careers/:id` — own goal update.
 pub async fn update_user_career(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -932,7 +854,6 @@ pub async fn update_user_career(
     }
 }
 
-/// `DELETE /api/career/user-careers/:id` — own goal deletion.
 pub async fn delete_user_career(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -957,11 +878,6 @@ pub async fn delete_user_career(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// User skills
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/user-skills` — own skill list (JWT guarded).
 pub async fn get_user_skills(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -989,7 +905,6 @@ pub async fn get_user_skills(
     }))))
 }
 
-/// `POST /api/career/user-skills` — add/update an own skill (JWT guarded).
 pub async fn create_user_skill(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1015,7 +930,6 @@ pub async fn create_user_skill(
     }))))
 }
 
-/// `PATCH /api/career/user-skills/:id` — own skill update.
 pub async fn update_user_skill(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1047,7 +961,6 @@ pub async fn update_user_skill(
     }
 }
 
-/// `DELETE /api/career/user-skills/:id` — own skill deletion.
 pub async fn delete_user_skill(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1072,11 +985,6 @@ pub async fn delete_user_skill(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Applications
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/applications` — own application history (JWT guarded).
 pub async fn get_user_applications(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1109,7 +1017,6 @@ pub async fn get_user_applications(
     }))))
 }
 
-/// `GET /api/career/applications/:id` — own application detail (JWT guarded).
 pub async fn get_application_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1140,7 +1047,6 @@ pub async fn get_application_by_id(
     Ok(Json(ApiResponse::ok(app)))
 }
 
-/// `POST /api/career/applications` — apply to a job (JWT guarded).
 pub async fn apply_to_job(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1184,8 +1090,6 @@ pub async fn apply_to_job(
     }))))
 }
 
-/// `PATCH /api/career/applications/:id/status` — the employer/admin updates the
-/// application status (JWT guarded).
 pub async fn update_application_status(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1231,8 +1135,6 @@ pub async fn update_application_status(
     }
 }
 
-/// `PATCH /api/career/applications/:id/withdraw` — withdraw an application
-/// (JWT guarded).
 pub async fn withdraw_application(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -1275,12 +1177,6 @@ pub async fn withdraw_application(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Resume upload (multipart)
-// ---------------------------------------------------------------------------
-
-/// `POST /api/career/upload-resume` — upload a CV (JWT guarded; mirrors
-/// `uploadResume` → `storageService.uploadFile`).
 pub async fn upload_resume(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -1288,7 +1184,6 @@ pub async fn upload_resume(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Read the file from the multipart stream.
     let mut data: Vec<u8> = Vec::new();
     let mut original_name = String::from("resume");
     let mut mime_type = String::from("application/octet-stream");
@@ -1355,20 +1250,12 @@ pub async fn upload_resume(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// AI career advice (proxied into the ai-service)
-// ---------------------------------------------------------------------------
-
-/// `GET /api/career/ai-advice` — deep AI career advice from the AI service.
 pub async fn get_ai_advice(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // The old backend fetched the user + skills + careers before asking the AI;
-    // the AI service handles a user id — the payload is the minimum the endpoint
-    // expects.
     let user_row = crate::db::query(
         r#"SELECT id, full_name, email, avatar_url, role::text AS role, mbti_type FROM users WHERE id::text = $1"#
     )
@@ -1426,15 +1313,12 @@ pub async fn get_ai_advice(
     }
 }
 
-/// `POST /api/career/suggest` — career suggestions computed by the AI service
-/// (`recommendCareerSemantic`) with a template fallback.
 pub async fn suggest_career(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // The AI follows the same data: skills + career goals (interests).
     let skills = crate::db::query(DB_SELECT_USER_SKILL)
         .bind(&user.id)
         .fetch_all(pool.db())
@@ -1503,7 +1387,6 @@ pub async fn suggest_career(
         }
     }
 
-    // Template fallback (the old backend's `degraded: true` default).
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "input_analysis": {
             "skills": skill_names,
@@ -1515,8 +1398,6 @@ pub async fn suggest_career(
     }))))
 }
 
-/// Parse a raw JSON string into `serde_json::Value` (the old backend
-/// `required_skills`/`skills_required` columns are `jsonb`).
 fn from_json_array(s: &Option<String>) -> serde_json::Value {
     match s {
         Some(v) => {

@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getBackendUrl } from '@/src/lib/api-config';
 import { unwrapApiResponse } from '@/src/lib/api-utils';
 
-// GET /api/audit-logs -- nhật ký hoạt động (admin / moderator), có phân trang
 export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const query = new URLSearchParams();

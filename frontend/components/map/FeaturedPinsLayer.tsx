@@ -87,8 +87,7 @@ export function FeaturedPinsLayer({ pins, visible = true, visibleCategories, hid
                         e.originalEvent?.stopPropagation?.();
                         if (onPinClick)
                             onPinClick(pin);
-                        // Không zoom khi bấm ghim — chỉ pan nếu ghim đang ngoài khung
-                        // nhìn (trước đây `setView(..., 14)` làm bản đồ nhảy zoom).
+
                         if (!map.getBounds().pad(-0.12).contains([lat, lng])) {
                             map.panTo([lat, lng], { animate: true, duration: 0.4 });
                         }

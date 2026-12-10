@@ -1,5 +1,3 @@
-//! Shared modules used across the backend.
-
 pub mod auth;
 pub mod error;
 pub mod google_jwks;

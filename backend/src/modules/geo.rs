@@ -1,18 +1,3 @@
-//! Geo / GeoVision module — `/api/geo/*`: ghép mảnh bản đồ vệ tinh (satellite
-//! tiles) và phát hiện cơ sở vật chất giáo dục qua AI vision.
-//!
-//! Mirrors `backend/src/modules/geo/geo-vision.controller.ts` +
-//! `geo-vision.service.ts`. Cả hai endpoint đều công khai (old controller
-//! không có guard) và `@SkipThrottle()` — không áp dụng throttle ở đây.
-//!
-//! - `GET /api/geo/satellite-tiles?bbox=&zoom=&source=` — lấy mảnh tile (Esri/Bing),
-//!   ghép thành một PNG và trả về base64. Kết quả được cache trong
-//!   bộ nhớ 24h (giống `tileCache` cũ, tối đa 64 entry).
-//! - `POST /api/geo/vision-detect` — gửi ảnh ghép vào mô hình vision trên
-//!   ai-service (`/api/ai/geo/vision-detect`), đánh dấu các phát hiện trùng/
-//!   mới so với `map_points` trong bbox. Khi ai-service hoặc mô hình không
-//!   phản hồi, trả về `degraded: true` + danh sách rỗng — **không được 500**.
-
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
@@ -34,10 +19,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct SatelliteTilesQuery {
     pub bbox: String,
@@ -52,10 +33,6 @@ pub struct VisionDetectBody {
     pub source: Option<String>,
     pub labels: Option<Vec<String>>,
 }
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
 
 const TILE_SIZE: i64 = 256;
 const MAX_GRID: usize = 8;
@@ -91,7 +68,6 @@ struct Bbox {
     max_lng: f64,
 }
 
-/// LRU-style cache cho mảnh tile đã ghép (không ghi DB, trong bộ nhớ).
 #[derive(Default)]
 struct TileCache {
     entries: HashMap<String, CachedTileData>,
@@ -135,10 +111,6 @@ fn client() -> Client {
     .clone()
 }
 
-// ---------------------------------------------------------------------------
-// Geometry helpers (giống old service)
-// ---------------------------------------------------------------------------
-
 fn deg2rad(d: f64) -> f64 {
     d * std::f64::consts::PI / 180.0
 }
@@ -150,7 +122,6 @@ fn lat_lng_to_tile(lat: f64, lng: f64, z: i64) -> (i64, i64) {
     let y = (1.0 - ((lat_rad.tan() + 1.0 / lat_rad.cos()).ln() / std::f64::consts::PI) / 2.0) * n;
     (x.floor() as i64, y.floor() as i64)
 }
-
 
 fn pixel_to_lat_lng(px: f64, py: f64, start_tile_x: i64, start_tile_y: i64, z: i64) -> (f64, f64) {
     let n = (1u64 << z) as f64;
@@ -185,7 +156,7 @@ fn tile_url(x: i64, y: i64, z: i64, source: &str, bing_key: Option<&str>) -> Str
             }
         }
         "esri" => format!("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"),
-        // mặc định (esri satellite — ảnh vệ tinh, dùng làm nền):
+
         _ => format!("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"),
     }
 }
@@ -219,11 +190,6 @@ fn haversine(lat1: f64, lng1: f64, lat2: f64, lng2: f64) -> f64 {
         + deg2rad(lat1).cos() * deg2rad(lat2).cos() * (d_lng / 2.0).sin().powi(2);
     2.0 * a.sqrt().atan2((1.0 - a).sqrt()) * EARTH_RADIUS_M
 }
-
-
-// ---------------------------------------------------------------------------
-// Tile fetch + stitch
-// ---------------------------------------------------------------------------
 
 struct FetchedTile {
     x: i64,
@@ -335,10 +301,6 @@ async fn fetch_and_stitch_tiles(
     Ok(data)
 }
 
-// ---------------------------------------------------------------------------
-// DB + annotation
-// ---------------------------------------------------------------------------
-
 const DB_POINTS_IN_BOUNDS: &str = r#"
 SELECT id, name, type_id,
        ST_Y(location::geometry) AS lat,
@@ -427,11 +389,6 @@ fn annotate_detections(
     (all, known, new)
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/geo/satellite-tiles?bbox=&zoom=&source=` — ghép mảnh bản đồ.
 pub async fn get_satellite_tiles(
     Query(q): Query<SatelliteTilesQuery>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
@@ -463,8 +420,6 @@ pub async fn get_satellite_tiles(
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `POST /api/geo/vision-detect` — phát hiện cơ sở vật chất giáo dục trong bbox.
-/// Falls back to `degraded: true` khi ai-service/mô hình không trả lời.
 pub async fn vision_detect(
     State(pool): State<DbPool>,
     Json(body): Json<VisionDetectBody>,

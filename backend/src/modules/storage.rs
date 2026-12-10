@@ -1,21 +1,3 @@
-//! Storage module — `/api/storage/*`: tải lên, phục vụ (public) và xóa tập
-//! tin (avatar, CV, ảnh minh chứng, tài liệu...).
-//!
-//! Mirrors `backend/src/modules/storage/storage.controller.ts` +
-//! `storage.service.ts`.
-//!   * `GET    /api/storage/my-files`          — danh sách file của người dùng (JWT)
-//!   * `POST   /api/storage/upload`           — tải lên file (JWT)
-//!   * `GET    /api/storage/media/:objectName` — phục vụ file tĩnh (public)
-//!   * `DELETE /api/storage/:id`              — xóa file khỏi DB và filesystem (JWT)
-//!
-//! Old backend dùng MinIO (S3); no local S3 on the host, so files are written
-//! xuống `STORAGE_DIR` (env, mặc định `/app/uploads`) qua `fs` và phục vụ lại
-//! từ filesystem. `file_url` luôn là `/api/storage/media/<objectName>` để
-//! route công cộng này phục vụ chúng.
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị
-//! cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -33,27 +15,9 @@ use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Config
-// ---------------------------------------------------------------------------
-
-/// Thư mục chứa các file đã tải lên (mặc định `/app/uploads`, giống old
-/// backend `process.env.STORAGE_DIR || cwd/uploads`).
 static STORAGE_DIR: Lazy<String> =
     Lazy::new(|| env_var_or("STORAGE_DIR", "/app/uploads"));
 
-/// Supabase Storage — đích lưu **bền vững** cho Render free tier.
-///
-/// Render free tier xoá toàn bộ đĩa khi container restart (AGENTS §1), nên file
-/// ghi xuống `STORAGE_DIR` mất sau mỗi lần deploy. Khi 3 biến dưới có mặt
-/// (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_STORAGE_BUCKET`), file
-/// được upload bằng Storage REST API và `file_url` trỏ thẳng CDN công khai;
-/// không có thì rơi về filesystem (dev local vẫn chạy được).
 struct SupabaseStorage {
     base: String,
     key: String,
@@ -74,13 +38,10 @@ impl SupabaseStorage {
         Some(Self { base, key, bucket })
     }
 
-    /// URL công khai của object (bucket phải được đặt public-read).
     fn public_url(&self, object: &str) -> String {
         format!("{}/storage/v1/object/public/{}/{}", self.base, self.bucket, object)
     }
 
-    /// `POST /storage/v1/object/{bucket}/{path}` với `x-upsert: true`.
-    /// Trả về URL công khai khi thành công.
     async fn upload(&self, object: &str, bytes: &[u8], mime: &str) -> Result<String, String> {
         let url = format!("{}/storage/v1/object/{}/{}", self.base, self.bucket, object);
         let client = reqwest::Client::new();
@@ -102,7 +63,6 @@ impl SupabaseStorage {
         Ok(self.public_url(object))
     }
 
-    /// `DELETE /storage/v1/object/{bucket}/{path}`. Bỏ qua lỗi 404.
     async fn remove(&self, object: &str) -> Result<(), String> {
         let url = format!("{}/storage/v1/object/{}/{}", self.base, self.bucket, object);
         let client = reqwest::Client::new();
@@ -124,7 +84,6 @@ impl SupabaseStorage {
 
 const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
 
-/// Extension → `Content-Type` (giống `mimeTypes` của old controller).
 fn content_type(ext: &str) -> &'static str {
     match ext {
         "jpg" | "jpeg" => "image/jpeg",
@@ -155,11 +114,6 @@ fn env_var_or(key: &str, default: &str) -> String {
     std::env::var(key).unwrap_or_else(|_| default.to_string())
 }
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// Cắt bỏ các ký tự không hợp lệ khỏi `objectName` (an toàn, tránh `../`).
 fn safe_name(name: &str) -> String {
     name.chars()
         .map(|c| {
@@ -172,8 +126,6 @@ fn safe_name(name: &str) -> String {
         .collect()
 }
 
-/// Thời gian hiện tại (Unix ms), dùng làm prefix của `objectName` — tên file
-/// không bao giờ trùng.
 fn timestamp() -> String {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -182,7 +134,6 @@ fn timestamp() -> String {
         .to_string()
 }
 
-/// File của một user — dùng cho danh sách `my-files`.
 #[derive(Deserialize)]
 struct MyFile {
     id: String,
@@ -220,10 +171,6 @@ impl MyFile {
     }
 }
 
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
-
 const DB_MY_FILES: &str = r#"
     SELECT "id", "user_id", "original_name", "file_url", "mime_type",
            "size_kb", CAST("created_at" AS TEXT) AS "created_at"
@@ -251,12 +198,6 @@ const DB_DELETE_FILE: &str = r#"
     DELETE FROM "user_files" WHERE "id"::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/storage/my-files` — danh sách các tập tin đã tải lên của người
-/// dùng (JWT).
 pub async fn get_my_files(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -277,8 +218,6 @@ pub async fn get_my_files(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(files))))
 }
 
-/// `POST /api/storage/upload` — tải lên một tập tin (multipart) và ghi nhận
-/// lời nó vào `user_files`. Trả về thông tin file vừa upload (JWT).
 pub async fn upload_file(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -286,7 +225,6 @@ pub async fn upload_file(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Đọc trường `file` từ stream multipart (mirrors old `FileInterceptor`).
     let mut data: Vec<u8> = Vec::new();
     let mut original_name = String::from("file");
     let mut mime_type = String::from("application/octet-stream");
@@ -324,8 +262,6 @@ pub async fn upload_file(
         ));
     }
 
-    // Nén ảnh trước khi lưu (resize cạnh dài ≤1600px, JPEG q82). Lỗi giải mã
-    // thì giữ nguyên bytes — không bao giờ chặn upload vì nén hỏng.
     let compressed = crate::utils::image_compress::compress_image(&data, &upload_ext);
     if compressed.resized || compressed.bytes.len() != compressed.original_bytes {
         tracing::info!(
@@ -348,8 +284,6 @@ pub async fn upload_file(
     let object_name = format!("{}-{}.{}", timestamp(), safe_name(&stem), upload_ext);
     let size_kb = (data.len() as f64 / 1024.0).round();
 
-    // Ưu tiên Supabase Storage (bền vững). Không cấu hình → ghi xuống đĩa
-    // `STORAGE_DIR` như trước (mất khi Render restart — chỉ dùng để dev).
     let file_url = match SupabaseStorage::from_env() {
         Some(supabase) => match supabase.upload(&object_name, &data, &stored_mime).await {
             Ok(url) => url,
@@ -385,18 +319,11 @@ pub async fn upload_file(
     Ok(Json(ApiResponse::ok(file.to_json())))
 }
 
-/// `GET /api/storage/media/:objectName` — phục vụ file tĩnh (avatar, CV, ảnh
-/// minh chứng...). Public, không cần JWT.
-///
-/// Old backend đọc file xuống MinIO theo `objectName`; `STORAGE_DIR` thay thế
-/// MinIO nên trình phục vụ đọc file thẳng từ đĩa và `404` khi tập tin không
-/// tồn tại (cùng một tiến trình xóa: `delete_file` xóa DB + đĩa).
 pub async fn serve_media(
     Path(object_name): Path<String>,
 ) -> Result<Response<Body>, AppError> {
     let safe = safe_name(&object_name);
 
-    // Đọc file khỏi `STORAGE_DIR` (MinIO local: filesystem thay thế).
     let path = PathBuf::from(STORAGE_DIR.as_str()).join(&safe);
     let bytes = match fs::read(&path) {
         Ok(data) => data,
@@ -408,7 +335,6 @@ pub async fn serve_media(
         }
     };
 
-    // Tiêu đề trình phục vụ giữ nguyên như old backend (MinIO).
     let ext = safe
         .split('.')
         .next_back()
@@ -443,8 +369,6 @@ pub async fn serve_media(
     Ok(response)
 }
 
-/// `DELETE /api/storage/:id` — xóa tập tin khỏi DB và xóa file khỏi
-/// `STORAGE_DIR`. Chủ sở hữu kiểm theo `user_id` (JWT).
 pub async fn delete_file(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -472,7 +396,7 @@ pub async fn delete_file(
     let file_url = crate::db::opt_text(&user_file, "file_url").unwrap_or_default();
 
     if file_url.starts_with("http") {
-        // Object trên Supabase Storage: object name là phần sau bucket.
+
         let object_name = file_url
             .split("/object/public/")
             .nth(1)
@@ -481,7 +405,7 @@ pub async fn delete_file(
             .to_string();
         if let Some(supabase) = SupabaseStorage::from_env() {
             if let Err(e) = supabase.remove(&object_name).await {
-                // Không chặn xoá DB khi CDN lỗi; chỉ ghi log để dọn tay nếu cần.
+
                 tracing::warn!("storage: xoá Supabase thất bại ({object_name}): {e}");
             }
         }
@@ -490,7 +414,7 @@ pub async fn delete_file(
         let object_name = file_url.rsplit('/').next().unwrap_or(&id);
         let file_path = PathBuf::from(STORAGE_DIR.as_str()).join(safe_name(object_name));
         if fs::remove_file(&file_path).is_err() {
-            // Đừng chặn xóa khi file không còn (đã bị xóa từ trước).
+
             tracing::debug!(path = ?file_path, "không tìm thấy file, bỏ qua xóa trên đĩa");
         }
     }

@@ -26,8 +26,7 @@ const InteractiveMap = dynamic(() => import("@/components/ui/MapComponent"), {
       <span className="text-muted-foreground">Đang tải bản đồ…</span>
     </div>),
 });
-// Nhãn tiếng Việt cho từng loại; icon/màu lấy từ pin-themes (§44) để khớp
-// tuyệt đối với ghim trên bản đồ (trước đây bảng này khai báo màu/icon riêng).
+
 const CATEGORY_LABEL: Record<string, string> = {
     university: "Đại học / Cao đẳng",
     school: "Trường học",
@@ -64,10 +63,7 @@ interface Location {
 import type { FeaturedPin } from "@/components/map/FeaturedPinsLayer";
 const FEATURED_LAYER_IDS = ["wifi", "green", "stem", "summer", "donate", "market", "job", "hackathon"];
 const PIN_LAYER_IDS = ["climate", "learning-space"];
-// Icon/màu của mọi lớp lấy từ `pin-themes.ts` (nguồn duy nhất, §44) — trước đây
-// bảng LAYER_ICONS khai lại và đã trôi khỏi theme (wifi vàng nhạt vs amber-400,
-// green success vs green-600, summer dùng Sun vs GraduationCap) nên ghim trên
-// bản đồ và dòng "Lớp ghim" hiển thị hai kiểu khác nhau.
+
 const LAYER_OPTIONS: Array<{
     id: string;
     label: string;
@@ -131,11 +127,7 @@ function CategoryChips({ categories, active, onSelect, }: {
         })}
     </div>);
 }
-/**
- * Chip công cụ: icon + nhãn một dòng, cuộn ngang.
- * Trước đây là lưới 2-3 cột trong panel 380px với nhãn `text-[10px]` xuống 2 dòng
- * nên trông chật và khó bấm; chip ngang giữ nhãn đọc được và không phá bố cục.
- */
+
 function ToolTab({ tool, isActive, onClick, count, }: {
     tool: MapTool;
     isActive: boolean;
@@ -311,10 +303,7 @@ export default function MapPage() {
         });
         return counts;
     }, [locations, featuredPins, toolResults]);
-    // "Thống kê khu vực" đếm từ chính dữ liệu đang vẽ: `/api/map/stats` đếm
-    // `locations.category_id` trong khi nhiều dòng OSM có category_id NULL (chỉ có
-    // description) — hai nguồn lệch nhau nên card ghi 5 trường trong khi bản đồ vẽ
-    // 681 ghim. Đếm từ `locations` thì luôn khớp và đúng nghĩa "khu vực đang xem".
+
     const areaCounts = useMemo(() => {
         const acc: Record<string, number> = {};
         locations.forEach((loc) => {
@@ -589,8 +578,7 @@ export default function MapPage() {
             (loc.category || "").toLowerCase().includes(term) ||
             (loc.address || "").toLowerCase().includes(term));
     }), [locations, searchTerm]);
-    // Tách lớp "Thư viện" khỏi "Cơ sở giáo dục": 16 thư viện có ghim nhưng trước
-    // đây bị trộn trong lớp poi vì poi load toàn bộ POI (§44).
+
     const visiblePoints = useMemo(() => filteredLocations.filter((loc) =>
         (String(loc.category || "").toLowerCase() === "library")
             ? enabledLayers.has("library")
@@ -714,12 +702,12 @@ export default function MapPage() {
     if (!user)
         return null;
     return (<div className="h-dvh w-full bg-background relative overflow-hidden">
-      
+
       <main className="absolute inset-0 z-base">
         <InteractiveMap points={hideBase ? [] : visiblePoints} selectedPoint={selectedLocation} onSelectPoint={setSelectedLocation} onMapClick={handleMapClick} showHeatmap={showHeatmap} onBoundsChange={handleBoundsChange} apiBaseUrl="/api" nearbyPoints={nearbyPois} featuredPins={featuredPins} onFeaturedPinClick={handleFeaturedPinClick} overlay={overlayNode} activeToolId={activeTool === "home" ? null : activeTool} visiblePinCategories={visiblePinCategories} hiddenPinCategories={hiddenPinCategories} menuSlot={directionsSlot} menuTab={menuTab} onDirectionsOpen={openDirections} directionsTarget={directionsTarget} focusTarget={focusTarget}/>
       </main>
 
-      {/* §43: phạm vi bản đồ = Thành phố Đồng Nai. Nhắc khi người dùng pan ra ngoài. */}
+      {}
       {viewport && !isInsideDongNai((viewport.minLat + viewport.maxLat) / 2, (viewport.minLng + viewport.maxLng) / 2) && (<div className="absolute left-1/2 top-3 z-popover -translate-x-1/2">
           <button type="button" onClick={() => setFocusTarget({ lat: DONG_NAI_CENTER[0], lng: DONG_NAI_CENTER[1] })} className="flex items-center gap-2 rounded-full border border-warning/40 bg-warning/15 px-3 py-1.5 text-[11px] font-semibold text-foreground shadow-md backdrop-blur-sm transition-colors hover:bg-warning/25">
             <MapPin className="h-3.5 w-3.5"/>
@@ -744,7 +732,6 @@ export default function MapPage() {
             </div>
             <div ref={menuBodyRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto scrollbar-thin p-4">
 
-        
           {selectedFeaturedPin && (<FeaturedPinCard pin={selectedFeaturedPin} onClose={() => setSelectedFeaturedPin(null)} onGo={(href) => {
                 setSelectedFeaturedPin(null);
                 window.location.href = href;
@@ -825,16 +812,13 @@ export default function MapPage() {
                 </div>
               </div>
 
-              
               <div className="relative">
                 <SearchBar value={searchTerm} onChange={setSearchTerm}/>
                 {searchTerm.trim() && (<SearchResults results={filteredLocations.slice(0, 8)} onSelect={(loc) => { setSelectedLocation(loc); setSearchTerm(""); }}/>)}
               </div>
 
-              
               <CategoryChips categories={categories} active={activeCategory} onSelect={handleCategoryChange}/>
 
-              
               {selectedLocation && (<div className="card-surface p-3">
                   <div className="flex items-start gap-2.5">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
@@ -896,7 +880,6 @@ export default function MapPage() {
         })}
       </div>
 
-      
       {showPinLegend && (<div className="absolute bottom-6 right-[calc(var(--edumap-map-panel-w,3.5rem)+0.5rem)] z-popover w-64 max-w-[calc(100vw-1.5rem)] bg-card border border-border rounded-xl shadow-xl overflow-hidden animate-in slide-in-from-bottom fade-in duration-200">
           <div className="p-2.5 border-b border-border flex items-center justify-between">
             <h4 className="text-xs font-semibold text-foreground">Chú giải ghim bản đồ</h4>
@@ -930,7 +913,6 @@ export default function MapPage() {
           </div>
         </div>)}
 
-      
       {showVoiceResults && voiceResults.length > 0 && (<div className="absolute bottom-6 right-[calc(var(--edumap-map-panel-w,3.5rem)+0.5rem)] z-popover w-80 max-w-[calc(100vw-1.5rem)] max-h-96 overflow-y-auto rounded-xl border bg-card shadow-xl">
           <div className="p-3 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2">

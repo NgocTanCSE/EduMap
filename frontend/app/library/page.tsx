@@ -7,6 +7,7 @@ import { libraryService } from '../../src/services/library.service';
 import { CardSkeleton } from '../../src/components/ui/Skeleton';
 import { toast } from "@/src/lib/toast";
 import SectionHeader from '@/components/ui/SectionHeader';
+import ContentShell from '@/components/ui/ContentShell';
 import EmptyState from '@/components/ui/EmptyState';
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import Pagination from '@/components/ui/Pagination';
@@ -26,9 +27,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 export default function LibraryPage() {
     const [resources, setResources] = useState<any[]>([]);
-    // Chip danh mục phải là **subject thật** (`learning_materials.subject` là tiếng
-    // Việt: "Kinh doanh", "Địa lý", …). Chip tiếng Anh hardcode trước đây gửi
-    // `subject=Programming` và backend trả 0 dòng cho mọi danh mục.
+
     const [categories, setCategories] = useState<string[]>(["Tất cả"]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -90,7 +89,7 @@ export default function LibraryPage() {
         setActiveTab("Tất cả");
         fetchResources(1);
     };
-    return (<main className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-6">
+    return (<ContentShell>
       <HubTabBar hubId="learn"/>
       <SectionHeader icon={Library} title="Thư viện học liệu" subtitle="Sách, video và tài liệu mở cho học sinh, sinh viên Thành phố Đồng Nai." right={<Link href="/dashboard#da-luu" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground/80 transition-colors hover:border-foreground/20 hover:text-foreground">
             <Bookmark className="h-4 w-4"/> Đã lưu
@@ -114,7 +113,6 @@ export default function LibraryPage() {
           </button>))}
       </div>
 
-      
       {!loading && (<div className="flex flex-wrap items-center justify-between gap-2 text-sm text-foreground/60">
           <p>
             Hiển thị <strong className="text-foreground">{resources.length}</strong> /{' '}
@@ -128,7 +126,6 @@ export default function LibraryPage() {
             </span>)}
         </div>)}
 
-      
       {loading ? (<div className="card-grid-4">
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (<CardSkeleton key={i}/>))}
         </div>) : resources.length > 0 ? (<div className="card-grid-4">
@@ -187,5 +184,5 @@ export default function LibraryPage() {
             {loadingMore ? 'Đang tải…' : 'Tải thêm tài liệu'}
           </button>
         </div>)}
-    </main>);
+    </ContentShell>);
 }

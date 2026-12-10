@@ -113,8 +113,7 @@ export default function VideoCallPage() {
             console.error('Error sharing screen:', error);
         }
     };
-    // Nút "Chia sẻ" trước đây là nút chết. Dùng Web Share API khi trình duyệt hỗ
-    // trợ, nếu không thì copy liên kết; đều phản hồi rõ cho người dùng.
+
     const shareCall = async () => {
         const url = typeof window === "undefined" ? "" : window.location.href;
         try {
@@ -126,7 +125,7 @@ export default function VideoCallPage() {
             toast.success("Đã sao chép liên kết cuộc gọi.");
         }
         catch {
-            // Người dùng huỷ hộp chia sẻ cũng vào đây — không cần báo lỗi.
+
         }
     };
     const endCall = () => {
@@ -148,9 +147,9 @@ export default function VideoCallPage() {
         }
     };
     return (<div className="h-screen bg-background flex flex-col overflow-hidden">
-      
+
       <div className="flex-1 p-6 relative flex gap-4">
-        
+
         <div className="flex-1 bg-background rounded-xl overflow-hidden relative border border-border ">
           <div className="absolute inset-0 bg-card"/>
 
@@ -174,7 +173,6 @@ export default function VideoCallPage() {
           </div>
         </div>
 
-        
         <div className="w-72 bg-card rounded-xl overflow-hidden relative border border-border  self-end mb-4 mr-4">
           {isCamOn ? (<video ref={localVideoRef} autoPlay playsInline muted className="w-full aspect-video object-cover"/>) : (<div className="w-full aspect-video flex items-center justify-center bg-card/40">
               <VideoOff className="w-8 h-8 text-muted-foreground/20"/>
@@ -187,7 +185,6 @@ export default function VideoCallPage() {
           </div>
         </div>
 
-        
         {showChat && (<div className="w-80 bg-background rounded-xl border border-border flex flex-col">
             <div className="p-4 border-b border-border">
               <p className="text-sm font-medium text-foreground/80">Chat</p>
@@ -211,7 +208,6 @@ export default function VideoCallPage() {
           </div>)}
       </div>
 
-      
       <div className="h-28 bg-card border-t border-border px-12 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="p-3 rounded-lg bg-card border border-border">

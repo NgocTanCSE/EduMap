@@ -66,7 +66,7 @@ interface RoutingPanelProps {
     }) => void;
     onClearRoute: () => void;
     routeInfo?: {
-        // `undefined` khi router fallback không trả số liệu — panel ẩn dòng đó.
+
         duration?: number;
         distance?: number;
         segments?: Array<{
@@ -171,8 +171,7 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
         maxWidth: 480,
         handleEdge: "left",
     });
-    // Chặn `undefined`/`NaN`: backend fallback (không có router) trước đây chỉ trả
-    // `distance_km`, nên panel in ra "NaN km" và "NaN NaN phút".
+
     const formatDuration = (seconds?: number | null) => {
         const value = Number(seconds);
         if (!Number.isFinite(value) || value < 0)
@@ -478,7 +477,6 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                         </span>)}
                     </div>
 
-                    
                     <div className="flex items-center gap-1 text-xs">
                       <span className={`px-1 py-0.5 rounded ${route.safetyFactors.floodRisk === 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
                         Ngập: {route.safetyFactors.floodRisk}%
@@ -488,12 +486,10 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
                       </span>
                     </div>
 
-                    
                     {route.explanation && (<p className="text-xs text-muted-foreground/70 mt-1 line-clamp-2">
                         {route.explanation}
                       </p>)}
 
-                    
                     <button onClick={() => {
                         setSelectedSafeRouteIdx(idx);
                         onSelectSafeRoute?.({
@@ -522,7 +518,6 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
             </div>
           </div>)}
 
-        
         {routeExplanation && (<div className="border-t border-border pt-3">
             <h4 className="font-semibold text-sm text-foreground flex items-center gap-2 mb-2">
               <Info className="w-4 h-4 text-accent"/>
@@ -533,7 +528,6 @@ export default function RoutingPanel({ embedded = false, onGetRoute, onGetSafeRo
             </div>
           </div>)}
 
-        
         {savedRoutes && savedRoutes.length > 0 && (<div className="border-t border-border pt-3 mt-2">
             <button onClick={() => setShowHistory(!showHistory)} className="w-full flex items-center justify-between text-xs font-medium text-muted-foreground/60 hover:text-foreground transition-colors">
               <span className="flex items-center gap-1">

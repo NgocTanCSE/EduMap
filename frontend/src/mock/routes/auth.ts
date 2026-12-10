@@ -1,4 +1,3 @@
-/* Auth + config routes for the frontend mock layer. */
 import {
     DEMO_USER,
     bearerToken,

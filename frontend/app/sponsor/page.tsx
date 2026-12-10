@@ -23,6 +23,7 @@ import {
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
 import SectionHeader from "@/components/ui/SectionHeader";
+import { RoleConsoleStrip } from "@/components/ui/RoleConsoleStrip";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/src/lib/toast";
@@ -58,8 +59,6 @@ type NeedForm = {
     apply_url: string;
 };
 
-// `school` là vai trò sau khi gộp (AGENTS §37); tên cũ giữ để tương thích DB
-// chưa chạy migration.
 const ALLOWED_ROLES = ["sponsor", "school", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"];
 
 const NEED_CATEGORIES = [
@@ -85,7 +84,6 @@ const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
     NEED_CATEGORIES.map((option) => [option.value, option.label]),
 );
 
-/** Vòng đời nhu cầu — mirrors Rust `update_need_status`. */
 const NEED_STATUS_OPTIONS = [
     { value: "open", label: "Đang tìm nhà tài trợ" },
     { value: "matched", label: "Đã ghép — đang đàm phán" },
@@ -193,7 +191,7 @@ function SponsorConsolePageInner() {
     const [campaignErrors, setCampaignErrors] = useState<Record<string, string>>({});
     const [campaignSubmitting, setCampaignSubmitting] = useState(false);
     const [needModal, setNeedModal] = useState(false);
-    // Esc đóng modal chiến dịch / nhu cầu (form tự viết, không dùng DetailPopup).
+
     useEscapeKey(campaignModal, () => setCampaignModal(false));
     useEscapeKey(needModal, () => setNeedModal(false));
     const [needForm, setNeedForm] = useState<NeedForm>(EMPTY_NEED_FORM);
@@ -448,6 +446,17 @@ function SponsorConsolePageInner() {
                             </Button>
                         </div>
                     }
+                />
+
+                <RoleConsoleStrip
+                    icon={HandHeart}
+                    tone="success"
+                    roleLabel="Nhà tài trợ"
+                    summary="Bạn đang ghép nhu cầu với nguồn lực và theo dõi tác động xã hội."
+                    chips={[
+                        { label: "nhu cầu", value: String(needs.length) },
+                        { label: "chiến dịch", value: String(campaigns.length) },
+                    ]}
                 />
 
                 <div className="flex flex-wrap items-center gap-2">

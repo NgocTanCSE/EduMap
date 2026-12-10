@@ -92,7 +92,7 @@ function isActive(pathname: string, href: string, idx: number, peers: BottomNavI
     const tab = new URLSearchParams(currentQuery).get("tab");
     const myTab = new URLSearchParams(hrefQuery).get("tab");
     if (tab) return tab === myTab;
-    // không có ?tab= → chỉ mục ĐẦU TIÊN của path đó active
+
     return peers.findIndex((p) => p.href.split("?")[0] === hrefPath) === idx;
 }
 

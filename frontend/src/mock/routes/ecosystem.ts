@@ -1,4 +1,3 @@
-/* Ecosystem routes: marketplace, payment, resource exchange, impact match, knowledge graph, language bridge, speech. */
 import {
     byNewest,
     fail,
@@ -80,7 +79,7 @@ function normalise(value: unknown) {
 }
 
 export const ecosystemRoutes: MockRoute[] = [
-    /* --------------------------------- marketplace ------------------------------- */
+
     {
         method: 'GET',
         path: '/api/business',
@@ -240,7 +239,6 @@ export const ecosystemRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------- resource exchange --------------------------- */
     {
         method: 'GET',
         path: '/api/resource-exchange/resources',
@@ -375,7 +373,6 @@ export const ecosystemRoutes: MockRoute[] = [
         handler: (ctx) => ok(buildResourceMatch(ctx.db)),
     },
 
-    /* -------------------------------- impact match ------------------------------ */
     {
         method: 'GET',
         path: '/api/impact-match/needs',
@@ -507,7 +504,6 @@ export const ecosystemRoutes: MockRoute[] = [
         handler: (ctx) => ok(buildImpactMatch(ctx.db)),
     },
 
-    /* ------------------------------- knowledge graph ---------------------------- */
     {
         method: 'GET',
         path: '/api/ai/knowledge/graph',
@@ -664,7 +660,6 @@ export const ecosystemRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------- language bridge ---------------------------- */
     {
         method: 'POST',
         path: '/api/ai/language/simplify',
@@ -693,7 +688,6 @@ export const ecosystemRoutes: MockRoute[] = [
         },
     },
 
-    /* ----------------------------------- speech --------------------------------- */
     {
         method: 'POST',
         path: '/api/ai/speech/to-text',

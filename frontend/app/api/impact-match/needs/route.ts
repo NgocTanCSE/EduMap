@@ -54,7 +54,6 @@ export async function POST(req: NextRequest) {
 }
 export const dynamic = 'force-dynamic';
 
-/** `DELETE /api/impact-match/needs/{id}` — proxy xoá nhu cầu sang Rust backend. */
 export async function DELETE(req: NextRequest) {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {

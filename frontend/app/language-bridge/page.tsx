@@ -1,10 +1,10 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { BookOpen, Globe, Volume2, Play, Pause, Square, Sparkles, RefreshCw, Download, Languages, FileText, Info, Check, Copy } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
 import { logger } from '@/src/lib/logger';
-import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { useRequireAuth } from '@/src/lib/require-auth';
 import { languageBridgeService, Difficulty, SimplifyResult, TranslateResult, TTSResult } from '../../src/services/language-bridge.service';
 const DIFFICULTY_OPTIONS: {
@@ -230,7 +230,7 @@ export default function LanguageBridgePage() {
     }, [ttsResult, ttsLang]);
     if (!user)
         return null;
-    return (<div className="w-full space-y-6 bg-background px-4 py-6 text-foreground sm:px-6 sm:py-8 lg:px-8 xl:px-10">
+    return (<ContentShell>
       <HubTabBar hubId="ai"/>
       <audio ref={audioRef} onEnded={() => setIsPlaying(false)} className="hidden"/>
 
@@ -273,10 +273,8 @@ export default function LanguageBridgePage() {
         </div>
       </div>
 
-      
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
-        
         <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-border/80">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
@@ -301,7 +299,6 @@ export default function LanguageBridgePage() {
             </div>
           </div>
 
-          
           {mode === 'simplify' && (<div className="space-y-4 pt-2">
               <div>
                 <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">
@@ -323,7 +320,6 @@ export default function LanguageBridgePage() {
               </button>
             </div>)}
 
-          
           {mode === 'translate' && (<div className="space-y-4 pt-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -355,7 +351,6 @@ export default function LanguageBridgePage() {
               </button>
             </div>)}
 
-          
           {mode === 'tts' && (<div className="space-y-4 pt-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -401,7 +396,6 @@ export default function LanguageBridgePage() {
             </div>)}
         </div>
 
-        
         <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-border/80">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
@@ -417,7 +411,6 @@ export default function LanguageBridgePage() {
             </div>
           </div>
 
-          
           {mode === 'simplify' && (<div className="min-h-[260px] flex flex-col justify-between">
               {simplifyLoading ? (<div className="flex flex-col items-center justify-center py-16 space-y-3">
                   <RefreshCw className="w-8 h-8 text-muted-foreground animate-spin"/>
@@ -456,7 +449,6 @@ export default function LanguageBridgePage() {
                 </div>)}
             </div>)}
 
-          
           {mode === 'translate' && (<div className="min-h-[260px] flex flex-col justify-between">
               {translateLoading ? (<div className="flex flex-col items-center justify-center py-16 space-y-3">
                   <RefreshCw className="w-8 h-8 text-accent animate-spin"/>
@@ -486,7 +478,6 @@ export default function LanguageBridgePage() {
                 </div>)}
             </div>)}
 
-          
           {mode === 'tts' && (<div className="min-h-[260px] flex flex-col justify-between">
               {ttsLoading ? (<div className="flex flex-col items-center justify-center py-16 space-y-3">
                   <RefreshCw className="w-8 h-8 text-muted-foreground animate-spin"/>
@@ -521,5 +512,5 @@ export default function LanguageBridgePage() {
         </div>
 
       </div>
-    </div>);
+    </ContentShell>);
 }

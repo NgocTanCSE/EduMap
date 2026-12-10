@@ -1,22 +1,3 @@
-//! Survey module — `/api/surveys/*`: khảo sát ý kiến của người dùng (tạo,
-//! nộp, phân tích, xuất dữ liệu).
-//!
-//! Routing table (áp dụng `Router::layer(AuthLayer)` trong `router.rs`; các
-//! endpoint đọc là public, các handler write tự xác thực `@UseGuards
-//! (JwtAuthGuard)` cũ và trả `401` khi JWT thiếu):
-//!
-//! ```text
-//! GET  /api/surveys                -> public, danh sách khảo sát đang hoạt động
-//! GET  /api/surveys/:id            -> public, chi tiết khảo sát
-//! POST /api/surveys                -> JWT, tạo khảo sát mới
-//! POST /api/surveys/:id/submit     -> JWT, nộp câu trả lời
-//! GET  /api/surveys/:id/analytics  -> JWT, phân tích dữ liệu
-//! GET  /api/surveys/:id/export     -> JWT, xuất dữ liệu (csv/json)
-//! ```
-//!
-//! Mirrors `backend/src/modules/survey/survey.controller.ts` +
-//! `survey.service.ts`. `questions_json`/`answers_json` – jsonb (chuỗi UTF-8).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -27,23 +8,14 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
 const DB_SELECT_SURVEYS: &str = r#"
-    SELECT id, title, status, CAST(created_at AS TEXT) AS created_at
-    FROM surveys WHERE status = 'active'
+    SELECT id, title, description, status, CAST(created_at AS TEXT) AS created_at
+    FROM surveys WHERE status IN ('active', 'open')
     ORDER BY created_at DESC
 "#;
 
 const DB_SELECT_SURVEY_BY_ID: &str = r#"
-    SELECT id, title, questions_json, status,
+    SELECT id, title, description, questions_json, status,
            CAST(created_at AS TEXT) AS created_at
     FROM surveys WHERE id::text = $1
 "#;
@@ -66,14 +38,11 @@ const DB_COUNT_RESPONSES: &str = r#"
     SELECT COUNT(*) FROM survey_responses WHERE survey_id::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn survey_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
         "title": crate::db::opt_text(&row, "title").unwrap_or_default(),
+        "description": crate::db::opt_text(&row, "description"),
         "questions_json": crate::db::opt_text(&row, "questions_json")
             .and_then(|s| serde_json::from_str::<Value>(&s).ok()),
         "status": crate::db::opt_text(&row, "status").unwrap_or_else(|| "active".to_string()),
@@ -91,10 +60,6 @@ fn response_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Default, Deserialize)]
 pub struct CreateSurveyForm {
     pub title: Option<String>,
@@ -111,11 +76,6 @@ pub struct FormatQuery {
     pub format: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/surveys` — danh sách các cuộc khảo sát đang hoạt động (public).
 pub async fn get_surveys(
     State(pool): State<DbPool>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
@@ -129,7 +89,6 @@ pub async fn get_surveys(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(surveys))))
 }
 
-/// `GET /api/surveys/:id` — chi tiết một cuộc khảo sát (public).
 pub async fn get_survey_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -148,7 +107,6 @@ pub async fn get_survey_by_id(
     Ok(Json(ApiResponse::ok(survey_to_json(&row))))
 }
 
-/// `POST /api/surveys` — tạo cuộc khảo sát mới (JWT).
 pub async fn create_survey(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -177,7 +135,6 @@ pub async fn create_survey(
     Ok(Json(ApiResponse::ok(survey_to_json(&row))))
 }
 
-/// `POST /api/surveys/:id/submit` — nộp câu trả lời khảo sát (JWT).
 pub async fn submit_response(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -232,7 +189,6 @@ pub async fn submit_response(
     }))))
 }
 
-/// `GET /api/surveys/:id/analytics` — phân tích dữ liệu khảo sát (JWT).
 pub async fn get_survey_analytics(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -251,7 +207,6 @@ pub async fn get_survey_analytics(
         None => return Err(AppError::NotFound("Không tìm thấy cuộc khảo sát này.".to_string())),
     };
 
-    // Cỏi các câu trả lời để xây dựng `questions_stats`.
     let rows = crate::db::query("SELECT answers_json, CAST(created_at AS TEXT) AS created_at FROM survey_responses WHERE survey_id::text = $1")
         .bind(&id)
         .fetch_all(pool.db())
@@ -267,8 +222,6 @@ pub async fn get_survey_analytics(
         .map_err(AppError::from)?
         .get::<i64, _>(0);
 
-    // Build a simplified analytics payload: the old service counted per question
-    // and averages for `rating`/`choice` types — computed in memory here.
     let mut questions_stats: Vec<Value> = Vec::new();
     let questions: Option<Value> = crate::db::opt_text(&row, "questions_json").and_then(|s| serde_json::from_str::<Value>(&s).ok());
     if let Some(questions) = questions {
@@ -279,7 +232,6 @@ pub async fn get_survey_analytics(
                 let _ = q_id.as_deref();
                 let q_type = q.get("type").and_then(Value::as_str).unwrap_or("text");
 
-                // Filter answers for this question.
                 let answers: Vec<Value> = responses.iter().filter_map(|r| {
                     let ans = r.get("answers_json").and_then(|v| Some(v.as_object()?));
                     if let Some(key) = q_id.as_ref() {
@@ -307,8 +259,6 @@ pub async fn get_survey_analytics(
     }))))
 }
 
-/// `GET /api/surveys/:id/export?format=csv|json` — xuất dữ liệu câu trả lời
-/// khảo sát (JWT).
 pub async fn export_survey_data(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

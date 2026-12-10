@@ -43,7 +43,7 @@ class SocketService {
                     return;
                 }
                 const chunk = new TextDecoder().decode(value);
-                // Parse SSE events: only the `data:` field of each message.
+
                 const parts = chunk.split('\n');
                 parts.forEach((part: string) => {
                     const text = part.trim();

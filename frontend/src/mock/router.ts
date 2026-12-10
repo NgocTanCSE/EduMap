@@ -1,4 +1,3 @@
-/* Ordered request router for the frontend mock API. */
 import {
     bearerToken,
     fail,

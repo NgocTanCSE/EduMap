@@ -1,28 +1,3 @@
-//! Events module — `/api/events/*`: danh sách, chi tiết, tạo/cập nhật
-//! workshop/sự kiện và đăng ký tham gia (tạo vé + QR).
-//!
-//! Routing table (applied by `Router::layer(AuthLayer)` in `router.rs`; the
-//! list/detail endpoints are listed in `PUBLIC_PATHS` so guests can browse
-//! events, the write handlers authenticate themselves and answer 401 when the
-//! JWT is missing):
-//!
-//! ```text
-//! GET  /api/events              -> public, danh sách theo start_date ASC
-//! GET  /api/events/:id          -> public, chi tiết một sự kiện
-//! POST /api/events              -> JWT, tạo sự kiện mới
-//! PUT  /api/events/:id          -> JWT, cập nhật thông tin sự kiện (partial)
-//! POST /api/events/:id/register -> JWT, đăng ký tham gia + 100 điểm
-//! ```
-//!
-//! Mirrors `backend/src/modules/events/events.controller.ts` +
-//! `events.service.ts`. `/api/events` được frontend BFF gọi trực tiếp
-//! (`GET /api/events`, `POST /api/events`, `GET /api/events/:id`,
-//! `POST /api/events/:id/register`).
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị cấm).
-//! PostGIS: `location_point` đọc qua `ST_AsText`, ghi qua
-//! `ST_SetSRID(ST_MakePoint(longitude, latitude), 4326).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -38,19 +13,6 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-// ---------------------------------------------------------------------------
-// Auth helpers (giống career.rs / community.rs)
-// ---------------------------------------------------------------------------
-
-
-
-
-// ---------------------------------------------------------------------------
-// Date helpers
-// ---------------------------------------------------------------------------
-
-/// Parse an optional ISO-8601 / date string into a `DateTime<Utc>` for binding
-/// into Postgres `TIMESTAMP WITH TIME ZONE` columns.
 fn parse_timestamp(v: Option<&str>) -> Result<Option<DateTime<Utc>>, AppError> {
     let v = match v {
         Some(v) if !v.trim().is_empty() => v.trim(),
@@ -88,12 +50,6 @@ fn parse_timestamp(v: Option<&str>) -> Result<Option<DateTime<Utc>>, AppError> {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Location / QR
-// ---------------------------------------------------------------------------
-
-/// Tách tọa độ từ body: ưu tiên trường `location` ({lat, lng}), fallback
-/// `latitude` / `longitude`. Giữ nguyên hành vi `buildLocation()` của old service.
 fn extract_coordinates(
     form: &SelectCoordinates,
 ) -> Result<Option<(f64, f64)>, AppError> {
@@ -119,8 +75,6 @@ fn extract_coordinates(
     }
 }
 
-/// Tạo mã QR dưới dạng data URL SVG (thay thế `QRCode.toDataURL()` của old
-/// service, không cần phụ thuộc bên ngoài).
 fn build_qr_data_url(code: &str) -> Result<String, AppError> {
     let qr = QrCode::new(code.as_bytes()).map_err(|e| {
         AppError::Internal(format!("Không thể tạo mã QR: {e}"))
@@ -132,17 +86,6 @@ fn build_qr_data_url(code: &str) -> Result<String, AppError> {
     ))
 }
 
-// ---------------------------------------------------------------------------
-// Request forms
-// ---------------------------------------------------------------------------
-
-/// `POST /api/events` — tạo sự kiện.
-///
-/// `rename_all = "camelCase"` + alias snake_case: FE (school console và
-/// `/events/create`) gửi **snake_case** (`start_date`, `banner_url`, …), nên chỉ
-/// khai camelCase làm mọi request tạo sự kiện trả **422** (đã verify trên host
-/// mirror: payload snake_case → 422, camelCase → 200). Nhận cả hai dạng để FE cũ
-/// lẫn mới đều tạo được.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateEventForm {
@@ -168,22 +111,18 @@ pub struct CreateEventForm {
     meeting_url: Option<String>,
     price: Option<f64>,
     tags: Option<Value>,
-    /// { lat, lng } hoặc { latitude, longitude } — giống old DTO.
+
     location: Option<Value>,
 }
 
-/// Tọa độ bắt nguồn từ `location` ({lat,lng}) / `latitude`/`longitude` —
-/// lưu chung cho `CreateEventForm` + `UpdateEventForm`.
 #[derive(Debug, Clone, Default)]
 struct SelectCoordinates {
-    /// { lat, lng } hoặc { latitude, longitude }.
+
     location: Option<Value>,
     latitude: Option<f64>,
     longitude: Option<f64>,
 }
 
-/// `PUT /api/events/{id}` — cập nhật sự kiện (cùng lý do alias với
-/// `CreateEventForm`: FE gửi snake_case).
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateEventForm {
@@ -213,12 +152,7 @@ pub struct UpdateEventForm {
     status: Option<String>,
 }
 
-/// Bộ đếm phụ cho mã vé, thay thế `Date.now()` của old backend.
 static TICKET_SEQUENCE: AtomicU32 = AtomicU32::new(0);
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_EVENTS: &str = r#"
     SELECT CAST("id" AS TEXT) AS "id", "title", "description", "type",
@@ -322,10 +256,6 @@ const DB_AWARD_POINTS: &str = r#"
     ON CONFLICT ("user_id", "action", "source_id") DO NOTHING
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn event_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -351,11 +281,6 @@ fn event_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/events` — lấy danh sách tất cả các workshop/sự kiện (public).
 pub async fn get_events(
     State(pool): State<DbPool>,
     Query(_): Query<Value>,
@@ -369,7 +294,6 @@ pub async fn get_events(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(events))))
 }
 
-/// `GET /api/events/:id` — lấy chi tiết sự kiện theo ID (public).
 pub async fn get_event_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -388,7 +312,6 @@ pub async fn get_event_by_id(
     Ok(Json(ApiResponse::ok(event_to_json(&row))))
 }
 
-/// `POST /api/events` — tạo workshop/sự kiện mới (JWT).
 pub async fn create_event(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -456,7 +379,6 @@ pub async fn create_event(
     Ok(Json(ApiResponse::ok(event_to_json(&row))))
 }
 
-/// `PUT /api/events/:id` — cập nhật thông tin sự kiện (partial, JWT).
 pub async fn update_event(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -518,8 +440,6 @@ pub async fn update_event(
     Ok(Json(ApiResponse::ok(event_to_json(&row))))
 }
 
-/// `DELETE /api/events/{id}` — huỷ sự kiện (`status='cancelled'`; bảng events
-/// không có `deleted_at`). Staff hoặc người tạo.
 pub async fn cancel_event(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -541,9 +461,6 @@ pub async fn cancel_event(
     }))))
 }
 
-/// `POST /api/events/:id/register` — đăng ký tham gia workshop (tạo vé),
-/// tương đương `EventsService.registerEvent`: khoá hàng (`FOR UPDATE`),
-/// kiểm trùng, kiểm chỗ, tăng `registered_count`, ghi vé và cộng 100 điểm.
 pub async fn register_event(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

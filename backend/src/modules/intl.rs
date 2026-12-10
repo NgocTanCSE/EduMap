@@ -1,15 +1,3 @@
-//! International module — `/api/intl/*`: chương trình trao đổi/học bổng quốc
-//! tế (`programs`) + mạng lưới lưu học sinh Việt Nam (`alumni`).
-//!
-//! Mirrors `backend/src/modules/intl/intl.controller.ts` + `intl.service.ts`:
-//! - `international_programs` (id UUID, title, type, description, host_country,
-//!   organization, application_deadline, benefits JSONB, apply_url).
-//! - `alumni_networks` (id UUID, full_name, university, country, major,
-//!   location GEOGRAPHY(POINT), contact_email, status, created_at).
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-//! Postgres/PostGIS only.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -19,10 +7,6 @@ use axum::extract::{Extension, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ProgramListQuery {
@@ -41,8 +25,7 @@ pub struct CreateProgramForm {
     pub host_country: Option<String>,
     pub organization: Option<String>,
     pub application_deadline: Option<String>,
-    /// Accepts either a JSON array (`["x","y"]`) or a plain string; both are
-    /// normalised to a JSON array before the `jsonb` bind.
+
     #[serde(default, deserialize_with = "de_opt_json_list")]
     pub benefits: Option<serde_json::Value>,
     pub apply_url: Option<String>,
@@ -73,8 +56,6 @@ pub struct CreateAlumniForm {
     pub status: Option<String>,
 }
 
-/// Deserialize an optional field that may be a JSON array or a plain string
-/// (kept as `Value` so both shapes survive).
 fn de_opt_json_list<'de, D>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -82,10 +63,6 @@ where
     let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
     Ok(raw)
 }
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_PROGRAMS: &str = r#"
     SELECT id, title, type, description, host_country, organization,
@@ -102,8 +79,6 @@ const DB_SELECT_PROGRAMS_COUNT: &str = r#"
     FROM international_programs
     {where}
 "#;
-
-
 
 const DB_INSERT_PROGRAM: &str = r#"
     INSERT INTO international_programs (title, type, description, host_country,
@@ -145,12 +120,6 @@ const DB_INSERT_ALUMNI: &str = r#"
               CAST(created_at AS TEXT) AS created_at
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
-/// Parse a PostGIS `POINT (lng, lat)` text representation into a GeoJSON
-/// `Point` with `[lng, lat]` coordinates (the shape the frontend reads).
 fn point_to_geojson(text: Option<&str>) -> Option<Value> {
     let text = text?;
     let text = text.trim().trim_start_matches("POINT(").trim_end_matches(')');
@@ -195,16 +164,6 @@ fn alumni_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Guards
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/intl/programs` — danh sách chương trình quốc tế (công khai);
-/// `?type=` lọc theo loại, `page`/`limit` phân trang.
 pub async fn get_programs(
     State(pool): State<DbPool>,
     Query(q): Query<ProgramListQuery>,
@@ -248,7 +207,6 @@ pub async fn get_programs(
     }))))
 }
 
-/// `POST /api/intl/programs` — đăng ký chương trình quốc tế mới (admin).
 pub async fn create_program(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -257,7 +215,6 @@ pub async fn create_program(
     let user = authenticated_user(user)?;
     crate::common::auth::ensure_admin(&user)?;
 
-    // `['x']` (a Python-style literal) is invalid JSON and `jsonb` rejected it.
     let benefits = form.benefits.as_ref().and_then(|v| match v {
         serde_json::Value::Array(items) if !items.is_empty() => Some(v.to_string()),
         serde_json::Value::Array(_) | serde_json::Value::Null => None,
@@ -285,7 +242,6 @@ pub async fn create_program(
     }))))
 }
 
-/// `GET /api/intl/alumni` — danh sách lưu học sinh (công khai).
 pub async fn get_alumni(
     State(pool): State<DbPool>,
     Query(q): Query<AlumniListQuery>,
@@ -312,7 +268,6 @@ pub async fn get_alumni(
     }))))
 }
 
-/// `POST /api/intl/alumni` — đăng ký mạng lưới lưu học sinh (JWT).
 pub async fn create_alumni(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -347,7 +302,6 @@ pub async fn create_alumni(
     }))))
 }
 
-/// `GET /api/intl/alumni/nearby` — lưu học sinh gần một tọa độ (PostGIS).
 pub async fn get_alumni_nearby(
     State(pool): State<DbPool>,
     Query(q): Query<AlumniNearbyQuery>,
@@ -378,6 +332,3 @@ pub async fn get_alumni_nearby(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Auth
-// ---------------------------------------------------------------------------

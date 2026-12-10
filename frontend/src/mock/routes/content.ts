@@ -1,4 +1,3 @@
-/* Content routes: education, careers, community, civic features. */
 import {
     byNewest,
     fail,
@@ -46,7 +45,7 @@ function svgQr(value: string) {
 }
 
 export const contentRoutes: MockRoute[] = [
-    /* ------------------------------- scholarships ------------------------------- */
+
     {
         method: 'GET',
         path: '/api/scholarships',
@@ -143,7 +142,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* -------------------------------- internships ------------------------------- */
     {
         method: 'GET',
         path: '/api/internships',
@@ -186,7 +184,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ---------------------------------- career ---------------------------------- */
     {
         method: 'GET',
         path: '/api/career/paths',
@@ -386,7 +383,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ----------------------------------- events --------------------------------- */
     {
         method: 'GET',
         path: '/api/events',
@@ -436,7 +432,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* -------------------------------- opportunities ------------------------------ */
     {
         method: 'GET',
         path: '/api/opportunities',
@@ -520,7 +515,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ---------------------------------- library --------------------------------- */
     {
         method: 'GET',
         path: '/api/library/search',
@@ -556,7 +550,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* --------------------------------- mentoring -------------------------------- */
     {
         method: 'GET',
         path: '/api/mentoring/mentors',
@@ -646,7 +639,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* --------------------------------- community -------------------------------- */
     {
         method: 'GET',
         path: '/api/community/posts',
@@ -742,7 +734,6 @@ export const contentRoutes: MockRoute[] = [
         handler: (ctx) => ok(ctx.db.communityGroups),
     },
 
-    /* ----------------------------------- wifi ----------------------------------- */
     {
         method: 'GET',
         path: '/api/wifi/locations/nearby',
@@ -811,7 +802,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ----------------------------------- green ---------------------------------- */
     {
         method: 'GET',
         path: '/api/green/challenges',
@@ -841,7 +831,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ---------------------------------- surveys --------------------------------- */
     {
         method: 'GET',
         path: '/api/surveys',
@@ -870,7 +859,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------------ stem ---------------------------------- */
     {
         method: 'GET',
         path: '/api/stem/labs',
@@ -890,7 +878,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ----------------------------------- summer --------------------------------- */
     {
         method: 'GET',
         path: '/api/summer/campaigns',
@@ -946,7 +933,6 @@ export const contentRoutes: MockRoute[] = [
         handler: (ctx) => ok({ message: 'Đã thêm hoạt động cho chiến dịch.', campaign_id: ctx.params.id, ...(ctx.body || {}) }),
     },
 
-    /* --------------------------------- volunteers -------------------------------- */
     {
         method: 'GET',
         path: '/api/volunteers/activities',
@@ -982,7 +968,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ---------------------------------- donations -------------------------------- */
     {
         method: 'GET',
         path: '/api/donations/campaigns',
@@ -1034,7 +1019,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------------ share ---------------------------------- */
     {
         method: 'GET',
         path: '/api/share/items',
@@ -1090,7 +1074,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ----------------------------------- storage --------------------------------- */
     {
         method: 'GET',
         path: '/api/storage/my-files',
@@ -1131,7 +1114,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* --------------------------------- hackathons -------------------------------- */
     {
         method: 'GET',
         path: '/api/hackathons',
@@ -1178,7 +1160,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------------ intl ----------------------------------- */
     {
         method: 'GET',
         path: '/api/intl/alumni/nearby',
@@ -1228,7 +1209,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* ------------------------------- learning spaces ----------------------------- */
     {
         method: 'GET',
         path: '/api/learning-spaces/recommend',
@@ -1273,7 +1253,6 @@ export const contentRoutes: MockRoute[] = [
         handler: (ctx) => ok({ explanation: 'Không gian này được gợi ý vì gần bạn, có wifi và độ yên tĩnh cao.', degraded: false }),
     },
 
-    /* --------------------------------- certificates ------------------------------ */
     {
         method: 'GET',
         path: '/api/certificates/portfolio',
@@ -1302,7 +1281,6 @@ export const contentRoutes: MockRoute[] = [
         },
     },
 
-    /* -------------------------------- hs connection ------------------------------ */
     {
         method: 'GET',
         path: '/api/hs-connection/requests',

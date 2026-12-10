@@ -1,28 +1,3 @@
-//! AI proxy — the Rust port of `backend/src/modules/ai/ai.controller.ts` +
-//! `ai.service.ts`.
-//!
-//! The frontend BFF (`frontend/app/api/ai/*`) calls `getBackendUrl() + '/ai/...'`.
-//! The Rust backend owns it and relays the requests to the FastAPI ai-service
-//! (port 8000) with the exact same contracts as the old NestJS backend:
-//!
-//! ```text
-//! POST /api/ai/chat-stream      -> ai-service /api/ai/chat/stream  (SSE)
-//! POST /api/ai/agent/chat-stream-> ai-service /api/ai/agent/chat-stream (SSE)
-//! POST /api/ai/chat             -> ai-service /api/ai/chat         (JSON)
-//! POST /api/ai/agent/chat       -> ai-service /api/ai/agent/chat   (JSON)
-//! GET  /api/ai/history          -> backend only (chat_histories)
-//! GET  /api/ai/search           -> ai-service /api/ai/search/      (JSON)
-//! POST /api/ai/speech/to-text   -> ai-service /api/ai/speech/to-text (JSON)
-//! POST/GET /api/ai/{*rest}      -> ai-service /api/ai/{*rest}      (verbatim)
-//! ```
-//!
-//! The streaming endpoints forward the ai-service's SSE body **byte-exact**
-//! (that is what the old backend did with `axios` `responseType: 'stream'`)
-//! and only parse it on top of it so the frontend can read `sources` +
-//! `fullReply`. When the retry window is exhausted the degraded reply is
-//! emitted instead: the frontend never renders the 503 bubble that used to
-//! appeared on every cold start of the container.
-
 use crate::common::auth::AuthUser;
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -39,17 +14,13 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tokio::time::sleep;
 
-/// The paths the ai-service answers for the chat stream.
 const AI_CHAT_STREAM_PATHS: &[&str] = &["/api/ai/chat/stream", "/chat/stream"];
 
-/// Non-streaming paths (single host).
 const AI_CHAT_PATH: &str = "/api/ai/chat";
 const AI_AGENT_CHAT_PATH: &str = "/api/ai/agent/chat";
 const AI_SEARCH_PATH: &str = "/api/ai/search";
 const AI_SPEECH_PATH: &str = "/api/ai/speech/to-text";
 
-/// Seconds a single request to the ai-service may take (`AI_SERVICE_TIMEOUT`,
-/// default 45s in the off-line template).
 fn ai_service_timeout_seconds() -> u64 {
     std::env::var("AI_SERVICE_TIMEOUT")
         .ok()
@@ -57,15 +28,11 @@ fn ai_service_timeout_seconds() -> u64 {
         .unwrap_or(45)
 }
 
-/// Retries + delay used by the old `chatStream` / `agentChatStream`
-/// (`_streamRetryConfig`: 3 attempts, 2s delay).
 const STREAM_RETRY_ATTEMPTS: u32 = 3;
 const STREAM_RETRY_DELAY_MS: u64 = 2000;
-/// Maximum request body the ai-service proxy will accept (10 MB).
+
 pub const MAX_BODY: usize = 10 * 1024 * 1024;
 
-/// Optional `X-API-Key` for the ai-service (set only when `AI_API_KEY` env is
-/// configured — no env, no header).
 fn ai_api_key() -> Option<String> {
     match std::env::var("AI_API_KEY") {
         Ok(key) if !key.trim().is_empty() => Some(key),
@@ -73,21 +40,9 @@ fn ai_api_key() -> Option<String> {
     }
 }
 
-/// The degraded (offline/cold-start) SSE body. Byte-for-byte the same as the
-/// old backend's `_writeDegradedStream`:
-///
-/// ```text
-/// data: {"sources": [], "meta": true}\n\n
-/// data: {"token": "<word>", "is_final": false}\n\n
-/// ...
-/// data: {"token": "", "is_final": true, "done": true}\n\n
-/// data: {"done": true}\n\n
-/// ```
 const DEGRADED_FINAL_TOKEN: &str = "data: {\"token\": \"\", \"is_final\": true, \"done\": true}\n\n";
 const DEGRADED_DONE: &str = "data: {\"done\": true}\n\n";
 
-/// Request: `POST /api/ai/chat-stream` / `POST /api/ai/agent/chat-stream` /
-/// `POST /api/ai/chat` / `POST /api/ai/agent/chat`.
 #[derive(Debug, Deserialize)]
 pub struct ChatStreamRequest {
     pub message: String,
@@ -96,14 +51,12 @@ pub struct ChatStreamRequest {
     pub session_id: Option<String>,
 }
 
-/// A single message of the chat history (what the frontend sends).
 #[derive(Debug, Deserialize, Serialize)]
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
 }
 
-/// Request: `GET /api/ai/search?q=...&limit=...`.
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
     pub q: String,
@@ -111,17 +64,12 @@ pub struct SearchQuery {
     pub limit: Option<u32>,
 }
 
-/// Request: `POST /api/ai/speech/to-text`.
 #[derive(Debug, Deserialize)]
 pub struct SpeechRequest {
     pub audio_base64: Option<String>,
     pub language: Option<String>,
 }
 
-/// The result of a streamed request: the whole SSE body, plus the parsed
-/// `sources` and the accumulated `fullReply`.
-///
-/// `full_reply` là tóm tắt thô (hay là `sources`), code chỉ dùng `body`.
 #[allow(dead_code)]
 struct StreamResult {
     body: Vec<u8>,
@@ -129,15 +77,10 @@ struct StreamResult {
     full_reply: String,
 }
 
-/// Whether the request failed in a way the old backend retried (connection
-/// refused / DNS / timeout / 503).
 fn is_retryable(error: &reqwest::Error) -> bool {
     error.is_timeout() || error.is_connect()
 }
 
-/// Build the proxy request body (mirrors the old backend's `payload`): the
-/// `session_id` is derived from the user (`sess_<userId>`) exactly as the
-/// old `chatStream` did.
 fn build_stream_payload(payload: &ChatStreamRequest, user_id: Option<&str>) -> serde_json::Value {
     let sid = match user_id {
         Some(id) => format!("sess_{}", id),
@@ -156,13 +99,6 @@ fn build_stream_payload(payload: &ChatStreamRequest, user_id: Option<&str>) -> s
     })
 }
 
-/// Run a streamed request against the ai-service with the old retry rules.
-///
-/// - On `404` on the first path it advances to the next one (the old backend
-///   did `pathIndex += 1; attempt -= 1; continue`).
-/// - On `ECONNREFUSED` / `503` / timeout it retries up to
-///   `STREAM_RETRY_ATTEMPTS` with `STREAM_RETRY_DELAY ms` gaps.
-/// - Everything else ends the loop with an error.
 async fn stream_proxy(paths: &[&str], payload: &serde_json::Value) -> Result<StreamResult, AppError> {
     let client = build_client();
     let ai_service_url = crate::config::AI_SERVICE_URL.as_str();
@@ -185,7 +121,7 @@ async fn stream_proxy(paths: &[&str], payload: &serde_json::Value) -> Result<Str
         match request.send().await {
             Ok(response) => {
                 if response.status() == StatusCode::NOT_FOUND && path_index + 1 < paths.len() {
-                    // Try the next path (the old ai-service was 404 on it).
+
                     path_index += 1;
                     continue;
                 }
@@ -211,7 +147,6 @@ async fn stream_proxy(paths: &[&str], payload: &serde_json::Value) -> Result<Str
     ))
 }
 
-/// Run a plain (non-streaming) request against the ai-service.
 async fn json_proxy(path: &str, payload: &serde_json::Value) -> Result<serde_json::Value, AppError> {
     let client = build_client();
     for attempt in 0..5 {
@@ -235,7 +170,6 @@ async fn json_proxy(path: &str, payload: &serde_json::Value) -> Result<serde_jso
     Err(AppError::Io("ai-service request exhaustion".to_string()))
 }
 
-/// Cache-safe client (built once, reused by every request).
 fn build_client() -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(ai_service_timeout_seconds()))
@@ -244,8 +178,6 @@ fn build_client() -> reqwest::Client {
         .expect("build ai-service request client")
 }
 
-/// Parse the ai-service's SSE body the way the old backend parsed the
-/// forwarded stream (empty frames are skipped, `data:` lines are json-parsed).
 fn parse_sse(body: &[u8]) -> (Vec<serde_json::Value>, String) {
     let mut sources: Vec<serde_json::Value> = Vec::new();
     let mut full_reply = String::new();
@@ -266,8 +198,7 @@ fn parse_sse(body: &[u8]) -> (Vec<serde_json::Value>, String) {
             Ok(parsed) => {
                 if let Some(sources_field) = parsed.get("sources") {
                     if sources_field.is_array() {
-                        // `extend` needs an iterator — `sources_field` is a
-                        // JSON value, so expand it to its array items.
+
                         sources.extend(sources_field.as_array().unwrap().clone());
                     }
                 }
@@ -281,7 +212,6 @@ fn parse_sse(body: &[u8]) -> (Vec<serde_json::Value>, String) {
     (sources, full_reply)
 }
 
-/// Emit the degraded SSE body (byte-identical to the old `_writeDegradedStream`).
 fn build_degraded_body(reply: &str) -> Vec<u8> {
     let sources = serde_json::Value::Array(vec![]);
     let meta = serde_json::json!({"sources": sources, "meta": true});
@@ -300,16 +230,12 @@ fn build_degraded_body(reply: &str) -> Vec<u8> {
     body
 }
 
-/// Mirror `reply.match(/\S+\s*/g)` — split a string into words (the
-/// trailing whitespace is kept so the frontend concatenates it back exactly).
 fn split_words(text: &str) -> Vec<String> {
     text.split_whitespace()
         .map(|word| format!("{} ", word))
         .collect()
 }
 
-/// The old backend's `_degradedStreamReply`: an honest sentence + what the
-/// user may still do while the ai-service restarts.
 fn degraded_stream_reply(message: &str, detail: &str) -> String {
     let short_question = message.chars().take(40).collect::<String>();
     format!(
@@ -319,8 +245,6 @@ fn degraded_stream_reply(message: &str, detail: &str) -> String {
     )
 }
 
-/// Save the streamed conversation into the backend's own `chat_histories`
-/// (mirrors the old backend's `saveToHistory`, fire-and-forget).
 async fn save_history(pool: &DbPool, user_id: &str, message: &str, sources: &serde_json::Value) -> Result<(), AppError> {
     crate::db::query(
         r#"
@@ -338,8 +262,6 @@ async fn save_history(pool: &DbPool, user_id: &str, message: &str, sources: &ser
     .map(|_| ())
 }
 
-/// A `text/event-stream` response whose body is the forwarded SSE (the old
-/// backend wrote the same SSE directly into the client's response).
 fn build_stream_response(body: Vec<u8>) -> Result<Response, AppError> {
     let bytes = Bytes::from(body);
     Ok(Response::builder()
@@ -352,8 +274,6 @@ fn build_stream_response(body: Vec<u8>) -> Result<Response, AppError> {
         .expect("build stream response"))
 }
 
-/// `POST /api/ai/chat-stream` — the real-time RAG chat (mirrors the old
-/// `chatStream`, degraded reply on exhaustion).
 pub async fn chat_stream(
     State(pool): State<DbPool>,
     Extension(user): Extension<AuthUser>,
@@ -365,8 +285,6 @@ pub async fn chat_stream(
     chat_stream_inner(&payload, Some(user.id.as_str()), &pool).await
 }
 
-/// `POST /api/ai/agent/chat-stream` — the map agent (mirrors the old
-/// `agentChatStream`).
 pub async fn agent_chat_stream(
     State(pool): State<DbPool>,
     Extension(user): Extension<AuthUser>,
@@ -378,8 +296,6 @@ pub async fn agent_chat_stream(
     chat_stream_inner(&payload, Some(user.id.as_str()), &pool).await
 }
 
-/// Run the stream handler: proxy the ai-service, keep the SSE bytes
-/// byte-exact, and write the degraded reply when everything is exhausted.
 pub async fn chat_stream_inner(
     payload: &ChatStreamRequest,
     user_id: Option<&str>,
@@ -387,9 +303,7 @@ pub async fn chat_stream_inner(
 ) -> Result<Response, AppError> {
     match stream_proxy(AI_CHAT_STREAM_PATHS, &build_stream_payload(payload, user_id)).await {
         Ok(StreamResult { body, sources, .. }) => {
-            // Send it verbatim (byte-exact) and persist the conversation.
-            // The save is fire-and-forget: a DB hiccup must never turn the
-            // 200 SSE reply into a 500 (the old backend did the same).
+
             if let Some(id) = user_id {
                 let context = serde_json::json!({ "sources": sources });
                 let _ = save_history(pool, id, &payload.message, &context).await;
@@ -400,7 +314,7 @@ pub async fn chat_stream_inner(
             let reply = degraded_stream_reply(&payload.message, &error.to_string());
             let body = build_degraded_body(&reply);
             let response = build_stream_response(body)?;
-            // The old backend also saved the degraded reply.
+
             if let Some(id) = user_id {
                 let _ = save_history(pool, id, &payload.message, &serde_json::json!([])).await;
             }
@@ -409,7 +323,6 @@ pub async fn chat_stream_inner(
     }
 }
 
-/// `POST /api/ai/chat` — the synchronous RAG chat (mirrors the old `chat`).
 pub async fn chat(
     State(_pool): State<DbPool>,
     Extension(user): Extension<AuthUser>,
@@ -425,7 +338,7 @@ pub async fn chat(
     let result = json_proxy(AI_CHAT_PATH, &payload_value).await;
     match result {
         Ok(value) => {
-            // The ai-service returns {reply, sources}: keep it.
+
             let data = value
                 .get("reply")
                 .cloned()
@@ -447,8 +360,6 @@ pub async fn chat(
     }
 }
 
-/// `POST /api/ai/agent/chat` — the synchronous map agent (mirrors the old
-/// `agentChat`).
 pub async fn agent_chat(
     State(pool): State<DbPool>,
     Extension(user): Extension<AuthUser>,
@@ -457,8 +368,6 @@ pub async fn agent_chat(
     agent_chat_inner(&payload, &pool, &user).await
 }
 
-/// The backend-only fallback (the old backend kept the `agentChat` path on the
-/// backend itself when the ai-service was unreachable).
 pub async fn agent_chat_inner(
     payload: &ChatStreamRequest,
     _pool: &DbPool,
@@ -486,8 +395,6 @@ pub async fn agent_chat_inner(
     }
 }
 
-/// `GET /api/ai/history` — the backend's own `chat_histories` (mirrors the
-/// old `getUserHistory`, ordered + take 50).
 pub async fn history(
     State(pool): State<DbPool>,
     Extension(user): Extension<AuthUser>,
@@ -528,7 +435,6 @@ pub async fn history(
     Ok(axum::Json(ApiResponse::<Vec<serde_json::Value>>::ok(messages)).into_response())
 }
 
-/// `GET /api/ai/search?q=...&limit=...` — proxy (mirrors the old `search`).
 pub async fn search(
     Query(query): Query<SearchQuery>,
 ) -> Result<Response, AppError> {
@@ -548,8 +454,7 @@ pub async fn search(
     }
     let response = request.send().await.map_err(AppError::from)?;
     let data = response.json::<serde_json::Value>().await.map_err(AppError::from)?;
-    // The ai-service returns {status, message, data}: normalize to the old
-    // backend's {success, data} shape.
+
     let output = serde_json::json!({
         "success": data.get("status").map(|s| s == "success").unwrap_or(true),
         "data": data.get("data").cloned().unwrap_or_else(|| serde_json::Value::Array(vec![])),
@@ -557,8 +462,6 @@ pub async fn search(
     Ok(axum::Json(ApiResponse::<serde_json::Value>::ok(output)).into_response())
 }
 
-/// `POST /api/ai/speech/to-text` — proxy (mirrors the old `speechToText`; the
-/// ai-service degrades to `degraded: true` + empty `text` on its own).
 pub async fn speech_to_text(
     Json(payload): Json<SpeechRequest>,
 ) -> Result<Response, AppError> {
@@ -583,40 +486,29 @@ pub async fn speech_to_text(
     Ok(axum::Json(ApiResponse::<serde_json::Value>::ok(data)).into_response())
 }
 
-/// Generic AI proxy: every `/api/ai/{rest}` that has no dedicated handler above
-/// (`knowledge/*`, `language/*`, `learning-path`, `trends`, `pdf-transcript`,
-/// `route/explain`, ...) is forwarded to the ai-service verbatim: method,
-/// query string, the whole header map (minus hop-by-hop headers) and the body.
 pub async fn proxy(
     Path(rest): Path<String>,
     _user: Option<Extension<AuthUser>>,
     req: Request<Body>,
 ) -> Result<Response<Body>, AppError> {
-    // `rest` is everything after `/api/ai/` (e.g. `knowledge/graph`); the
-    // ai-service serves the same paths under `/api/ai/` itself, so the prefix
-    // must be re-added (the old `ai.service.ts` did
-    // `${AI_SERVICE_URL}/api/ai/{*rest}` verbatim).
+
     let mut target = format!(
         "{}/api/ai/{}",
         crate::config::AI_SERVICE_URL.as_str(),
         rest
     );
-    // Keep the path canonical (the ai-service 404s on a trailing slash).
+
     target = target.trim_end_matches('/').to_string();
-    // Forward the whole header set minus hop-by-hop headers — **collect them
-    // before `req.into_body()`, which consumes the request** (the ai-service
-    // / tower compute connection-level headers itself).
+
     let method = req.method().clone();
     let mut forwarded: HeaderMap = HeaderMap::new();
     for (name, value) in req.headers().iter() {
         if !IS_SERVER_ONLY_HEADER.contains(&name.as_str()) {
-            // `name` is an owned `HeaderName` (clone = cheap); it must not be
-            // tied to `req`'s borrow, since we move `req.into_body()` right
-            // after.
+
             forwarded.insert(name.clone(), value.clone());
         }
     }
-    // Byte-exact body: the old backend streamed the raw payload to the ai-service.
+
     let body = to_bytes(req.into_body(), MAX_BODY).await.map_err(AppError::from)?;
     let client = build_client();
     let mut request = client
@@ -634,8 +526,7 @@ pub async fn proxy(
     let (status, response_headers) = (response.status(), response.headers().clone());
     let bytes = response.bytes().await.map_err(AppError::from)?;
     let mut builder = Response::builder().status(status);
-    // `Response::builder().headers()` is not available in axum 0.8 —
-    // set each header individually (the same pattern as `proxy.rs`).
+
     for (name, value) in response_headers.iter() {
         builder = builder.header(name, value);
     }
@@ -644,8 +535,6 @@ pub async fn proxy(
         .expect("build proxy response"))
 }
 
-/// Headers the proxy never forwards (they are connection-level and the next
-/// hop computes them from the forwarded request).
 const IS_SERVER_ONLY_HEADER: &[&str] = &[
     "connection",
     "keep-alive",
@@ -658,8 +547,6 @@ const IS_SERVER_ONLY_HEADER: &[&str] = &[
     "content-length",
 ];
 
-/// The row shape of `chat_histories` (mirrors the old `chat-history.entity`).
-/// `user_id` chỉ dùng cho `sqlx::FromRow` (không đọc trong code).
 #[allow(dead_code)]
 #[derive(Debug, sqlx::FromRow)]
 pub struct ChatHistoryRow {

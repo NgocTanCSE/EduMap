@@ -1,14 +1,3 @@
-//! Admin module — `/api/admin/*`: dashboard stats, user management (list,
-//! detail, status changes, soft-delete/restore), pending content review,
-//! data-quality report, question-gaps report and auto-scheduler health.
-//!
-//! Mirrors `backend/src/modules/admin/admin.controller.ts` +
-//! `admin.service.ts`. Every route requires the `admin`/`moderator` role
-//! (`@Roles(ADMIN, MODERATOR)` in the old backend) — the `AuthLayer` inserts
-//! an `AuthUser` and this module checks the role itself.
-//!
-//! All SQL uses the runtime API (`query!` requires a live DB at compile time).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -19,12 +8,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-/// `GET /api/admin/dashboard` — the summary stats (all counters in one query).
 const DB_SELECT_STATS: &str = r#"
     SELECT (SELECT COUNT(*) FROM users) AS total_users,
            (SELECT COUNT(*) FROM donation_campaigns WHERE status = 'active') AS active_campaigns,
@@ -36,9 +19,6 @@ const DB_SELECT_STATS: &str = r#"
            (SELECT COUNT(*) FROM events WHERE status = 'pending') AS pending_event_approvals
 "#;
 
-/// `SELECT id, email, full_name, role, status, created_at, last_login,
-/// updated_at` from the users table (no filters, no order): used by the user
-/// list and the per-user filters.
 const DB_SELECT_USER: &str = r#"
     SELECT id, email, full_name, role::text AS role, status::text AS status,
            CAST(created_at AS TEXT) AS created_at,
@@ -101,10 +81,6 @@ const DB_INSERT_AUDIT_LOG: &str = r#"
     VALUES ($1::uuid,$2,$3,$4::uuid,$5::jsonb,$6::jsonb)
 "#;
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct AdminUserQuery {
     pub page: Option<i64>,
@@ -129,8 +105,6 @@ pub struct UpdateUserStatusForm {
     pub reason: Option<String>,
 }
 
-/// `PATCH /api/admin/users/{id}` — đổi vai trò (và/hoặc trạng thái) một người
-/// dùng. Hành động nhạy cảm: FE phải confirm trước khi gửi.
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateUserForm {
     pub role: Option<String>,
@@ -147,25 +121,15 @@ pub struct ContentQuery {
     pub r#type: String,
 }
 
-/// `PATCH /api/admin/content/{type}/{id}` — duyệt / từ chối nội dung chờ duyệt.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ContentStatusForm {
     pub status: String,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Escape a fragment of user text so it cannot break the SQL mask (single
-/// quotes double up; the mask is a literal-escaped string, never a bind).
 fn esc_sql(v: &str) -> String {
     v.replace('\'', "''")
 }
 
-/// Filter a users-list query (search / role / status) into an `WHERE ... AND
-/// ...` mask that is appended to `DB_SELECT_USER` — the filters are compiled
-/// into the SQL text (never `.bind()` in a loop).
 fn filter_clause(fields: &AdminUserQuery) -> String {
     let mut masks: Vec<String> = Vec::new();
 
@@ -180,18 +144,10 @@ fn filter_clause(fields: &AdminUserQuery) -> String {
         masks.push(format!("status = '{}'", esc_sql(status)));
     }
 
-    // `DB_SELECT_USER` already restricts to `deleted_at IS NULL`; this clause
-    // is appended after the derived table (`FROM (...) u <here>`), so it must
-    // be a full `WHERE ...` (or empty) — never a bare `AND ...`.
     let clause = masks.join(" AND ");
     if clause.is_empty() { String::new() } else { format!("WHERE {}", clause) }
 }
 
-// ---------------------------------------------------------------------------
-// Admin dashboard
-// ---------------------------------------------------------------------------
-
-/// `GET /api/admin/dashboard` — the admin dashboard statistics.
 pub async fn get_stats(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -217,12 +173,6 @@ pub async fn get_stats(
     })))
 }
 
-// ---------------------------------------------------------------------------
-// User management (list / detail / status / soft-delete / restore)
-// ---------------------------------------------------------------------------
-
-/// `GET /api/admin/users` — the user list with search + role + status filters
-/// and pagination (the old backend's `AdminService.findAllUsers()`).
 pub async fn get_users(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -234,7 +184,6 @@ pub async fn get_users(
     let limit = q.limit.unwrap_or(10).clamp(1, 100);
     let offset = (page - 1) * limit;
 
-    // The user list for the frontend shows active rows only.
     let where_clause = filter_clause(&q);
 
     let list_sql = format!(
@@ -285,7 +234,6 @@ pub async fn get_users(
     }))))
 }
 
-/// `GET /api/admin/users/:id` — the user detail (old backend `findOneUser`).
 pub async fn get_user_by_id(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -316,8 +264,6 @@ pub async fn get_user_by_id(
     }
 }
 
-/// `PUT /api/admin/users/:id/status` — ban / unban a user (`admin`, `moderator`
-/// only, old backend `updateUserStatus`).
 #[axum::debug_handler]
 pub async fn update_user_status(
     State(pool): State<DbPool>,
@@ -353,11 +299,6 @@ pub async fn update_user_status(
     }))))
 }
 
-/// Đọc danh sách vai trò thực tế từ `user_role_enum` trên DB đang chạy.
-///
-/// Production có lúc đã chạy `consolidate_user_roles.sql` (6 vai trò) và có lúc
-/// chưa (12 vai trò), nên không thể hard-code một danh sách — kiểm theo enum thật
-/// để trả 400 rõ ràng thay vì 500 `invalid input value for enum`.
 async fn allowed_roles(pool: &sqlx::PgPool) -> Result<Vec<String>, AppError> {
     let rows = crate::db::query(
         "SELECT e.enumlabel::text AS label FROM pg_enum e \
@@ -373,7 +314,7 @@ async fn allowed_roles(pool: &sqlx::PgPool) -> Result<Vec<String>, AppError> {
         .filter(|label| !label.is_empty())
         .collect::<Vec<_>>();
     if roles.is_empty() {
-        // Không đọc được enum (quyền hạn chế?) → dùng bộ mặc định an toàn.
+
         Ok(vec![
             "student".to_string(),
             "teacher".to_string(),
@@ -389,9 +330,6 @@ async fn allowed_roles(pool: &sqlx::PgPool) -> Result<Vec<String>, AppError> {
     }
 }
 
-/// `GET /api/admin/user-roles` — danh sách vai trò thực tế đang có trong
-/// `user_role_enum`, để trang quản lý người dùng dựng select đúng (production có
-/// thể đã chạy `consolidate_user_roles.sql` — 6 vai trò — hoặc chưa — 12 vai trò).
 pub async fn list_user_roles(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -402,8 +340,6 @@ pub async fn list_user_roles(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "roles": roles }))))
 }
 
-/// `PATCH /api/admin/users/{id}` — đổi vai trò và/hoặc trạng thái người dùng
-/// (admin/moderator). Tập vai trò khớp `user_role_enum` của schema.
 #[axum::debug_handler]
 pub async fn update_user(
     State(pool): State<DbPool>,
@@ -452,7 +388,6 @@ pub async fn update_user(
             .ok_or_else(|| AppError::NotFound("Không tìm thấy người dùng.".to_string()))?,
     };
 
-    // Đổi status (nếu gửi kèm) qua đúng đường ban/unban đã có.
     if let Some(status) = form.status.as_deref().filter(|s| !s.trim().is_empty()) {
         let status = status.trim().to_lowercase();
         if !matches!(status.as_str(), "active" | "inactive" | "banned" | "pending") {
@@ -485,8 +420,6 @@ pub async fn update_user(
     }))))
 }
 
-/// `DELETE /api/admin/users/:id` — soft delete the user (old backend
-/// `softDeleteUser`).
 pub async fn soft_delete_user(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -511,8 +444,6 @@ pub async fn soft_delete_user(
     }))))
 }
 
-/// `POST /api/admin/users/:id/restore` — restore a soft-deleted user (old
-/// backend `restoreUser`).
 pub async fn restore_user(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -537,7 +468,6 @@ pub async fn restore_user(
     }))))
 }
 
-/// Log an admin management action (the old `AuditLogService.log`).
 async fn log_user_action(
     pool: &DbPool,
     user: &AuthUser,
@@ -564,12 +494,6 @@ async fn log_user_action(
     Ok(())
 }
 
-// ---------------------------------------------------------------------------
-// Content review (pending items)
-// ---------------------------------------------------------------------------
-
-/// `GET /api/admin/content/pending?type=` — the pending content list (`event`,
-/// `campaign`, `scholarship`).
 pub async fn get_pending_content(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -640,8 +564,6 @@ pub async fn get_pending_content(
     }))))
 }
 
-/// `PATCH /api/admin/content/{type}/{id}` — duyệt (`active`) hoặc từ chối
-/// (`rejected`) một mục đang chờ duyệt: event | campaign | scholarship.
 pub async fn update_content_status(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -695,12 +617,6 @@ pub async fn update_content_status(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// AI reports (it delegates to the ai-service; the response is passed through)
-// ---------------------------------------------------------------------------
-
-/// `POST /api/admin/data-quality/report` — proxy to the ai-service
-/// `dataQualityReport` (`POST /api/ai/data/quality/report`).
 pub async fn data_quality_report(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -714,8 +630,6 @@ pub async fn data_quality_report(
     Ok(Json(ApiResponse::ok(report)))
 }
 
-/// `GET /api/admin/question-gaps` — proxy to the ai-service
-/// `GET /api/ai/analytics/question-gaps`.
 pub async fn get_question_gaps(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -735,10 +649,6 @@ pub async fn get_question_gaps(
     Ok(Json(ApiResponse::ok(gaps)))
 }
 
-/// \(
-
-/// `GET /api/admin/auto-scheduler/health` — proxy to the ai-service
-/// `GET /api/ai/auto/health`.
 pub async fn get_auto_scheduler_health(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -750,10 +660,6 @@ pub async fn get_auto_scheduler_health(
     Ok(Json(ApiResponse::ok(health)))
 }
 
-/// `POST /api/admin/crawl-map` — the map crawler is still handled by the NestJS
-/// module until the Rust `crawler` module is ported; return a degraded ack so
-/// the Frontend never sees a 502. (`/api/admin/crawl-map` is also a maintenance
-/// endpoint: it runs `crawlerService.crawlNationwide()` on demand.)
 pub async fn crawl_map(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -766,9 +672,6 @@ pub async fn crawl_map(
         "degraded": true,
     }))))
 }
-// ---------------------------------------------------------------------------
-// Analytics (real counts + provenance)
-// ---------------------------------------------------------------------------
 
 const DB_ANALYTICS_CONTENT_COUNTS: &str = r#"
 SELECT
@@ -824,8 +727,6 @@ SELECT role::text AS role, COUNT(*) AS c FROM users
 WHERE deleted_at IS NULL GROUP BY 1 ORDER BY c DESC
 "#;
 
-/// `GET /api/admin/analytics` — thống kê vận hành từ dữ liệu THẬT.
-/// Mỗi nhóm trả kèm provenance: bao nhiêu bản ghi có nguồn / tổng.
 pub async fn get_analytics(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

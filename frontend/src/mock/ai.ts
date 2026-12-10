@@ -1,4 +1,3 @@
-/* Deterministic Vietnamese AI responses for the frontend mock layer (no network calls). */
 import type { MockDb } from './seed';
 import { haversineKm, num } from './core';
 

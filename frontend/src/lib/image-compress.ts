@@ -1,34 +1,12 @@
-/**
- * Nén ảnh **phía trình duyệt** trước khi tải lên.
- *
- * Vì sao cần: ảnh đi qua Vercel BFF (`app/api/storage/upload`) trước khi tới
- * Render, mà Vercel Functions giới hạn body ~4.5 MB. Ảnh chụp từ điện thoại
- * thường 3–12 MB nên nếu không nén ở client, người dùng sẽ nhận 413 dù backend
- * cho phép 10 MB. Nén tại chỗ còn tiết kiệm băng thông và thời gian chờ.
- *
- * Quy tắc (đồng bộ với `backend/src/utils/image_compress.rs`):
- *  - Chỉ xử lý `image/*`; GIF (động) và SVG (vector) giữ nguyên.
- *  - Ảnh nhỏ hơn `minBytes` (mặc định 250 KB) giữ nguyên — nén lại có thể phình ra.
- *  - Resize giữ tỉ lệ, cạnh dài ≤ `maxEdge` (1600 px).
- *  - PNG giữ PNG (giữ alpha/chữ sắc nét); còn lại xuất JPEG.
- *  - Nếu bản nén lớn hơn bản gốc → trả bản gốc.
- *
- * Không bao giờ ném lỗi vì nén: mọi trường hợp không xử lý được đều trả `file`.
- */
-/**
- * Giới hạn body của Vercel Functions là ~4.5 MB, nên đây là mức chặn thực tế
- * (backend cho phép 10 MB nhưng request đã bị Vercel cắt trước khi tới Render).
- * Ảnh được nén phía trình duyệt nên hiếm khi chạm ngưỡng này.
- */
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
-/** Mức chấp nhận ở UI trước khi nén (ảnh điện thoại thường 5–15 MB). */
+
 export const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 
 export interface CompressOptions {
     maxEdge?: number;
     quality?: number;
     minBytes?: number;
-    /** Ngưỡng mục tiêu; nếu vượt, hạ quality thêm (tối đa 3 lần thử). */
+
     targetBytes?: number;
 }
 
@@ -69,7 +47,6 @@ export async function compressImage(
         const ctx = canvas.getContext("2d");
         if (!ctx) return file;
 
-        // JPEG không có alpha → nền trắng thay vì đen.
         const keepPng = file.type === "image/png";
         if (!keepPng) {
             ctx.fillStyle = "#ffffff";
@@ -125,7 +102,7 @@ async function loadBitmap(file: File): Promise<ImageBitmap | HTMLImageElement | 
         try {
             return await createImageBitmap(file);
         } catch {
-            // Rơi về <img> bên dưới (Safari cũ / HEIC không hỗ trợ).
+
         }
     }
     const url = URL.createObjectURL(file);

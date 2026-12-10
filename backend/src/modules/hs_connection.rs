@@ -1,14 +1,3 @@
-//! HS Connection module — `/api/hs-connection/*`: hồ sơ tư vấn tuyển sinh
-//! (`counseling`), đăng ký Campus Tour ảo, câu hỏi tư vấn + trả lời, kết nối
-//! sinh viên và mạng lưới kết nối.
-//!
-//! Mirrors `backend/src/modules/hs-connection/hs-connection.controller.ts` +
-//! `hs-connection.service.ts`. Các endpoint danh sách (counseling/questions)
-//! là public; các handler write tự xác thực (`@UseGuards(JwtAuthGuard)` cũ)
-//! và trả `401` khi JWT thiếu.
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -19,17 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-// --- counseling ------------------------------------------------------------
-
 const DB_SELECT_COUNSELING: &str = r#"
     SELECT id, university_name, program_info, contact_email,
            CAST(admission_criteria AS TEXT) AS admission_criteria,
@@ -37,8 +15,6 @@ const DB_SELECT_COUNSELING: &str = r#"
     FROM university_counseling
     ORDER BY created_at DESC
 "#;
-
-// --- questions -------------------------------------------------------------
 
 const DB_SELECT_QUESTIONS: &str = r#"
     SELECT q.id, q.title, q.content, q.university_target, q.view_count,
@@ -54,9 +30,6 @@ const DB_INSERT_QUESTION: &str = r#"
     RETURNING id, CAST(created_at AS TEXT) AS created_at
 "#;
 
-// --- answers ---------------------------------------------------------------
-
-
 const DB_SELECT_QUESTIONS_COMMENT_BY_UNIVERSITY: &str = r#"
     SELECT q.id, q.title, q.content, q.university_target, q.view_count,
            q.created_at, q.updated_at,
@@ -65,14 +38,11 @@ const DB_SELECT_QUESTIONS_COMMENT_BY_UNIVERSITY: &str = r#"
     LEFT JOIN users u ON u.id::text = q.student_id::text
 "#;
 
-
 const DB_INSERT_ANSWER: &str = r#"
     INSERT INTO hs_answers (question_id, mentor_id, content)
     VALUES ($1::uuid,$2::uuid,$3)
     RETURNING id, CAST(created_at AS TEXT) AS created_at
 "#;
-
-// --- connections -----------------------------------------------------------
 
 const DB_INSERT_CONNECTION: &str = r#"
     INSERT INTO student_connections (requester_id, receiver_id, status)
@@ -118,10 +88,6 @@ const DB_SELECT_USER_BY_ID: &str = r#"
     SELECT id, full_name FROM users WHERE id::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateQuestionForm {
     pub title: String,
@@ -129,7 +95,6 @@ pub struct CreateQuestionForm {
     pub university_target: Option<String>,
 }
 
-/// `POST /api/hs-connection/campus-tour` (old controller: `@Body('university')`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct RegisterCampusTourForm {
     pub university: Option<String>,
@@ -157,10 +122,6 @@ pub struct GetQuestionsQuery {
     pub university: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn counseling_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -186,8 +147,6 @@ fn question_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-
-
 fn connection_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "connection_id": crate::db::text(&row, "connection_id"),
@@ -199,12 +158,6 @@ fn connection_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/hs-connection/counseling` — danh sách hồ sơ tư vấn tuyển sinh
-/// (công khai).
 pub async fn get_counseling(
     State(pool): State<DbPool>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
@@ -218,17 +171,13 @@ pub async fn get_counseling(
     }))))
 }
 
-/// `POST /api/hs-connection/campus-tour` — đăng ký tham quan Campus Tour ảo
-/// (tạo mã tour ngẫu nhiên + ngày hẹn lịch, không lưu DB).
-///
-/// Old backend: `@Post('campus-tour') @Body('university') university: string`.
 pub async fn register_campus_tour(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
     Json(form): Json<RegisterCampusTourForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
-    let _pool = pool; // reserved for the tourId/verification step.
+    let _pool = pool;
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "success": true,
         "message": "Đăng ký tham quan Virtual Campus Tour thành công.",
@@ -241,7 +190,6 @@ pub async fn register_campus_tour(
     }))))
 }
 
-/// `POST /api/hs-connection/questions` — tạo một câu hỏi tư vấn mới.
 pub async fn create_question(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -270,8 +218,6 @@ pub async fn create_question(
     }))))
 }
 
-/// `GET /api/hs-connection/questions` — danh sách câu hỏi (công khai);
-/// `?university=` lọc theo `university_target`.
 pub async fn get_questions(
     State(pool): State<DbPool>,
     Query(q): Query<GetQuestionsQuery>,
@@ -290,7 +236,7 @@ pub async fn get_questions(
         )
     };
 
-    let _ = sql_text; // kept for the eslint-like template guard below.
+    let _ = sql_text;
 
     let rows = crate::db::query(DB_SELECT_QUESTIONS)
         .fetch_all(pool.db())
@@ -314,8 +260,6 @@ pub async fn get_questions(
     }))))
 }
 
-/// `POST /api/hs-connection/questions/:id/answers` — sinh viên trả lời một
-/// câu hỏi tư vấn.
 pub async fn answer_question(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -328,7 +272,6 @@ pub async fn answer_question(
         return Err(AppError::BadRequest("Nội dung trả lời là bắt buộc.".to_string()));
     }
 
-    // Câu hỏi phải tồn tại.
     let question = crate::db::query(r#"SELECT id FROM hs_questions WHERE id::text = $1"#)
         .bind(&form.question_id)
         .fetch_optional(pool.db())
@@ -352,7 +295,6 @@ pub async fn answer_question(
     }))))
 }
 
-/// `POST /api/hs-connection/connect/:userId` — gửi yêu cầu kết nối.
 pub async fn connect(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -401,7 +343,6 @@ pub async fn connect(
     }))))
 }
 
-/// `GET /api/hs-connection/my-network` — mạng lưới kết nối + yêu cầu đang chờ.
 pub async fn get_my_network(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -439,8 +380,6 @@ pub async fn get_my_network(
     }))))
 }
 
-/// `POST /api/hs-connection/network/respond` — chấp nhận/từ chối yêu cầu
-/// kết nối.
 pub async fn respond_to_request(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

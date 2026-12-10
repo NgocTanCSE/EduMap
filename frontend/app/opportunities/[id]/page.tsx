@@ -55,9 +55,7 @@ export default function OpportunityDetailPage({ params }: {
         try {
             setToggling(true);
             const updated = await opportunityService.toggleTeamFinding(oppId);
-            // Response của endpoint này chỉ có `{id, isTeamFindingOpen, message}` —
-            // gán nguyên object vào state làm title/description/category biến mất
-            // và cả trang chi tiết trắng trơn. Giữ dữ liệu cũ, chỉ cập nhật cờ.
+
             const nextOpen = (updated as any)?.is_team_finding_open
                 ?? (updated as any)?.isTeamFindingOpen
                 ?? !opportunity?.is_team_finding_open;
@@ -132,9 +130,7 @@ export default function OpportunityDetailPage({ params }: {
             </div>
 
             <div className="space-y-6">
-                {/* CTA đăng ký: dữ liệu `url` (apply_url) đã có trong API nhưng
-                    trang chi tiết trước đây không hiển thị nên người đọc không có
-                    cách nào đăng ký cơ hội cuộc thi / quỹ tài trợ. */}
+                {}
                 <div className="rounded-xl border border-border bg-card p-5 space-y-3">
                     <h3 className="text-sm font-bold">Tham gia cơ hội này</h3>
                     {opportunity.deadline && (<p className="flex items-center gap-1.5 text-xs text-muted-foreground">

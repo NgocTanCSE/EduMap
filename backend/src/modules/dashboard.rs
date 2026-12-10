@@ -1,10 +1,3 @@
-//! Dashboard module — `/api/dashboard/*`: tổng quan cá nhân, lời khuyên AI mỗi
-//! ngày, lịch sử đăng ký/ứng tuyển và thống kê admin (heatmap giáo dục).
-//!
-//! Mirrors `backend/src/modules/dashboard/dashboard.controller.ts` +
-//! `dashboard.service.ts`. Ba endpoint đầu cần JWT (class-level
-//! `@UseGuards(JwtAuthGuard)`); `stats` dành riêng cho admin/moderator.
-
 use crate::common::auth::{AuthUser, authenticated_user, ensure_admin};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -15,11 +8,6 @@ use axum::extract::{Extension, State};
 use axum::Json;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
-
-/// `GET /api/dashboard/overview` — tất cả trong một lần round-trip.
 const DB_DASHBOARD_OVERVIEW: &str = r#"
 WITH user_base AS (
     SELECT id, full_name, email, avatar_url, role::text AS role FROM users WHERE id::text = $1
@@ -58,7 +46,6 @@ SELECT
     (SELECT json_agg(b) FROM bookings_f b) AS "upcoming_mentoring"
 "#;
 
-/// `GET /api/dashboard/history` — lịch sử ứng tuyển/đăng ký, gom UNION.
 const DB_DASHBOARD_HISTORY: &str = r#"
 SELECT type, title, status, CAST(created_at AS TEXT) AS created_at FROM (
     SELECT 'application' AS type, j.title, a.status::text AS status, a.created_at::text AS created_at
@@ -80,7 +67,6 @@ SELECT type, title, status, CAST(created_at AS TEXT) AS created_at FROM (
 ) t ORDER BY created_at DESC
 "#;
 
-/// `GET /api/dashboard/stats` — thống kê admin.
 const DB_STATS_USERS: &str = r#"SELECT COUNT(*) AS c FROM users"#;
 const DB_STATS_EVENTS: &str = r#"SELECT COUNT(*) AS c FROM user_events"#;
 const DB_STATS_ROLES: &str = r#"SELECT role::text AS role, COUNT(*) AS c FROM users GROUP BY role"#;
@@ -100,10 +86,6 @@ SELECT ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat,
        type_id AS category FROM map_points WHERE location IS NOT NULL LIMIT 500
 "#;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 fn today_midnight() -> String {
     let now = chrono::Utc::now();
     let midnight = now.date_naive().and_hms_opt(0, 0, 0).unwrap()
@@ -112,11 +94,6 @@ fn today_midnight() -> String {
     midnight
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/dashboard/overview` — tổng quan cá nhân hoá cho người dùng.
 pub async fn get_overview(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -144,8 +121,6 @@ pub async fn get_overview(
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `GET /api/dashboard/insight` — lời khuyên AI mỗi ngày (proxy ai-service).
-/// Khi ai-service không phản hồi, trả về mẫu fallback để không 502.
 pub async fn get_daily_insight(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -181,8 +156,6 @@ pub async fn get_daily_insight(
     }
 }
 
-/// `GET /api/dashboard/history` — lịch sử đăng ký/ứng tuyển (jobs, events,
-// intern, scholarship, summer).
 pub async fn get_history(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -207,8 +180,6 @@ pub async fn get_history(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `GET /api/dashboard/stats` — thống kê thời gian thực + tọa độ heatmap
-// giáo dục (chỉ admin/moderator).
 pub async fn get_stats(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

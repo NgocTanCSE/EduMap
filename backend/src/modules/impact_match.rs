@@ -1,24 +1,3 @@
-//! ImpactMatch module — `/api/impact-match/*` (Idea #9): ghép nối `need` ↔
-//! `sponsor` — nhu cầu tài trợ của các trường/địa phương với các nhà tài trợ
-//! có tiềm năng (học bổng, thiết bị, cơ sở hạ tầng, phúc lợi xã hội...).
-//!
-//! Mirrors `backend/src/modules/impact-match/impact-match.controller.ts` +
-//! `impact-match.service.ts` (old NestJS):
-//! - `GET /api/impact-match/needs{,/:id}` — danh sách/chi tiết nhu cầu cần tài trợ
-//! - `POST /api/impact-match/needs` — tạo nhu cầu mới (dưới JWT)
-//! - `GET /api/impact-match/sponsors{,/:id}` — danh sách/chi tiết nhà tài trợ
-//! - `POST /api/impact-match/sponsors` — tạo hồ sơ nhà tài trợ (dưới JWT)
-//! - `POST /api/impact-match/rank` — pre-filter SQLite + AI xếp hạng: các cặp
-//!   được gửi vào `POST /api/ai/impactmatch/rank` của ai-service, rồi trả về
-//!   `{ranked_matches, pre_filter_summary, degraded, reason}` (cùng hình dạng
-//!   như old backend; `degraded=true` khi AI không trả lời được)
-//! - `GET /api/impact-match/rankings/cached` — kết quả auto-scheduler của
-//!   ai-service (`GET /api/ai/auto/impact-match/rankings`, đã tính sẵn, không
-//!   chờ LLM)
-//!
-//! Tất cả SQL dùng runtime API (`sqlx::query!` yêu cầu DB khi compile — bị
-//! cấm). Postgres-only.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -34,16 +13,6 @@ use serde_json::Value;
 use tracing::error;
 use std::collections::HashMap;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
-
-/// `GET /api/impact-match/needs` — bộ lọc danh sách (page/limit).
 #[derive(Debug, Deserialize)]
 pub struct NeedListQuery {
     #[serde(default)]
@@ -56,7 +25,6 @@ pub struct NeedListQuery {
     location: Option<String>,
 }
 
-/// `GET /api/impact-match/sponsors` — bộ lọc danh sách (page/limit).
 #[derive(Debug, Deserialize)]
 pub struct SponsorListQuery {
     #[serde(default)]
@@ -68,7 +36,6 @@ pub struct SponsorListQuery {
     is_verified: Option<String>,
 }
 
-/// `POST /api/impact-match/rank` — những tiêu chí xếp hạng.
 #[derive(Debug, Deserialize)]
 pub struct RankQuery {
     region: Option<String>,
@@ -77,14 +44,11 @@ pub struct RankQuery {
     max_cost: Option<f64>,
 }
 
-/// `GET /api/impact-match/rankings/cached?refresh=` — bộ lọc cache
-/// auto-scheduler.
 #[derive(Debug, Deserialize)]
 pub struct CachedRankQuery {
     refresh: Option<String>,
 }
 
-/// `POST /api/impact-match/needs` (dưới JWT).
 #[derive(Debug, Deserialize)]
 pub struct CreateNeedForm {
     title: String,
@@ -97,15 +61,11 @@ pub struct CreateNeedForm {
     apply_url: Option<String>,
 }
 
-/// `PATCH /api/impact-match/needs/{id}/status` (dưới JWT) — đổi trạng thái
-/// vòng đời của một nhu cầu: `open | matched | funded | closed`.
 #[derive(Debug, Deserialize)]
 pub struct UpdateNeedStatusForm {
     pub status: String,
 }
 
-/// `POST /api/impact-match/sponsors` (dưới JWT).
-/// `status` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct CreateSponsorForm {
@@ -121,11 +81,6 @@ pub struct CreateSponsorForm {
     status: Option<String>,
 }
 
-/// Một cặp ứng viên đã pre-filter (need ↔ sponsor), có điểm tiền lọc.
-/// `need`/`sponsor` là các JSON blob ( Từ `need_to_json` / `sponsor_to_json`);
-/// `tags`/`focus_areas` đã là mảng JSON, không phải text JSONB nữa.
-/// `match_score` dùng cho `CandidatePair` tiền lọc, AI tính lại trong
-/// `_run_impact_match`; code này không đọc lại.
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 struct CandidatePair {
@@ -137,13 +92,6 @@ struct CandidatePair {
     match_score: f64,
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// JSONB `tags`/`focus_areas` về dưới dạng JSON text; parse thành mảng JSON
-/// (`tags: string[]` ở phía frontend) — lại là chuỗi nguyên văn nếu JSONB có
-/// thứ gì đó bất ngờ.
 fn json_tags(raw: Option<String>) -> Value {
     match raw {
         Some(s) if !s.trim().is_empty() => {
@@ -153,8 +101,6 @@ fn json_tags(raw: Option<String>) -> Value {
     }
 }
 
-/// Trước khi binding vào cột JSONB, serialize mảng thành JSON text (Postgres
-/// implicit-cast `text :: jsonb`).
 fn json_tags_text(tags: Option<&Vec<String>>) -> Option<String> {
     match tags {
         Some(tags) => serde_json::to_string(tags).ok(),
@@ -162,7 +108,6 @@ fn json_tags_text(tags: Option<&Vec<String>>) -> Option<String> {
     }
 }
 
-/// Tìm một phần tử của mảng JSON — `true` nếu một trong các phần tử so khớp.
 fn json_array_contains(value: &Value, needle: &str) -> bool {
     match value {
         Value::Array(items) => items.iter().any(|item| item.as_str() == Some(needle)),
@@ -170,24 +115,17 @@ fn json_array_contains(value: &Value, needle: &str) -> bool {
     }
 }
 
-/// Extract a string field from an ai-service `need`/`sponsor` JSON blob.
 fn vtext(v: &Value, key: &str) -> String {
     v.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string()
 }
 
-/// Extract a number field from an ai-service `need`/`sponsor` JSON blob.
 fn vnum(v: &Value, key: &str) -> f64 {
     v.get(key).and_then(|v| v.as_f64()).unwrap_or(0.0)
 }
 
-/// Extract a bool field from an ai-service `need`/`sponsor` JSON blob.
 fn vbool(v: &Value, key: &str) -> bool {
     v.get(key).and_then(|v| v.as_bool()).unwrap_or(false)
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_NEEDS: &str = r#"
     SELECT id, title, description, category, urgency, cost_estimate, location,
@@ -197,7 +135,6 @@ const DB_SELECT_NEEDS: &str = r#"
     WHERE deleted_at IS NULL AND status != 'closed'
 "#;
 
-/// Chỉ `status = 'open'` (giống old `rankMatches` dùng `need.status = :status`).
 const DB_SELECT_NEEDS_OPEN: &str = r#"
     SELECT id, title, description, category, urgency, cost_estimate, location,
             status, tags, apply_url, provenance, created_by,
@@ -236,8 +173,6 @@ const DB_INSERT_NEED: &str = r#"
               CAST(created_at AS TEXT) AS created_at
 "#;
 
-/// Một hàng sponsor (dùng cho `list` + `detail`); chỉ status `active` ở danh
-/// sách, chi tiết thì không lọc status (như `findOne({ where: { id } })` cũ).
 const DB_SELECT_SPONSORS: &str = r#"
     SELECT id, name, description, focus_areas, budget_amount, budget_currency,
            location, status, is_verified, created_by,
@@ -269,12 +204,6 @@ const DB_INSERT_SPONSOR: &str = r#"
               CAST(created_at AS TEXT) AS created_at
 "#;
 
-// ---------------------------------------------------------------------------
-// Filters (text masks + vai trò của bind là limit/offset)
-// ---------------------------------------------------------------------------
-
-/// Các lọc text hỏa thể: `category`, `status`, `urgency` (bằng), `location`
-/// (LIKE). Chỉ `limit`/`offset` là bind — pattern giống `career.rs`.
 fn where_clauses_need(q: &NeedListQuery) -> Vec<String> {
     let mut filters: Vec<String> = Vec::new();
 
@@ -307,14 +236,12 @@ fn where_clauses_need(q: &NeedListQuery) -> Vec<String> {
     filters
 }
 
-/// Các lọc text hỏa thể: `focus_area` (LIKE trên JSON text), `location` (LIKE),
-/// `is_verified`. Chỉ `limit`/`offset` là bind.
 fn where_clauses_sponsor(q: &SponsorListQuery) -> Vec<String> {
     let mut filters: Vec<String> = Vec::new();
 
     if let Some(focus_area) = q.focus_area.as_ref().filter(|v| !v.trim().is_empty()) {
         let fa = format!("%{}%", focus_area.trim().to_lowercase()).replace('\'', "''");
-        // `focus_areas` là JSONB: ép về text tránh `lower(jsonb) is not supported`.
+
         filters.push(format!(
             "LOWER(focus_areas::text) LIKE LOWER('{}')",
             fa
@@ -334,12 +261,6 @@ fn where_clauses_sponsor(q: &SponsorListQuery) -> Vec<String> {
     filters
 }
 
-// ---------------------------------------------------------------------------
-// List
-// ---------------------------------------------------------------------------
-
-/// `GET /api/impact-match/needs` — danh sách nhu cầu (phân trang, lọc theo
-/// category/status/urgency/location). Public (like old `@Get('needs')`).
 pub async fn get_needs(
     State(pool): State<DbPool>,
     Query(q): Query<NeedListQuery>,
@@ -354,8 +275,6 @@ pub async fn get_needs(
         format!(" AND ({})", where_clause.join(" AND "))
     };
 
-    // `COUNT(*)` trên cùng điều kiện (lọc text = literal text, bind duy nhất
-    // `limit`/`offset`).
     let count_sql = format!("{}{}", DB_COUNT_NEEDS, where_clause);
     let total: i64 = crate::db::query(&count_sql)
         .fetch_one(pool.db())
@@ -383,7 +302,6 @@ pub async fn get_needs(
     }))))
 }
 
-/// `GET /api/impact-match/needs/:id` — chi tiết một nhu cầu (404 khi có).
 pub async fn get_need_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -399,8 +317,6 @@ pub async fn get_need_by_id(
     }
 }
 
-/// `POST /api/impact-match/needs` — tạo nhu cầu mới (dưới JWT, kiểm bằng
-/// `authenticated_user`).
 pub async fn create_need(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -434,7 +350,6 @@ pub async fn create_need(
     }))))
 }
 
-/// `DELETE /api/impact-match/needs/{id}` — xoá mềm nhu cầu. Người tạo hoặc staff.
 pub async fn delete_need(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -471,13 +386,6 @@ pub async fn delete_need(
     }))))
 }
 
-/// `PATCH /api/impact-match/needs/{id}/status` — đổi trạng thái vòng đời của
-/// nhu cầu (`open | matched | funded | closed`). Chỉ người tạo hoặc staff.
-///
-/// Vòng đời: `open` (đang tìm nhà tài trợ) → `matched` (đã ghép, đang đàm
-/// phán) → `funded` (đã được tài trợ) → `closed` (đóng hồ sơ). `closed` không
-/// phải xoá — dòng vẫn còn cho lịch sử nhưng bị ẩn khỏi danh sách mặc định
-/// (`DB_SELECT_NEEDS` lọc `status != 'closed'`).
 pub async fn update_need_status(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -526,7 +434,6 @@ pub async fn update_need_status(
     }))))
 }
 
-/// `GET /api/impact-match/sponsors` — danh sách nhà tài trợ (phân trang, lọc/// theo focus_area/location/is_verified). Public (like old `@Get('sponsors')`).
 pub async fn get_sponsors(
     State(pool): State<DbPool>,
     Query(q): Query<SponsorListQuery>,
@@ -568,7 +475,6 @@ pub async fn get_sponsors(
     }))))
 }
 
-/// `GET /api/impact-match/sponsors/:id` — chi tiết một nhà tài trợ (404 khi có).
 pub async fn get_sponsor_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -584,7 +490,6 @@ pub async fn get_sponsor_by_id(
     }
 }
 
-/// `POST /api/impact-match/sponsors` — tạo hồ sơ nhà tài trợ (dưới JWT).
 pub async fn create_sponsor(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -618,10 +523,6 @@ pub async fn create_sponsor(
         "sponsor": sponsor_to_json(&inserted),
     }))))
 }
-
-// ---------------------------------------------------------------------------
-// Item mappers
-// ---------------------------------------------------------------------------
 
 fn need_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
@@ -657,24 +558,6 @@ fn sponsor_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Ranking (pre-filter + ai-service)
-// ---------------------------------------------------------------------------
-
-/// Pre-filter và xếp hạng các cặp nhu cầu ↔ nhà tài trợ (giống old
-/// `impact-match.service.ts` `rankMatches()`):
-///
-/// 1. Lấy `needs` (status open, chưa xóa) + `sponsors` (status active) từ
-///    SQLite, lọc loại:
-///    - `budget_amount >= cost_estimate`
-///    - `region` (LIKE location của nhu cầu — `region` tương ứng `location`)
-///    - `category` (bằng, case-insensitive)
-///    - `max_cost`
-/// 2. Candidate pairs (tối đa 15) gửi vào ai-service `POST
-///    /api/ai/impactmatch/rank` — LLM xếp hạng 0-100.
-/// 3. Trả về `{ranked_matches, pre_filter_summary, degraded, reason}`; khi
-///    ai-service trả lời được (`degraded=true`) — endpoint không bao giờ
-///    502.
 pub async fn rank(
     State(pool): State<DbPool>,
     Json(q): Json<RankQuery>,
@@ -684,7 +567,6 @@ pub async fn rank(
     let max_results = q.max_results.unwrap_or(15).clamp(1, 15);
     let max_cost = q.max_cost;
 
-    // A `max_cost` → fetch up to 200 (like old `rankMatches`), otherwise 50.
     let fetch_limit: i64 = match max_cost {
         Some(c) if c > 0.0 => 200,
         _ => 50,
@@ -707,8 +589,6 @@ pub async fn rank(
     let needs: Vec<Value> = need_rows.iter().map(need_to_json).collect();
     let sponsors: Vec<Value> = sponsor_rows.iter().map(sponsor_to_json).collect();
 
-    // Pre-filter (sống theo opcode cũ): budget >= cost, region, category,
-    // max_cost. Tính điểm tiền lọc (giống ai-service `_run_impact_match`).
     let mut pairs: Vec<CandidatePair> = Vec::new();
     for need in &needs {
         let need_id = vtext(need, "id");
@@ -740,17 +620,14 @@ pub async fn rank(
             let sponsor_id = vtext(sponsor, "id");
             let spon_loc = vtext(sponsor, "location").to_lowercase();
 
-            // category affiliation: `category` hoặc bất kỳ `tag` nào của
-            // nhu cầu nằm trong `focus_areas` của sponsor.
             let mut category_match = false;
             if !need_cat.is_empty() {
-                // `focus_areas` của `sponsor` là blob JSON (mảng) từ
-                // `sponsor_to_json` — không parse lại từ text JSONB.
+
                 let focus_areas = sponsor.get("focus_areas").cloned().unwrap_or(Value::Array(vec![]));
                 if json_array_contains(&focus_areas, &need_cat) {
                     category_match = true;
                 } else {
-                    // `tags` của `need` cũng là blob JSON (mảng) hiện có.
+
                     let need_tags = need.get("tags").cloned().unwrap_or(Value::Array(vec![]));
                     if let Some(ts) = need_tags.as_array() {
                         for t in ts {
@@ -763,8 +640,6 @@ pub async fn rank(
                 }
             }
 
-            // Điểm tiền lọc (giống ai-service `_run_impact_match`):
-            // proximity + budget_fit + category_score + urgency + verified.
             let proximity = if !need_loc.is_empty()
                 && !spon_loc.is_empty()
                 && (need_loc.contains(&spon_loc) || spon_loc.contains(&need_loc))
@@ -806,12 +681,10 @@ pub async fn rank(
     let total_sponsors = sponsors.len();
     let pre_filtered_pairs = pairs.len();
 
-    // Cắt hết (hoặc ít hơn) `max_results` cặp gửi vào LLM.
     let cap = (max_results as usize).min(pairs.len());
     let limited_pairs = &pairs[..cap];
     let max_pairs = limited_pairs.len();
 
-    // Khi không có cặp nào phù hợp (hoặc đứt thao tác), trả kết quả rỗng.
     if limited_pairs.is_empty() {
         return Ok(Json(ApiResponse::ok(serde_json::json!({
             "ranked_matches": Vec::<Value>::new(),
@@ -825,8 +698,6 @@ pub async fn rank(
         }))))
     }
 
-    // Gửi những cặp pre-filter lọc vào ai-service `POST
-    // /api/ai/impactmatch/rank` (dạng – cặp nhu cầu ↔ nhà tài trợ + vùng/lọc).
     let pairs_json: Vec<Value> = limited_pairs
         .iter()
         .map(|p| serde_json::json!({
@@ -848,9 +719,7 @@ pub async fn rank(
     let ai_result = match proxy_to_ai_service("/api/ai/impactmatch/rank", payload).await {
         Ok(v) => v,
         Err(e) => {
-            // Trả về kết quả dự phòng (degraded): `degraded=true` +
-            // `pre_filter_summary` + `ranked_matches=[]` — liên tục trả kết
-            // quả, không bao giờ 503 (`ranked_matches` rỗng).
+
             error!("impact-match rank ai-service failed: {}", e);
             serde_json::json!({
                 "ranked_matches": Vec::<Value>::new(),
@@ -866,8 +735,6 @@ pub async fn rank(
         }
     };
 
-    // Map các cặp LLM → hình dạng old backend: `ranked_matches` +
-    // `need`/`sponsor` chi tiết (từ các cặp pre-filter đã giữ).
     let mut ranked: Vec<Value> = Vec::new();
     let mut need_map: HashMap<String, &CandidatePair> = HashMap::new();
     for p in &pairs {
@@ -913,8 +780,6 @@ pub async fn rank(
     }))))
 }
 
-/// `GET /api/impact-match/rankings/cached` — kết quả đã tính sẵn bởi
-/// auto-scheduler của ai-service (không chờ LLM, công khai).
 pub async fn get_cached_rankings(
     State(_pool): State<DbPool>,
     Query(q): Query<CachedRankQuery>,

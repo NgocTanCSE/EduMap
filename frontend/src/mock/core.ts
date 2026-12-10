@@ -1,4 +1,3 @@
-/* Frontend mock layer — shared types, helpers and the in-browser persistence store. */
 import { createSeed, type MockDb } from './seed';
 
 export interface MockUser {
@@ -236,7 +235,7 @@ export function persistDb(immediate = false): void {
         try {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryDb));
         } catch {
-            /* storage full — mock keeps working in memory */
+
         }
         return;
     }
@@ -253,7 +252,7 @@ export function resetDb(): void {
         try {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(memoryDb));
         } catch {
-            /* ignore quota errors */
+
         }
     }
 }

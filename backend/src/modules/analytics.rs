@@ -1,10 +1,3 @@
-//! Analytics module — `/api/analytics/*`: ghi nhận sự kiện (`user_events`),
-//! thống kê toàn hệ thống và thống kê giáo dục (`education_stats`).
-//!
-//! Mirrors `backend/src/modules/analytics/analytics.controller.ts` +
-//! `analytics.service.ts`. Mọi endpoint đều công khai (old backend `@Public()`
-//! trên `track`; các endpoint đọc không có guard) — thêm vào `PUBLIC_PATHS`.
-
 use crate::common::auth::{optional_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -15,32 +8,20 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
-
-/// `POST /api/analytics/track` — body.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TrackEventBody {
     pub event_type: String,
     pub metadata: Option<Value>,
 }
 
-/// `GET /api/analytics/stats` — không tham số (giữ signature đồng nhất).
 #[derive(Debug, Clone, Deserialize)]
 pub struct StatsQuery {}
 
-/// `GET /api/analytics/education` — lọc theo năm và vùng (các filter được
-// ghép vào văn bản SQL, giống pattern `career::get_jobs`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct EducationStatsQuery {
     pub year: Option<i64>,
     pub region: Option<String>,
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_INSERT_EVENT: &str = r#"
 INSERT INTO user_events (user_id, event_type, metadata, created_at)
@@ -55,7 +36,6 @@ SELECT
     (SELECT COUNT(*) FROM learning_materials) AS total_materials
 "#;
 
-/// `education_stats` — `id` là SERIAL (i64), các cột thời gian đọc dưới TEXT.
 const DB_EDUCATION_STATS: &str = r#"
 SELECT id, region, province, district, metric_type, metric_value, year, source,
        CAST(created_at AS TEXT) AS created_at
@@ -64,21 +44,10 @@ WHERE TRUE
 ORDER BY year DESC, region, metric_type
 "#;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-
 fn sql_text(value: &str) -> String {
     value.replace('\'', "''")
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/analytics/track` — ghi nhận một sự kiện người dùng.
-/// Công khai; `user_id` lấy từ JWT (nếu có) hoặc từ `metadata.userId`.
 pub async fn track_event(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -113,9 +82,6 @@ pub async fn track_event(
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `GET /api/analytics/stats` — thống kê toàn hệ thống (người dùng, địa điểm,
-// tài liệu). Old backend cache 300s các bảng này; gọi trực tiếp vì dữ liệu
-// không phải điểm nóng và không dùng RLM.
 pub async fn get_stats(
     State(pool): State<DbPool>,
     _query: Query<StatsQuery>,
@@ -134,7 +100,6 @@ pub async fn get_stats(
     Ok(Json(ApiResponse::ok(result)))
 }
 
-/// `GET /api/analytics/education?year=&region=` — thống kê giáo dục theo vùng/năm.
 pub async fn get_education_stats(
     State(pool): State<DbPool>,
     Query(q): Query<EducationStatsQuery>,

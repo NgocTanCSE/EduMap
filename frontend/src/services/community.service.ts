@@ -58,8 +58,7 @@ class CommunityService {
             const data = await response.json();
             if (!response.ok)
                 throw new Error(data.message || 'Đăng bài thất bại');
-            // Backend trả nội dung bài trong `data` (envelope) → unwrap để trang
-            // nhận thẳng object bài viết, không phải `{success,data,...}`.
+
             return unwrapApiResponse<any>(data);
         }
         catch (error) {
@@ -132,7 +131,7 @@ class CommunityService {
             const data = await response.json();
             if (!response.ok)
                 throw new Error(data.message || 'Bình luận thất bại');
-            // Backend trả comment trong envelope → unwrap để trang nhận thẳng comment.
+
             return unwrapApiResponse<any>(data);
         }
         catch (error) {

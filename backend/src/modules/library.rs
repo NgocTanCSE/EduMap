@@ -1,20 +1,3 @@
-//! Library module — `/api/library/*`: tài liệu học tập (resources), tìm kiếm,
-//! tóm tắt AI và tạo tài liệu mới.
-//!
-//! Mirrors `backend/src/modules/library/library.controller.ts` +
-//! `library.service.ts`:
-//! - `GET /library/resources` — phân trang (`page`/`limit`), ẩn mục hủy
-//!   (deleted_at IS NULL).
-//! - `GET /library/search` — `?q=&category=&type=&page=&limit=`.
-//! - `GET /library/resources/:id` — chi tiết.
-//! - `GET /library/resources/:id/summary` — proxy tóm tắt AI
-//!   (`POST /api/ai/library/summarize` của ai-service).
-//! - `POST /library/resources` — JWT, tạo tài liệu + chínhpcf đưa vào vector
-//!   store.
-//!
-//! Tất cả SQL dùng runtime API (`query!` yêu cầu DB khi compile — bị cấm).
-//! Postgres/PostGIS only.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -25,10 +8,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Request / response shapes
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ResourceListQuery {
@@ -47,7 +26,6 @@ pub struct ResourceSearchQuery {
     pub resource_type: Option<String>,
 }
 
-/// `author` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateResourceForm {
@@ -62,10 +40,6 @@ pub struct CreateResourceForm {
     pub thumbnail_url: Option<String>,
     pub tags: Option<String>,
 }
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_RESOURCES: &str = r#"
     SELECT id::text AS id, title, description, type, subject, grade,
@@ -125,10 +99,6 @@ const DB_INSERT_RESOURCE: &str = r#"
               CAST(updated_at AS TEXT) AS updated_at
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn resource_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -151,18 +121,6 @@ fn resource_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-
-
-// ---------------------------------------------------------------------------
-// Guards
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/library/resources` — tài liệu đang có, phân trang.
 pub async fn get_resources(
     State(pool): State<DbPool>,
     Query(q): Query<ResourceListQuery>,
@@ -195,14 +153,13 @@ pub async fn get_resources(
     }))))
 }
 
-/// `GET /api/library/search` — tìm theo nội dung + loại + môn.
 pub async fn search_resources(
     State(pool): State<DbPool>,
     Query(q): Query<ResourceSearchQuery>,
     user: Option<Extension<AuthUser>>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let viewer = user.map(|Extension(u)| u);
-    // `category` cũ trả về `subject`: cả 2 tham số được chấp nhận.
+
     let subject = q.subject.or(q.category);
     let query = q.q;
     let page = q.page.unwrap_or_else(|| "1".to_string()).parse::<i64>().unwrap_or(1).max(1);
@@ -225,8 +182,7 @@ pub async fn search_resources(
         let ty = ty.replace('\'', "''");
         clauses.push(format!("type = '{}'", ty));
     }
-    // Tài liệu mới tạo ở `status='draft'`: chỉ tác giả và staff thấy được.
-    // Khách/tác giả khác chỉ thấy `published`/`active`.
+
     let is_staff = viewer.as_ref().map_or(false, |u| {
         matches!(u.role.as_str(), "admin" | "moderator")
     });
@@ -274,7 +230,6 @@ pub async fn search_resources(
     }))))
 }
 
-/// `GET /api/library/resources/:id` — chi tiết tài liệu.
 pub async fn get_resource_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -295,8 +250,6 @@ pub async fn get_resource_by_id(
     }
 }
 
-/// `GET /api/library/resources/:id/summary` — tóm tắt tài liệu qua AI (proxy
-/// `POST /api/ai/library/summarize` của ai-service).
 pub async fn summarize_resource(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -334,8 +287,6 @@ pub async fn summarize_resource(
     }))))
 }
 
-/// `POST /api/library/resources` — tạo tài liệu học tập (JWT) + đẩy vào vector
-/// store qua ai-service.
 pub async fn create_resource(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -349,9 +300,6 @@ pub async fn create_resource(
         ));
     }
 
-    // Production: `learning_materials.type` và `subject` là NOT NULL không có
-    // DEFAULT, nên phải gửi giá trị thay vì NULL (trước đây tạo tài liệu chỉ có
-    // tiêu đề → 500 `null value in column "subject"`).
     let resource_type = form
         .resource_type
         .as_deref()
@@ -376,10 +324,6 @@ pub async fn create_resource(
             .collect(),
     };
 
-    // `learning_materials.tags` is `JSONB` in `schema.sql` but `TEXT[]` on the
-    // live Supabase instance (schema drift, AGENTS §40.20). Bind the tags as a
-    // JSON string in both cases and let SQL adapt (`::jsonb` vs
-    // `ARRAY(jsonb_array_elements_text(...))`), keeping one bind chain.
     let tags_is_array = crate::db::udt(pool.db(), "learning_materials", "tags")
         .await
         .map(|u| u == "_text")
@@ -410,8 +354,6 @@ pub async fn create_resource(
         .await
         .map_err(AppError::from)?;
 
-    // Đưa tài liệu mới vào vector store (tương đương
-    // `aiService.embedDocument` — lỗi chỉ được ghi log, không chặn việc tạo).
     let doc_text = format!("Tai lieu hoc tap: {}. The loai: {}. Mon: {}. Tom tat: {}.",
         form.title,
         form.resource_type.as_deref().unwrap_or(""),
@@ -433,7 +375,6 @@ pub async fn create_resource(
     }))))
 }
 
-/// `DELETE /api/library/resources/{id}` — xoá mềm tài liệu. Tác giả hoặc staff.
 pub async fn delete_resource(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

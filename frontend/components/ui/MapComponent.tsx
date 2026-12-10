@@ -42,7 +42,7 @@ const getIconForCategory = (categoryName: string) => {
     const cached = _divIconCache.get(key);
     if (cached)
         return cached;
-    // Một nguồn duy nhất: components/map/pin-themes.ts (§44).
+
     const theme = getPinTheme(cat);
     const RawIcon = theme.icon || MapPinIcon;
     const color = theme.color || 'text-muted-foreground';
@@ -58,7 +58,7 @@ const getIconForCategory = (categoryName: string) => {
     _divIconCache.set(key, icon);
     return icon;
 };
-// Lấy đúng icon/màu từ pin-themes (§44) để popup khớp với marker.
+
 const facilityIcons: Record<string, React.ComponentType<{ className?: string }>> =
     Object.fromEntries(
         Object.entries(PIN_THEMES).map(([key, theme]) => [key, theme.icon]),
@@ -114,21 +114,7 @@ function DestinationMarker({ position }: {
     }, [map, position]);
     return null;
 }
-/**
- * Trước đây cứ chọn một ghim là `flyTo(..., 16)` — bản đồ nhảy zoom 16 mỗi lần
- * bấm, rất khó chịu khi đang xem tổng quan. Click chỉ nên mở popup tại chỗ.
- * Chỉ **pan** khi điểm đang nằm ngoài khung nhìn hiện tại (popup sẽ mở ngoài
- * màn hình), và giữ nguyên mức zoom người dùng đang xem.
- */
-/**
- * "Gần đây" của một ghim — tính **tại chỗ** từ danh sách điểm đang vẽ.
- *
- * Trước đây popup nhận `showNearby={p.id === selectedPoint?.id}` và
- * `nearbyPoints` từ page. Popup mở ngay khi bấm ghim còn `selectedPoint` chỉ
- * cập nhật ở render sau, nên `showNearby` luôn `false` và khối tiện ích biến mất
- * khỏi popup (ảnh chủ repo 2026-12-09). Tính trực tiếp ở đây thì không phụ thuộc
- * thứ tự state: mọi popup đều có danh sách gần nó.
- */
+
 function nearestTo(center: any, all: any[], iconFor: (c?: string) => React.ComponentType<{ className?: string }>, limit = 4): NearbyFacility[] {
     const lat = Number(center?.lat);
     const lng = Number(center?.lng);
@@ -169,7 +155,7 @@ function MapController({ selectedPoint }: {
         if (!Number.isFinite(lat) || !Number.isFinite(lng))
             return;
         const point = L.latLng(lat, lng);
-        // `padding` chừa chỗ cho panel Map Hub bên phải.
+
         if (map.getBounds().pad(-0.12).contains(point))
             return;
         (map as any).__edumapProgrammaticFly = true;
@@ -251,8 +237,7 @@ function FocusHandler({ target }: {
         if (key === lastFocusRef.current)
             return;
         lastFocusRef.current = key;
-        // Focus do tool/URL yêu cầu (không phải click ghim) — chỉ phóng tới 15 nếu
-        // người dùng đang xem xa hơn, không bao giờ zoom ra.
+
         const targetZoom = Math.min(16, Math.max(map.getZoom(), 15));
         map.flyTo([lat, lng], targetZoom, { duration: 0.6 });
     }, [target, map]);
@@ -290,13 +275,6 @@ function MapClickHandler({ onClick }: {
     return null;
 }
 
-/**
- * Vẽ ranh giới "Thành phố Đồng Nai" đậm, các tỉnh lân cận mờ + nhãn tên tỉnh.
- *
- * Mục đích: người dùng thấy ngay đâu là Đồng Nai và khu vực xung quanh, thay vì
- * một mặt phẳng các ghim lẫn lộn giữa nhiều tỉnh. Hai lớp nằm dưới ghim (pane
- * `overlayPane` mặc định của GeoJSON luôn thấp hơn marker).
- */
 function DongNaiBoundaryLayer() {
     const [focus, setFocus] = useState<any>(null);
     const [neighbors, setNeighbors] = useState<any>(null);
@@ -386,9 +364,9 @@ interface InteractiveMapProps {
         lat: number;
         lng: number;
     } | null;
-    /** Vẽ ranh giới Đồng Nai + tỉnh lân cận (mặc định bật). */
+
     showDongNaiBoundary?: boolean;
-    /** Khoá bản đồ trong vùng Đồng Nai (mặc định bật). */
+
     lockToDongNai?: boolean;
 }
 export default function InteractiveMap({ points = [], selectedPoint = null, onSelectPoint = () => { }, onMapClick = () => { }, showHeatmap = false, onBoundsChange, apiBaseUrl = '/api', nearbyPoints = [], featuredPins = [], onFeaturedPinClick, overlay = null, activeToolId = null, visiblePinCategories, hiddenPinCategories: hiddenPinCategoriesProp = null, menuSlot = null, menuTab = null, onDirectionsOpen, directionsTarget = null, focusTarget = null, showDongNaiBoundary = true, lockToDongNai = true, }: InteractiveMapProps) {
@@ -406,8 +384,7 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
     } | null>(null);
     const [routeGeometry, setRouteGeometry] = useState<any>(null);
     const [routeInfo, setRouteInfo] = useState<{
-        // `undefined` khi router không trả (fallback thiếu số liệu) — panel ẩn
-        // dòng tương ứng thay vì in "NaN".
+
         duration?: number;
         distance?: number;
         segments?: Array<{
@@ -576,10 +553,7 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
             const payload = (data?.data ?? data) as any;
             if (payload.routes?.length > 0) {
                 const bestRoute = payload.routes[0];
-                // Chấp nhận cả 2 shape: OSRM (`distance` mét + `duration` giây) và
-                // fallback haversine cũ (`distance_km`). Trước đây chỉ đọc
-                // `distance`/`duration` nên nhánh fallback cho ra `undefined` →
-                // "NaN km", "NaN NaN phút".
+
                 const km = Number(bestRoute.distance_km);
                 const meters = Number(bestRoute.distance);
                 const secs = Number(bestRoute.duration);
@@ -588,7 +562,7 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
                     : Number.isFinite(km)
                         ? km * 1000
                         : undefined;
-                // Không có `duration` (fallback) → ước tính 30 km/h, đánh dấu ước tính.
+
                 const duration = Number.isFinite(secs)
                     ? secs
                     : distance !== undefined
@@ -891,7 +865,7 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
     const standaloneMode = !menuSlot && menuTab === null;
     const routingPanel = (<RoutingPanel embedded={!!menuSlot} onGetRoute={fetchRoute} onGetSafeRoute={fetchSafeRoute} onSelectSafeRoute={handleSelectSafeRoute} onClearRoute={() => { clearRoute(); setSelectedSafeRoute(null); }} routeInfo={routeInfo} safeRoutes={safeRoutes} routeExplanation={routeExplanation} isLoading={isLoadingRoute} isSafeRouteLoading={isSafeRouteLoading} origin={origin} destination={destination} onSetOrigin={setOriginPoint} onSetDestination={setDestinationPoint} onSwap={swapLocations} onSaveRoute={saveCurrentRoute} savedRoutes={savedRoutes} onLoadRoute={loadRoute} onDeleteRoute={deleteSavedRoute} onSelectOnMap={(mode) => setRoutingMode(mode)}/>);
     return (<div className="w-full h-full relative">
-      
+
       {menuSlot && routingVisible ? createPortal(routingPanel, menuSlot) : null}
       {standaloneMode && routingVisible ? routingPanel : null}
       {standaloneMode && !routingVisible ? (<button onClick={() => startRouting('setting_origin')} className="fixed top-4 right-4 z-nav bg-primary text-primary-foreground px-4 py-2 rounded-lg shadow-lg hover:bg-primary/80 transition-colors flex items-center gap-2">
@@ -899,7 +873,6 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
           Chỉ đường
         </button>) : null}
 
-      
       <MapContainer center={defaultCenter} zoom={DONG_NAI_DEFAULT_ZOOM} maxBounds={lockToDongNai ? DONG_NAI_MAX_BOUNDS : undefined} maxBoundsViscosity={lockToDongNai ? 0.85 : 0} minZoom={lockToDongNai ? 9 : 3} zoomControl={false} style={{ height: '100%', width: '100%' }} className="z-base">
         <TileLayer url={getTileUrl()} attribution={getTileAttribution()} subdomains={MAP_TILE_SUBDOMAINS} />
 

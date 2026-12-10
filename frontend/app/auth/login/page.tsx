@@ -11,8 +11,7 @@ function GoogleLoginContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const rawRedirect = searchParams.get('redirect') || '/map';
-    // Chặn open-redirect: chỉ nhận đường dẫn nội bộ (bắt đầu bằng "/" nhưng không
-    // phải "//" hay "/\\"), nếu không rơi về /map.
+
     const redirectUrl = /^\/(?![/\\])/.test(rawRedirect) ? rawRedirect : '/map';
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
@@ -212,8 +211,7 @@ function GoogleLoginContent() {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
               Đăng nhập EduMap
             </h1>
-            {/* Trang đăng ký chuyển sang đây với ?registered=1 nhưng trang này chưa
-                từng đọc → người dùng không thấy xác nhận nào. */}
+            {}
             {searchParams.get('registered') === '1' && (<p role="status" className="mx-auto mb-2 max-w-md rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-foreground/80">
                 Đăng ký thành công. Hãy đăng nhập bằng email và mật khẩu vừa tạo.
               </p>)}
@@ -270,7 +268,6 @@ function GoogleLoginContent() {
 
           <div className="space-y-4">
 
-
             {!googleReady && (<p className="text-center text-xs text-muted-foreground">
                 {errorMessage ? 'Google chưa sẵn sàng.' : 'Đang tải nút đăng nhập Google…'}
               </p>)}
@@ -289,7 +286,6 @@ function GoogleLoginContent() {
                 trên host và Authorized JavaScript origins trong Google Cloud Console.
               </div>)}
 
-            
             <div ref={googleButtonRef} id="google-signin-button" className="w-full min-h-[44px] flex items-center justify-center"/>
 
             {isEmbedded && (<div className="rounded-xl border border-warning/30 bg-warning/10 p-4">
@@ -307,9 +303,7 @@ function GoogleLoginContent() {
                 </button>
               </div>)}
 
-            {/* Nút dev chỉ hiện khi cờ công khai bật (NEXT_PUBLIC_ENABLE_DEV_LOGIN).
-                Trước đây luôn render → trên host bật dev-login, bất kỳ khách nào
-                cũng đăng nhập được vào tài khoản dev (§32.1 #2). */}
+            {}
             {process.env.NEXT_PUBLIC_ENABLE_DEV_LOGIN === 'true' && (<div className="border-t border-border pt-4 mt-2">
               <button type="button" onClick={handleDevLogin} disabled={loading} className="w-full flex items-center justify-center gap-2 border border-border bg-card hover:bg-muted text-foreground font-semibold py-3 px-4 rounded-xl text-sm transition-all active:scale-[0.98] disabled:opacity-50">
                 {loading ? (<Loader2 className="w-4 h-4 animate-spin"/>) : (<ArrowRight className="w-4 h-4"/>)}

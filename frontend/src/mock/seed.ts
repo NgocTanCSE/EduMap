@@ -1,4 +1,3 @@
-/* Seed data for the frontend mock layer — realistic Vietnamese education content. */
 export interface MockDb {
     version: number;
     generated_at: string;

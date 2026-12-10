@@ -1,10 +1,3 @@
-//! Notifications module — `/api/notifications/*`: thông báo của người dùng
-//! (tạo, danh sách, chi tiết theo id/người dùng, đánh dấu đã đọc).
-//!
-//! Mirrors `backend/src/modules/notifications/notifications.controller.ts` +
-//! `notifications.service.ts`. Các endpoint cần JWT (`@UseGuards(JwtAuthGuard)`
-//! ở old backend = `AuthLayer` của Rust backend).
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::notifications::hub;
@@ -18,16 +11,6 @@ use futures::Stream;
 use serde::Deserialize;
 use serde_json::Value;
 use std::convert::Infallible;
-
-
-// ---------------------------------------------------------------------------
-// Auth helpers (auth layer + admin role)
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_NOTIFICATION: &str = r#"
     SELECT id, user_id, title, body, channel, is_read,
@@ -60,10 +43,6 @@ const DB_INSERT_NOTIFICATION: &str = r#"
               CAST(read_at AS TEXT) AS read_at
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders (hơi giống `toView()` của old service)
-// ---------------------------------------------------------------------------
-
 fn notification_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -77,10 +56,6 @@ fn notification_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct SendNotificationRequest {
     pub user_id: String,
@@ -89,13 +64,6 @@ pub struct SendNotificationRequest {
     pub kind: String,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `POST /api/notifications/send` — tạo một thông báo (email/in-app/push).
-/// (`sync` fire-and-forget vào ai-service `POST /api/ai/...` không port; ở
-/// đây tạo trực tiếp vào bảng `notifications`.)
 pub async fn send_notification(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -111,8 +79,6 @@ pub async fn send_notification(
         kind
     };
 
-    // `message` fills both `title` + `body` (the old backend kept a single
-    // `message` field for the notification text).
     let row = crate::db::query(DB_INSERT_NOTIFICATION)
         .bind(&body.user_id)
         .bind(&body.message)
@@ -122,7 +88,6 @@ pub async fn send_notification(
         .await
         .map_err(AppError::from)?;
 
-    // Broadcast the new row through the hub (the SSE subscribers of that user).
     let payload = crate::common::notifications::Notification {
         id: crate::db::text(&row, "id"),
         user_id: crate::db::text(&row, "user_id"),
@@ -137,13 +102,6 @@ pub async fn send_notification(
     Ok(Json(ApiResponse::ok(notification_to_json(&row))))
 }
 
-/// `GET /api/notifications/subscribe` — server-sent events stream for the logged
-/// in user: every newly created notification (the `send` endpoint above, or any
-/// module calling `hub().notify_user()`) is pushed as a JSON event into the
-/// stream of that user's windows.
-///
-/// The hub is registered in `main.rs`; dead streams are dropped by the broadcast
-/// itself, so the hub never grows.
 pub async fn subscribe_sse(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -151,9 +109,6 @@ pub async fn subscribe_sse(
     crate::common::notifications::subscribe_sse(State(pool), user).await
 }
 
-/// `GET /api/notifications` — danh sách thông báo của người gọi + số lượng
-/// chưa đọc (đồng nhất với `PersonalNotifications` — `data.notifications` +
-/// `data.unread_count`).
 pub async fn get_my_notifications(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -176,8 +131,6 @@ pub async fn get_my_notifications(
     }))))
 }
 
-/// `GET /api/notifications/{userId}` — thông báo của một người dùng khác
-/// (master/admin).
 pub async fn get_notifications_for_user(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -185,7 +138,6 @@ pub async fn get_notifications_for_user(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Chỉ chủ sở hữu / admin / moderator được đọc thông báo của người khác.
     if user.id != user_id
         && user.role != "admin"
         && user.role != "moderator"
@@ -206,7 +158,6 @@ pub async fn get_notifications_for_user(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(notifications))))
 }
 
-/// `PUT /api/notifications/{id}/read` — đánh dấu một thông báo là đã đọc.
 pub async fn mark_as_read(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -214,7 +165,6 @@ pub async fn mark_as_read(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Chỉ chủ sở hữu hoặc admin/moderator mới cập nhật được.
     let owner: Option<String> = crate::db::query("SELECT user_id FROM notifications WHERE id::text = $1")
         .bind(&id)
         .fetch_optional(pool.db())

@@ -4,6 +4,7 @@ import { unwrapApiResponse } from '@/src/lib/api-utils';
 export interface Survey {
     id: string;
     title: string;
+    description?: string | null;
     questions_json: any[];
     status: string;
     created_at: string;

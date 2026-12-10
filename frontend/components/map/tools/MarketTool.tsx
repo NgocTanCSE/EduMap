@@ -48,9 +48,7 @@ function MarketPanel({ viewport, result, onResult, loading, setLoading, error, s
         try {
             setLoading(true);
             setError(null);
-            // Hai nguồn thật: `shared_items` (cộng đồng tự đăng) và `resources`
-            // (Resource Exchange AI). Panel trước chỉ đọc share nên Chợ luôn
-            // trống trong khi trang Resource Exchange vẫn có dữ liệu.
+
             const [shareData, resData] = await Promise.all([
                 shareService.getItems(cat || undefined).catch(() => null),
                 resourceExchangeService

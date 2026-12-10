@@ -1,20 +1,3 @@
-//! Wifi module — `/api/wifi/*`: bản đồ phủ sóng Wifi miễn phí (danh sách,
-//! tìm lân cận, báo cáo, tốc độ).
-//!
-//! Routing table (áp dụng `Router::layer(AuthLayer)` trong `router.rs`; các
-//! endpoint đọc là public):
-//!
-//! ```text
-//! GET  /api/wifi/locations           -> public, danh sách tất cả điểm Wifi
-//! GET  /api/wifi/locations/nearby    -> public, điểm Wifi gần nhất (PostGIS)
-//! POST /api/wifi/locations           -> JWT, báo cáo chia sẻ điểm Wifi mới
-//! POST /api/wifi/locations/:id/speed-test -> JWT, nộp kết quả speed-test
-//! ```
-//!
-//! Mirrors `backend/src/modules/wifi/wifi.controller.ts` + `wifi.service.ts`.
-//! Data đích: các trạm Wifi thực tế nằm ở bảng `locations` (`category_id = 6`
-//! = `wifi_hotspot`) — bảng rỗng `wifi_locations` không được dùng.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -25,18 +8,6 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
 
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
-
-/// Điểm Wifi: `ST_AsGeoJSON(coordinates)` → GeoJSON `{type:"Point", coordinates:[lng,lat]}`
-/// + `lat`/`lng` trực tiếp để frontend (Leaflet) đọc. `coordinates` = cfold
-/// geojson (cùng shape với `location`).
 const DB_SELECT_WIFI_LOCATIONS: &str = r#"
     SELECT l.id::text AS id, l.name, l.address, NULL::int AS speed_mbps, NULL::boolean AS is_free,
            NULL::text AS password, NULL::text AS password_hint,
@@ -91,12 +62,6 @@ const DB_UPDATE_SPEED_TEST: &str = r#"
     WHERE id::text = $2
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
-/// Turn a location row into a `locations`-style geography object (GeoJSON +
-/// `lat`/`lng`), exactly like the old `Location` entity did.
 fn location_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -117,10 +82,6 @@ fn location_to_json(row: &sqlx::postgres::PgRow) -> Value {
             .and_then(|s| serde_json::from_str::<Value>(&s).ok()),
     })
 }
-
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Default, Deserialize)]
 pub struct NearbyQuery {
@@ -145,7 +106,6 @@ pub struct ReportForm {
     pub coordinates: Option<Value>,
 }
 
-/// `downloadSpeed`/`uploadSpeed` giữ lại để khách gửi kèm (không đọc).
 #[allow(dead_code)]
 #[allow(non_snake_case)]
 #[derive(Debug, Deserialize)]
@@ -155,12 +115,6 @@ pub struct SpeedTestForm {
     pub rating: Option<f64>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/wifi/locations` — danh sách tất cả điểm Wifi phủ sóng công cộng
-/// (public).
 pub async fn get_wifi_locations(
     State(pool): State<DbPool>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
@@ -174,8 +128,6 @@ pub async fn get_wifi_locations(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(locations))))
 }
 
-/// `GET /api/wifi/locations/nearby` — các điểm Wifi gần nhất qua PostGIS
-/// (`?lat=&lng=&radius=`).
 pub async fn get_wifi_nearby(
     State(pool): State<DbPool>,
     Query(q): Query<NearbyQuery>,
@@ -201,7 +153,6 @@ pub async fn get_wifi_nearby(
     let radius = q.radius.unwrap_or(5000.0)
         .clamp(0.0, f64::MAX);
 
-    // `radius` is in meters (ST_DWithin with geography uses meters).
     let limit = q.limit.unwrap_or(300).clamp(1, 500);
     let offset = (q.page.unwrap_or(1) - 1).clamp(0, i64::MAX) * limit;
 
@@ -220,7 +171,6 @@ pub async fn get_wifi_nearby(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(locations))))
 }
 
-/// `POST /api/wifi/locations` — báo cáo chia sẻ điểm Wifi miễn phí mới (JWT).
 pub async fn report_wifi(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -228,7 +178,6 @@ pub async fn report_wifi(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // `latitude`/`longitude` → numeric fallback, `coordinates` → GeoJSON.
     let coordinates = match (body.latitude, body.longitude, body.coordinates) {
         (Some(lat), Some(lng), _) => {
             Some(format!(r#"{{"type":"Point","coordinates":[{},{}]}}"#, lng, lat))
@@ -269,8 +218,6 @@ pub async fn report_wifi(
     }))))
 }
 
-/// `POST /api/wifi/locations/:id/speed-test` — nộp kết quả kiểm tra tốc độ
-/// Wifi (JWT).
 pub async fn submit_speed_test(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -317,11 +264,6 @@ pub async fn submit_speed_test(
     }))))
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Extract the lng lat from a GeoJSON text body.
 fn coordinates_file_lat(geo: &str) -> Option<f64> {
     let parsed: Result<Value, _> = serde_json::from_str(geo);
     match parsed {

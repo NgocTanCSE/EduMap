@@ -13,8 +13,7 @@ export default function ForgotPasswordPage() {
         setIsLoading(true);
         setError('');
         try {
-            // Backend trả `mail_sent:false` khi container chưa cấu hình SMTP — khi đó
-            // KHÔNG được nói "đã gửi email" (§40.11). Hiện đúng thông điệp backend.
+
             const response = await authService.forgotPassword(email);
             setResult(response ?? { message: 'Đã ghi nhận yêu cầu đặt lại mật khẩu.' });
         }

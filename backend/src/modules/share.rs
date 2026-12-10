@@ -1,11 +1,3 @@
-//! Share module — `/api/share/*`: chia sẻ sách/tài liệu/học cụ và yêu cầu
-//! mượn (borrow requests).
-//!
-//! Mirrors `backend/src/modules/share/share.controller.ts` +
-//! `share.service.ts`. Endpoint đọc là công khai; các write handler tự kiểm
-//! JWT. Tên/mô tả được làm sạch trước khi ghi DB (tương đương
-//! `SanitizeService.clean`).
-
 use crate::common::auth::{AuthUser, authenticated_user};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -14,10 +6,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ItemsQuery {
@@ -54,10 +42,6 @@ pub struct BorrowRequest {
 pub struct UpdateRequestStatus {
     pub status: String,
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_ITEMS: &str = r#"
 SELECT id, name, category, description, status,
@@ -110,8 +94,6 @@ VALUES ($1::uuid, $2::uuid, $3, 'pending')
 RETURNING id::text AS id
 "#;
 
-// Yêu cầu mượn gửi TỚI các tài nguyên của người dùng hiện tại (chủ đồ),
-// khác với `/share/me/requests` (yêu cầu do chính mình gửi đi).
 const DB_INCOMING_REQUESTS: &str = r#"
 SELECT br.id::text AS id, br.item_id::text AS item_id, br.message, br.status,
        br.requester_id::text AS requester_id,
@@ -125,8 +107,6 @@ WHERE si.owner_id::text = $1
 ORDER BY br.created_at DESC
 "#;
 
-// Cập nhật trạng thái yêu cầu mượn — chỉ chủ sở hữu item mới được làm, nên
-// UPDATE join qua `shared_items` để kiểm quyền ngay trong câu lệnh.
 const DB_UPDATE_REQUEST_STATUS: &str = r#"
 UPDATE borrow_requests br
 SET status = $1, updated_at = NOW()
@@ -144,9 +124,6 @@ WHERE item_id::text = $1 AND requester_id::text = $2
 LIMIT 1
 "#;
 
-// Postgres không cho `ORDER BY ... LIMIT` trong UPDATE trực tiếp — dùng subquery
-// chọn yêu cầu đang hoạt động sớm nhất của tài nguyên. Chỉ chủ sở hữu gọi được
-// (handler kiểm quyền trước), nên không cần lọc theo requester.
 const DB_RETURN_REQUEST: &str = r#"
 UPDATE borrow_requests SET status = 'returned', updated_at = NOW()
 WHERE id::text = (
@@ -159,24 +136,16 @@ WHERE id::text = (
 RETURNING id::text AS id, item_id::text AS item_id, requester_id::text AS requester_id
 "#;
 
-// Cho mượn: tài nguyên chuyển sang 'reserved' để không ai khác xin mượn nữa.
 const DB_RESERVE_ITEM: &str = r#"
 UPDATE shared_items SET status = 'reserved', updated_at = NOW()
 WHERE id::text = $1 AND owner_id::text = $2 AND status = 'available'
 "#;
 
-// Nhận lại: tài nguyên về 'available'.
 const DB_RELEASE_ITEM: &str = r#"
 UPDATE shared_items SET status = 'available', updated_at = NOW()
 WHERE id::text = $1 AND owner_id::text = $2 AND status = 'reserved'
 "#;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/// Làm sạch chuỗi trước khi ghi DB: cắt khoảng trắng thừa và loại bỏ các
-// thẻ HTML thô (tương đương `SanitizeService.clean`).
 fn clean(value: &str) -> String {
     let stripped = value.replace(|c: char| c < ' ', " ");
     let no_html = stripped.replace(['<', '>'], " ");
@@ -187,11 +156,6 @@ fn sql_text(value: &str) -> String {
     value.replace('\'', "''")
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/share/items?category=` — danh sách tài nguyên có sẵn.
 pub async fn get_items(
     State(pool): State<DbPool>,
     Query(q): Query<ItemsQuery>,
@@ -231,7 +195,6 @@ pub async fn get_items(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `POST /api/share/items` — đăng tải tài nguyên mới.
 pub async fn create_item(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -258,7 +221,6 @@ pub async fn create_item(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id") }))))
 }
 
-/// `GET /api/share/items/{id}` — chi tiết một tài nguyên (công khai).
 pub async fn get_item(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -289,7 +251,6 @@ pub async fn get_item(
     }))))
 }
 
-/// `PUT /api/share/items/{id}` — chủ sở hữu cập nhật thông tin tài nguyên.
 pub async fn update_item(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -331,7 +292,6 @@ pub async fn update_item(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "updated": rows.rows_affected() > 0 }))))
 }
 
-/// `DELETE /api/share/items/{id}` — chủ sở hữu xóa tài nguyên.
 pub async fn delete_item(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -349,7 +309,6 @@ pub async fn delete_item(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "deleted": rows.rows_affected() > 0 }))))
 }
 
-/// `GET /api/share/me/requests` — danh sách yêu cầu mượn của người dùng.
 pub async fn get_my_requests(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -382,7 +341,6 @@ pub async fn get_my_requests(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `POST /api/share/items/:id/request` — gửi yêu cầu mượn.
 pub async fn request_item(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -428,8 +386,6 @@ pub async fn request_item(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id"), "message": "Yêu cầu mượn đã được gửi." }))))
 }
 
-/// `GET /api/share/incoming-requests` — yêu cầu mượn gửi tới tài nguyên của
-/// người dùng hiện tại (chủ đồ). Route JWT: handler tự kiểm token.
 pub async fn get_incoming_requests(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -465,8 +421,6 @@ pub async fn get_incoming_requests(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `PATCH /api/share/requests/{id}/status` — chủ sở hữu item duyệt (`approved`)
-/// hoặc từ chối (`rejected`) một yêu cầu mượn.
 pub async fn update_request_status(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -505,7 +459,6 @@ pub async fn update_request_status(
         "Đã từ chối yêu cầu mượn."
     };
 
-    // Duyệt → đánh dấu tài nguyên đang được cho mượn. Từ chối → không đổi.
     if status == "approved" {
         if let Some(item_id) = crate::db::opt_text(&updated, "item_id") {
             if let Err(e) = crate::db::query(DB_RESERVE_ITEM)
@@ -527,8 +480,6 @@ pub async fn update_request_status(
     }))))
 }
 
-/// `POST /api/share/items/:id/return` — đánh dấu một yêu cầu mượn là đã trả.
-/// Chỉ chủ sở hữu tài nguyên gọi được.
 pub async fn return_item(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,

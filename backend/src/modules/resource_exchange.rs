@@ -1,11 +1,3 @@
-//! Resource Exchange module — `/api/resource-exchange/*`: nguồn lực dư thừa
-//! (cung) ↔ yêu cầu cần nguồn lực (cầu) và các cặp ghép nối (AI + greedy).
-//!
-//! Mirrors `backend/src/modules/resource-exchange/resource-exchange.controller.ts`
-//! + `resource-exchange.service.ts`. Endpoint đọc là public; write handler tự
-//! kiểm JWT; `POST /match` là công khai (`@Public()`); `cached-matches` và
-//! `auto-health` đọc kết quả đã được auto-scheduler tính sẵn (GET, không chờ LLM).
-
 use crate::common::auth::{AuthUser, authenticated_user};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -16,11 +8,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// DTO
-// ---------------------------------------------------------------------------
-
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ResourceQuery {
@@ -90,15 +77,11 @@ pub struct ResourceMatchRank {
     pub limit: Option<i64>,
 }
 
-/// `PATCH /api/resource-exchange/matches/{id}/status` (dưới JWT) — đổi trạng
-/// thái một cặp ghép: `pending | accepted | rejected | completed`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateMatchStatusForm {
     pub status: String,
 }
 
-/// `POST /api/resource-exchange/matches` (dưới JWT) — lưu một cặp ghép do AI
-/// đề xuất để có dòng thật mà đổi trạng thái.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateResourceMatchForm {
     pub resource_id: String,
@@ -108,15 +91,9 @@ pub struct CreateResourceMatchForm {
     pub scheduled_pickup: Option<String>,
 }
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 const DEFAULT_PAGE: i64 = 1;
 const DEFAULT_LIMIT: i64 = 20;
 
-/// Shared pagination helpers (`page`/`limit`/`offset`) — implemented for every
-/// query struct that carries `page` + `limit` fields.
 trait Pagination {
     fn page_num(&self) -> i64 {
         self.page().unwrap_or(DEFAULT_PAGE).max(1)
@@ -144,14 +121,9 @@ fn sql_text(value: &str) -> String {
     value.replace('\'', "''")
 }
 
-/// `Some("  ")` → `None` (tránh bind chuỗi rỗng vào cột timestamptz).
 fn blank_to_none(value: &Option<String>) -> Option<&str> {
     value.as_deref().map(str::trim).filter(|v| !v.is_empty())
 }
-
-// ---------------------------------------------------------------------------
-// SQL
-// ---------------------------------------------------------------------------
 
 const DB_RESOURCES: &str = r#"
 SELECT id, type, title, description, condition, location, CAST(lat AS DOUBLE PRECISION) AS "lat", CAST(lng AS DOUBLE PRECISION) AS "lng",
@@ -207,8 +179,6 @@ FROM resource_matches
 
 const DB_COUNT_MATCHES: &str = r#"SELECT COUNT(*) AS c FROM resource_matches"#;
 
-/// Lấy cặp ghép kèm chủ sở hữu resource/request để kiểm quyền.
-/// `rs.created_by` / `rq.created_by` có thể NULL → dùng `opt_text`.
 const DB_MATCH_OWNERS: &str = r#"
 SELECT CAST(m.id AS TEXT) AS id,
        COALESCE(CAST(rs.created_by AS TEXT), '') AS resource_owner,
@@ -226,11 +196,6 @@ WHERE id::text = $2
 RETURNING CAST(id AS TEXT) AS id, status, CAST(updated_at AS TEXT) AS updated_at
 "#;
 
-// ---------------------------------------------------------------------------
-// Handlers (resources)
-// ---------------------------------------------------------------------------
-
-/// `GET /api/resource-exchange/resources{?page,limit,type,status,location}`
 pub async fn get_resources(
     State(pool): State<DbPool>,
     Query(q): Query<ResourceQuery>,
@@ -267,7 +232,6 @@ pub async fn get_resources(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": total, "page": q.page_num(), "limit": q.page_limit() }))))
 }
 
-/// `GET /api/resource-exchange/resources/:id`
 pub async fn get_resource_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -284,7 +248,6 @@ pub async fn get_resource_by_id(
     Ok(Json(ApiResponse::ok(row_to_resource_json(&row))))
 }
 
-/// `POST /api/resource-exchange/resources`
 pub async fn create_resource(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -313,8 +276,6 @@ pub async fn create_resource(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "id": crate::db::text(&row, "id") }))))
 }
 
-/// `Value::to_string()` on `None` yields `""`, which is invalid JSON for a
-/// `jsonb` bind. Fall back to a real empty array/object.
 fn json_or_array(v: Option<&Value>) -> String {
     match v {
         Some(serde_json::Value::Null) | None => "[]".to_string(),
@@ -354,11 +315,6 @@ fn row_to_resource_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers (requests)
-// ---------------------------------------------------------------------------
-
-/// `GET /api/resource-exchange/requests{?page,limit,need_type,status,location}`
 pub async fn get_resource_requests(
     State(pool): State<DbPool>,
     Query(q): Query<ResourceRequestQuery>,
@@ -394,7 +350,6 @@ pub async fn get_resource_requests(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": total, "page": q.page_num(), "limit": q.page_limit() }))))
 }
 
-/// `GET /api/resource-exchange/requests/:id`
 pub async fn get_resource_request_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -411,7 +366,6 @@ pub async fn get_resource_request_by_id(
     Ok(Json(ApiResponse::ok(row_to_request_json(&row))))
 }
 
-/// `POST /api/resource-exchange/requests`
 pub async fn create_resource_request(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -459,11 +413,6 @@ fn row_to_request_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// Handlers (matches)
-// ---------------------------------------------------------------------------
-
-/// `GET /api/resource-exchange/matches{?resource_id,request_id,status}`
 pub async fn get_resource_matches(
     State(pool): State<DbPool>,
     Query(q): Query<MatchesQuery>,
@@ -509,11 +458,6 @@ pub async fn get_resource_matches(
     Ok(Json(ApiResponse::ok(serde_json::json!({ "items": items, "total": items.len() as i64 }))))
 }
 
-/// `POST /api/resource-exchange/matches` (dưới JWT) — lưu một cặp ghép được đề
-/// xuất để bắt đầu vòng đời (pending → accepted → completed / rejected).
-///
-/// Cặp do ai-service xếp hạng chỉ là đề xuất trong bộ nhớ; muốn Chấp nhận /
-/// Từ chối / Hoàn tất thì phải có dòng `resource_matches` thật.
 pub async fn create_resource_match(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -527,9 +471,6 @@ pub async fn create_resource_match(
         ));
     }
 
-    // Cặp phải trỏ tới dòng thật — nếu không, INSERT tạo ra match mồ côi.
-    // `SELECT 1` trả INT4 — không dùng `row.get::<i64, _>` (panic khi drift kiểu,
-    // §24). Chỉ cần biết có dòng hay không.
     let exists = crate::db::query(
         "SELECT 1 FROM resources rs, resource_requests rq \
          WHERE rs.id::text = $1 AND rq.id::text = $2 LIMIT 1",
@@ -545,8 +486,6 @@ pub async fn create_resource_match(
         ));
     }
 
-    // Chống nhân bản: cùng cặp còn pending/accepted thì trả lại dòng cũ.
-    // So sánh id dạng ::text (§24 drift Postgres uuid ↔ text).
     if let Some(existing) = crate::db::query(
         "SELECT CAST(id AS TEXT) AS id, status FROM resource_matches \
          WHERE resource_id::text = $1 AND request_id::text = $2 \
@@ -593,8 +532,6 @@ pub async fn create_resource_match(
     }))))
 }
 
-/// `PATCH /api/resource-exchange/matches/{id}/status` — đổi trạng thái cặp ghép.
-/// Chỉ chủ nguồn lực, chủ yêu cầu hoặc staff mới được đổi.
 pub async fn update_match_status(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -646,8 +583,6 @@ pub async fn update_match_status(
     }))))
 }
 
-/// `POST /api/resource-exchange/match` — ghép cung–cầu bằng AI (pre-filter +
-// LLM ranking + greedy scheduling). Endpoint công khai (`@Public()`).
 pub async fn match_resources(
     State(_pool): State<DbPool>,
     Json(body): Json<ResourceMatchRank>,
@@ -671,7 +606,6 @@ pub async fn match_resources(
     }
 }
 
-/// `GET /api/resource-exchange/cached-matches{?refresh}` — kết quả auto-scheduler.
 pub async fn get_cached_matches(
     State(_pool): State<DbPool>,
     Query(q): Query<RefreshQuery>,
@@ -687,7 +621,6 @@ pub async fn get_cached_matches(
     }
 }
 
-/// `GET /api/resource-exchange/auto-health` — trạng thái auto-scheduler.
 pub async fn get_auto_health(State(_pool): State<DbPool>) -> Result<Json<ApiResponse<Value>>, AppError> {
     match proxy_get_aiservice("/api/ai/auto/health").await {
         Ok(result) => Ok(Json(ApiResponse::ok(result))),

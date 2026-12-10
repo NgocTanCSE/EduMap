@@ -1,24 +1,3 @@
-//! Scholarships module — `/api/scholarships/*`: danh sách/trang chi tiết học
-//! bổng, nộp đơn, kiểm tra điều kiện (AI proxy), hồ sơ ứng tuyển.
-//!
-//! Routing table (áp dụng `Router::layer(AuthLayer)` trong `router.rs`; tất cả
-//! các endpoint đọc là public, các handler write tự xác thực (old
-//! `@UseGuards(JwtAuthGuard)` / `RolesGuard`) và trả `401` khi JWT thiếu):
-//!
-//! ```text
-//! GET  /api/scholarships             -> public, phân trang (page/limit)
-//! GET  /api/scholarships/:id         -> public, chi tiết
-//! POST /api/scholarships/:id/check-eligibility -> JWT, AI proxy
-//! GET  /api/scholarships/me/applications  -> JWT, đơn đang nộp
-//! POST /api/scholarships/:id/apply   -> JWT, nộp hồ sơ
-//! POST /api/scholarships             -> admin/mod, tạo học bổng
-//! PUT  /api/scholarships/:id         -> admin/mod, cập nhật
-//! ```
-//!
-//! Mirrors `backend/src/modules/scholar/scholarship.controller.ts` +
-//! `scholarship.service.ts`. `eligibility_criteria` (jsonb) được đọc/ghi qua
-//! JSON text.
-
 use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
@@ -29,15 +8,6 @@ use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::Value;
-
-// ---------------------------------------------------------------------------
-// Auth helpers
-// ---------------------------------------------------------------------------
-
-
-// ---------------------------------------------------------------------------
-// SQL statements
-// ---------------------------------------------------------------------------
 
 const DB_SELECT_SCHOLARSHIPS: &str = r#"
     SELECT id, title, provider, value_amount, deadline,
@@ -122,10 +92,6 @@ const DB_SELECT_USER: &str = r#"
     FROM users WHERE id::text = $1
 "#;
 
-// ---------------------------------------------------------------------------
-// JSON builders
-// ---------------------------------------------------------------------------
-
 fn scholarship_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
         "id": crate::db::text(&row, "id"),
@@ -160,10 +126,6 @@ fn application_to_json(row: &sqlx::postgres::PgRow) -> Value {
     })
 }
 
-// ---------------------------------------------------------------------------
-// DTOs
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Default, Deserialize)]
 pub struct ScholarshipListQuery {
     #[serde(default)]
@@ -190,7 +152,6 @@ pub struct ApplyScholarshipRequest {
     pub cv_url: Option<String>,
 }
 
-/// `user_data` + `scholarship_data` giữ lại theo API cũ (chỉ đọc `transcript_data`).
 #[allow(dead_code)]
 #[derive(Debug, Default, Deserialize)]
 pub struct EligibilityRequest {
@@ -199,11 +160,6 @@ pub struct EligibilityRequest {
     pub transcript_data: Option<Value>,
 }
 
-// ---------------------------------------------------------------------------
-// Handlers
-// ---------------------------------------------------------------------------
-
-/// `GET /api/scholarships` — danh sách học bổng (phân trang).
 pub async fn get_scholarships(
     State(pool): State<DbPool>,
     Query(q): Query<ScholarshipListQuery>,
@@ -242,7 +198,6 @@ pub async fn get_scholarships(
     }))))
 }
 
-/// `GET /api/scholarships/:id` — chi tiết một học bổng.
 pub async fn get_scholarship_by_id(
     State(pool): State<DbPool>,
     Path(id): Path<String>,
@@ -261,10 +216,6 @@ pub async fn get_scholarship_by_id(
     Ok(Json(ApiResponse::ok(scholarship_to_json(&row))))
 }
 
-/// `POST /api/scholarships/:id/check-eligibility` — kiểm tra điều kiện học
-/// bổng (proxy vào ai-service `POST /api/ai/scholarship/check`); khi
-/// ai-service đáp ứng lại thì trả về phản hồi template dựa vào metadata của
-/// học bổng.
 pub async fn check_eligibility(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -273,7 +224,6 @@ pub async fn check_eligibility(
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
 
-    // Lấy học bổng (id) và user (id của người gọi để gửi AI).
     let scholarship = crate::db::query(DB_SELECT_SCHOLARSHIP_BY_ID)
         .bind(&id)
         .fetch_optional(pool.db())
@@ -320,7 +270,6 @@ pub async fn check_eligibility(
     }
 }
 
-/// `POST /api/scholarships/:id/apply` — nộp đơn học bổng.
 pub async fn apply_scholarship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -343,7 +292,6 @@ pub async fn apply_scholarship(
         return Err(AppError::BadRequest("Học bổng này đã đóng.".to_string()));
     }
 
-    // `SELECT 1` trả INT4 → `get::<i64>` panic (AGENTS §45.7 #2). Dùng `is_some()`.
     let existing = crate::db::query(
         "SELECT 1 FROM scholarship_applications WHERE scholarship_id::text = $1 AND student_id::text = $2",
     )
@@ -371,7 +319,6 @@ pub async fn apply_scholarship(
         .map_err(AppError::from)?
         .get::<String, &str>("id");
 
-    // Gửi thông báo nộp đơn cho người dùng đó (qua ai-service mail).
     let _ = send_notification_to_user(&pool, &user.id, format!(
         "Nộp đơn thành công: Bạn đã nộp hồ sơ ứng tuyển học bổng: {}. Vui lòng theo dõi trạng thái.",
         crate::db::opt_text(&row, "title").unwrap_or_default(),
@@ -383,7 +330,6 @@ pub async fn apply_scholarship(
     }))))
 }
 
-/// `GET /api/scholarships/me/applications` — danh sách đơn nộp của mình.
 pub async fn get_my_applications(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -401,7 +347,6 @@ pub async fn get_my_applications(
     Ok(Json(ApiResponse::ok(serde_json::Value::Array(applications))))
 }
 
-/// `POST /api/scholarships` — tạo học bổng mới (staff + đơn vị công bố).
 pub async fn create_scholarship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -432,7 +377,6 @@ pub async fn create_scholarship(
     Ok(Json(ApiResponse::ok(scholarship_to_json(&row))))
 }
 
-/// `PUT /api/scholarships/:id` — cập nhật học bổng (staff + đơn vị công bố).
 pub async fn update_scholarship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -453,8 +397,6 @@ pub async fn update_scholarship(
         None => return Err(AppError::NotFound("Học bổng không tồn tại.".to_string())),
     };
 
-    // Ownership: chỉ staff hoặc người tạo được sửa. Học bổng cũ chưa có
-    // owner_id (NULL) → chỉ staff.
     let is_staff = matches!(user.role.as_str(), "admin" | "moderator");
     if !is_staff {
         let owner = crate::db::opt_text(&existing, "owner_id");
@@ -489,7 +431,6 @@ pub async fn update_scholarship(
     Ok(Json(ApiResponse::ok(scholarship_to_json(&row))))
 }
 
-/// `DELETE /api/scholarships/{id}` — xoá mềm (soft-delete). Staff hoặc người tạo.
 pub async fn delete_scholarship(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
@@ -527,7 +468,6 @@ pub async fn delete_scholarship(
     }))))
 }
 
-/// Helper: gửi thông báo in-app cho người dùng (các admin mới gửi).
 async fn send_notification_to_user(pool: &DbPool, user_id: &str, message: String) -> Result<(), AppError> {
     crate::db::query("INSERT INTO notifications (user_id, title, body, channel, is_read, sent_at) VALUES ($1::uuid,$2,$3,$4,false,NOW())")
         .bind(user_id)

@@ -86,8 +86,6 @@ export default function JobsPage() {
         fetchJobs();
     }, [fetchJobs]);
 
-    // Deep-link `?job=<id>` (vd. từ bảng điều khiển Hướng nghiệp) mở popup chi
-    // tiết thay vì điều hướng sang trang riêng (§50.6).
     useEffect(() => {
         const jobId = new URLSearchParams(window.location.search).get('job');
         if (!jobId) return;
@@ -102,7 +100,7 @@ export default function JobsPage() {
                 const job = data?.data ?? data;
                 if (job && job.id) openJob(job as Job);
             }
-            catch { /* popup không mở được thì danh sách vẫn dùng bình thường */ }
+            catch {  }
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [jobs]);
