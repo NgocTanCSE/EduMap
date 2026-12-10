@@ -101,9 +101,11 @@ def _empty_degraded_heatmap(reason: str) -> Dict[str, Any]:
         "heat_points": [],
         "risk_ranking": [],
         "risk_weights": {
-            "flood_risk": 0.35,
-            "weather_risk": 0.35,
-            "access_risk": 0.30,
+            "formula": "hazard = min(1, flood + 0.5*terrain), cộng gộp thời tiết khi có dữ liệu",
+            "flood_risk": 1.0,
+            "terrain_risk": 0.5,
+            "weather_risk": 1.0,
+            "access_risk": 0.0,
         },
         "metadata": {
             "method": "climate_guardian_v1",
