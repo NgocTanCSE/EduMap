@@ -167,13 +167,8 @@ function CareerDashboard() {
     </div>);
 }
 export default function CareerPage() {
-    return (<div className="h-dvh w-full overflow-hidden flex flex-col bg-background">
+    return (<ContentShell>
       <HubTabBar hubId="career" />
-
-      <div className="flex-1 overflow-y-auto">
-        <ContentShell>
-          <CareerDashboard />
-        </ContentShell>
-      </div>
-    </div>);
+      <CareerDashboard />
+    </ContentShell>);
 }

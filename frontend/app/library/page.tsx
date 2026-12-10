@@ -1,7 +1,7 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, BookMarked, Bookmark, Database, Download, ExternalLink, Info, Library, Loader2, Search, } from 'lucide-react';
+import { ArrowRight, BookMarked, Bookmark, Database, Download, ExternalLink, Library, Loader2, Search, } from 'lucide-react';
 import Link from 'next/link';
 import { libraryService } from '../../src/services/library.service';
 import { CardSkeleton } from '../../src/components/ui/Skeleton';
@@ -35,7 +35,6 @@ export default function LibraryPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [page, setPage] = useState(1);
     const [hasMore, setHasMore] = useState(true);
-    const [isFallback, setIsFallback] = useState(false);
     const [totalResults, setTotalResults] = useState(0);
     useEffect(() => {
         fetchResources(1);
@@ -60,9 +59,7 @@ export default function LibraryPage() {
                 const subjects = Array.from(new Set(items.map((it: any) => String(it.subject || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"));
                 setCategories(["Tất cả", ...subjects]);
             }
-            const allFallback = items.length > 0 && items.every((it: any) => it.source === 'local-sqlite');
-            setIsFallback(allFallback);
-            setTotalResults(meta.total ?? items.length);
+            setTotalResults(meta.totalItems ?? meta.total ?? items.length);
             setHasMore(meta.currentPage < meta.totalPages);
             setPage(pageNum);
         }
@@ -120,24 +117,21 @@ export default function LibraryPage() {
             {searchQuery && <span>, tìm kiếm: “<strong className="text-foreground">{searchQuery}</strong>”</span>}
             {activeTab !== 'Tất cả' && <span>, danh mục: <strong className="text-foreground">{activeTab}</strong></span>}
           </p>
-          {isFallback && (<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-foreground/70">
-              <Info className="h-3.5 w-3.5"/>
-              Đang dùng dữ liệu cục bộ (OpenLibrary không khả dụng)
-            </span>)}
         </div>)}
 
       {loading ? (<div className="card-grid-4">
           {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (<CardSkeleton key={i}/>))}
         </div>) : resources.length > 0 ? (<div className="card-grid-4">
           {resources.map(res => {
+                const isOpenLibrary = res.source === 'open-library' || /openlibrary\.org/i.test(String(res.file_url || res.source_url || ""));
                 return (<div key={res.id} className="card-surface card-equal group overflow-hidden transition-colors hover:border-foreground/20">
                 <div className="relative flex aspect-[16/10] shrink-0 items-center justify-center overflow-hidden bg-background">
-                  <MediaImage src={res.cover_image_url} alt={res.title} kind="cover" aspect="16/10" glyph={res.type === "video" ? "🎬" : res.type === "pdf" ? "📄" : "📘"} className="opacity-95 transition-opacity group-hover:opacity-100"/>
+                  <MediaImage src={res.thumbnail_url || res.cover_image_url} alt={res.title} kind="cover" aspect="16/10" glyph={res.type === "video" ? "🎬" : res.type === "pdf" ? "📄" : "📘"} className="opacity-95 transition-opacity group-hover:opacity-100"/>
                   <span className="absolute left-3 top-3 rounded-full border border-border bg-background/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-foreground/70">
                     {TYPE_LABEL[res.type] || res.type || 'Tài liệu'}
                   </span>
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[10px] font-semibold text-foreground/60">
-                    {res.source === 'open-library' || /openlibrary\.org/.test(String(res.source_url || ""))
+                    {isOpenLibrary
                         ? (<><Library className="h-3 w-3"/> OpenLibrary</>)
                         : res.source_url
                             ? (<><ExternalLink className="h-3 w-3"/> Nguồn chính thức</>)
@@ -153,7 +147,7 @@ export default function LibraryPage() {
                     {res.title}
                   </h3>
                   <p className="mt-1 line-clamp-1 text-xs text-foreground/55">
-                    {res.author || 'EduMap Library'}
+                    {res.author || (isOpenLibrary ? 'OpenLibrary' : 'EduMap Library')}
                   </p>
 
                   <div className="card-footer">

@@ -476,10 +476,9 @@ function SchoolConsolePageInner() {
     }
 
     return (
-        <div className="flex min-h-dvh flex-col">
+        <ContentShell>
             <HubTabBar hubId="learn" />
-            <ContentShell>
-                <SectionHeader
+            <SectionHeader
                     title="Quản lý Nhà trường"
                     subtitle="Đăng và cập nhật học bổng, sự kiện của đơn vị. Dữ liệu hiển thị ngay trên trang công khai."
                     icon={SchoolIcon}
@@ -700,7 +699,6 @@ function SchoolConsolePageInner() {
                         )}
                     </section>
                 )}
-            </ContentShell>
 
             {scholarshipModal && (
                 <div className="fixed inset-0 z-modal flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
@@ -966,7 +964,7 @@ function SchoolConsolePageInner() {
                     </div>
                 </div>
             )}
-        </div>
+        </ContentShell>
     );
 }
 

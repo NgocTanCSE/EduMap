@@ -80,6 +80,7 @@ export default function ImpactMeasurementPage() {
     const ciHalf = ci ? (ci.upper - ci.lower) / 2 : 0;
     const ciCenter = ci ? (ci.lower + ci.upper) / 2 : 0;
     const trendPoints = report?.trend?.monthly ?? [];
+    const trend = report?.trend ?? null;
     const maxCumulative = Math.max(...trendPoints.map(p => Number((p as any).cumulative) || 0), 1);
     const maxBar = Math.max(b?.access_rate ?? 0, a?.access_rate ?? 0, 0.0001);
     const ScoreGaugeSvg = () => {
@@ -94,9 +95,9 @@ export default function ImpactMeasurementPage() {
         const ciOffsetLo = dash * (1 - ciHiPct);
         const bandLen = dash * (ciHiPct - ciLoPct);
         return (<svg width="200" height="200" viewBox="0 0 200 200">
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e5e71f3" strokeWidth="16"/>
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="#93c5fd" strokeWidth="16" strokeDasharray={`${bandLen} ${dash}`} strokeDashoffset={dash * (1 - ciHiPct)} transform={`rotate(180 ${cx} ${cy})`} opacity={ci ? 0.35 : 0}/>
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="#2563eb" strokeWidth="16" strokeDasharray={`${dash} ${dash}`} strokeDashoffset={offset} transform={`rotate(180 ${cx} ${cy})`} strokeLinecap="round"/>
+        <circle cx={cx} cy={cy} r={r} fill="none" className="stroke-border" strokeWidth="16"/>
+        <circle cx={cx} cy={cy} r={r} fill="none" className="stroke-info" strokeWidth="16" strokeDasharray={`${bandLen} ${dash}`} strokeDashoffset={dash * (1 - ciHiPct)} transform={`rotate(180 ${cx} ${cy})`} opacity={ci ? 0.35 : 0}/>
+        <circle cx={cx} cy={cy} r={r} fill="none" className="stroke-primary" strokeWidth="16" strokeDasharray={`${dash} ${dash}`} strokeDashoffset={offset} transform={`rotate(180 ${cx} ${cy})`} strokeLinecap="round"/>
         <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-bold text-3xl">{hasScore ? Math.round(score as number) : "—"}</text>
         <text x={cx} y={cy + 20} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-xs">{hasScore ? "/100" : "thiếu dữ liệu nền"}</text>
         <text x={cx} y={cy + 42} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[10px]">
@@ -120,12 +121,12 @@ export default function ImpactMeasurementPage() {
         {ticks.map(t => {
                 const y = pad + innerH - t * innerH;
                 return (<g key={t}>
-              <line x1={pad} y1={y} x2={pad + innerW} y2={y} stroke="#e5e71f2" strokeWidth={1}/>
+              <line x1={pad} y1={y} x2={pad + innerW} y2={y} className="stroke-border" strokeWidth={1}/>
               <text x={pad - 4} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[11px]">{fmtPct(t)}</text>
             </g>);
             })}
-        <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
-        <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
+        <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} className="stroke-muted-foreground" strokeWidth={1}/>
+        <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} className="stroke-muted-foreground" strokeWidth={1}/>
         <rect x={pad} y={pad + innerH - beforeH} width={barW} height={beforeH} rx={3} className="fill-warning/80"/>
         <text x={pad + barW / 2} y={pad + innerH - beforeH - 4} textAnchor="middle" className="fill-foreground text-[11px] font-medium">{fmtPct(b?.access_rate)}</text>
         <text x={pad + barW / 2} y={pad + innerH + 14} textAnchor="middle" className="fill-muted-foreground text-[11px]">Trước</text>
@@ -151,14 +152,14 @@ export default function ImpactMeasurementPage() {
         const areaPts = `${pts} ${x(n - 1)},${pad + innerH} ${x(0)},${pad + innerH}`;
         return (<svg width={baseW} height={baseH} viewBox={`0 0 ${baseW} ${baseH}`} className="w-full h-auto">
         <polygon points={areaPts} className="fill-info/50"/>
-        <polyline points={pts} fill="none" stroke="#0ea5e9" strokeWidth={2}/>
+        <polyline points={pts} fill="none" className="stroke-info" strokeWidth={2}/>
         {trendPoints.map((p, i) => {
                 const cx = x(i);
                 const cy = y(Number((p as any).cumulative) || 0);
                 return <circle key={(p as any).month} cx={cx} cy={cy} r={4} className="fill-info"/>;
             })}
-        <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
-        <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} stroke="#9ca3af" strokeWidth={1}/>
+        <line x1={pad} y1={pad + innerH} x2={pad + innerW} y2={pad + innerH} className="stroke-muted-foreground" strokeWidth={1}/>
+        <line x1={pad} y1={pad} x2={pad} y2={pad + innerH} className="stroke-muted-foreground" strokeWidth={1}/>
         <text x={pad} y={pad - 6} className="fill-muted-foreground text-[11px]">Tích lũy cơ sở giáo dục</text>
         {trendPoints.map((p, i) => (<text key={(p as any).month} x={x(i)} y={pad + innerH + 12} textAnchor="middle" className="fill-muted-foreground text-[10px]">
             {(p as any).month}
@@ -172,14 +173,13 @@ export default function ImpactMeasurementPage() {
         const raw = report?.diff?.coverage_improvement_pct;
         if (raw === null || raw === undefined) {
             return (<svg width="140" height="140" viewBox="0 0 140 140">
-        <circle cx={70} cy={70} r={54} fill="none" stroke="#e5e71f3" strokeWidth="12"/>
+        <circle cx={70} cy={70} r={54} fill="none" className="stroke-border" strokeWidth="12"/>
         <text x={70} y={70} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground font-bold text-xl">—</text>
         <text x={70} y={88} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[11px]">Chưa có baseline</text>
       </svg>);
         }
         const pct = Math.max(-100, Math.min(100, raw));
-        const color = pct >= 0 ? "#2563eb" : "#ef4444";
-        const track = "#e5e71f3";
+        const colorClass = pct >= 0 ? "stroke-primary" : "stroke-destructive";
         const r = 54;
         const cx = 70;
         const cy = 70;
@@ -187,8 +187,8 @@ export default function ImpactMeasurementPage() {
         const off = len * (1 - Math.abs(pct) / 100);
         const sign = pct >= 0 ? "+" : "";
         return (<svg width="140" height="140" viewBox="0 0 140 140">
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke={track} strokeWidth="12"/>
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke={color} strokeWidth="12" strokeDasharray={`${len} ${len}`} strokeDashoffset={off} transform={`rotate(180 ${cx} ${cy})`} strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.6s ease" }}/>
+        <circle cx={cx} cy={cy} r={r} fill="none" className="stroke-border" strokeWidth="12"/>
+        <circle cx={cx} cy={cy} r={r} fill="none" className={colorClass} strokeWidth="12" strokeDasharray={`${len} ${len}`} strokeDashoffset={off} transform={`rotate(180 ${cx} ${cy})`} strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.6s ease" }}/>
         <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-bold text-2xl">{sign}{Math.round(pct)}%</text>
         <text x={cx} y={cy + 18} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground text-[11px]">Cải thiện phủ sóng</text>
       </svg>);
@@ -220,6 +220,36 @@ export default function ImpactMeasurementPage() {
               </span>)}
           </button>
           <BookmarkButton targetType="impact_report" targetId={report?.region || "bien-hoa"} size="sm" showLabel/>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground/70">1</span>
+            Chọn khu vực
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Nhập khung toạ độ (hoặc bấm “Biên Hòa mặc định”) cùng mốc ngày triển khai cơ sở giáo dục.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground/70">2</span>
+            Đối chiếu trước / sau
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            So sánh số cơ sở, dân số trong bán kính 5 km và tỉ lệ tiếp cận trước và sau mốc triển khai.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-foreground/70">3</span>
+            Đọc kết quả
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Điểm tác động 0–100, khoảng tin cậy và nhận định AI cho biết mức cải thiện tiếp cận thực tế.
+          </p>
         </div>
       </div>
 
@@ -317,12 +347,12 @@ export default function ImpactMeasurementPage() {
                   <p className="text-[11px] text-muted-foreground">Tốc độ gia tăng cơ sở qua các mốc thời gian</p>
                 </div>
               </div>
-              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${report.trend.trend === "tăng"
+              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${trend?.trend === "tăng"
                 ? "bg-accent/15 text-accent border-accent/25"
-                : report.trend.trend === "giảm"
+                : trend?.trend === "giảm"
                     ? "bg-destructive/15 text-destructive border-destructive/25"
                     : "bg-muted text-muted-foreground border-border"}`}>
-                {report.trend.trend === "tăng" ? "Tăng trưởng" : report.trend.trend} ({fmtPct(report.trend.growth_rate_pct)})
+                {trend?.trend === "tăng" ? "Tăng trưởng" : (trend?.trend ?? "Chưa đủ dữ liệu")} {trend ? `(${fmtPct(trend.growth_rate_pct)})` : ""}
               </span>
             </div>
 
@@ -331,7 +361,7 @@ export default function ImpactMeasurementPage() {
             </div>
 
             <p className="mt-3 text-xs text-muted-foreground text-center">
-              Tốc độ tăng trưởng hàng kỳ đạt <strong className="text-foreground">{fmtPct(report.trend.growth_rate_pct)}</strong>
+              Tốc độ tăng trưởng hàng kỳ đạt <strong className="text-foreground">{trend ? fmtPct(trend.growth_rate_pct) : "—"}</strong>
             </p>
           </div>
 

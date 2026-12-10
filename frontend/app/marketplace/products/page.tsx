@@ -10,6 +10,7 @@ import { shareService, type IncomingBorrowRequest } from '../../../src/services/
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 type ProductRow = BusinessProduct & {
     businessName: string;
     businessVerified: boolean;
@@ -163,8 +164,7 @@ export default function ProductMarketplacePage() {
         }
     };
     const hasFilters = query.trim() !== '' || category !== 'all';
-    return (<div className="min-h-dvh bg-background p-4 text-foreground sm:p-8">
-      <div className="mx-auto w-full max-w-7xl space-y-6">
+    return (<ContentShell>
         <HubTabBar hubId="map"/>
 
         <MarketplaceNav cartCount={cartCount}/>
@@ -303,8 +303,7 @@ export default function ProductMarketplacePage() {
             })}
             </div>
           </>)}
-      </div>
-    </div>);
+    </ContentShell>);
 }
 
 const REQUEST_STATUS_LABEL: Record<string, string> = {

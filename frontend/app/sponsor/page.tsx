@@ -429,9 +429,8 @@ function SponsorConsolePageInner() {
     }
 
     return (
-        <div className="flex min-h-dvh flex-col">
+        <ContentShell>
             <HubTabBar hubId="contribute" />
-            <ContentShell>
                 <SectionHeader
                     title="Bảng điều khiển Tài trợ"
                     subtitle="Đăng nhu cầu cần tài trợ, theo dõi kết quả ghép nối AI và các chiến dịch gây quỹ đang mở."
@@ -850,7 +849,6 @@ function SponsorConsolePageInner() {
                         </div>
                     </section>
                 )}
-            </ContentShell>
 
             {needModal && (
                 <div className="fixed inset-0 z-modal flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
@@ -1053,7 +1051,7 @@ function SponsorConsolePageInner() {
                     </div>
                 </div>
             )}
-        </div>
+        </ContentShell>
     );
 }
 

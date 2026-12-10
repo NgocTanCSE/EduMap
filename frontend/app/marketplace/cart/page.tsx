@@ -8,6 +8,7 @@ import { AuthRequiredError, businessService, type CartItem, type CheckoutResult,
 import { authService } from '../../../src/services/auth.service';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 type OrderInfo = CheckoutResult & {
     paymentStatus: string;
 };
@@ -132,7 +133,7 @@ export default function CartPage() {
         }
     };
     if (checkoutStep === 3 && orderInfo) {
-        return (<div className="min-h-dvh bg-background p-4 text-foreground sm:p-8">
+        return (<ContentShell>
         <div className="mx-auto w-full max-w-3xl space-y-6">
           <MarketplaceNav />
           <div className="rounded-lg border border-border bg-card p-8 text-center sm:p-10">
@@ -172,10 +173,9 @@ export default function CartPage() {
             </Link>
           </div>
         </div>
-      </div>);
+      </ContentShell>);
     }
-    return (<div className="min-h-dvh bg-background p-4 text-foreground sm:p-8">
-      <div className="mx-auto w-full max-w-7xl space-y-6">
+    return (<ContentShell>
         <HubTabBar hubId="map"/>
 
         <MarketplaceNav cartCount={cartCount}/>
@@ -307,6 +307,5 @@ export default function CartPage() {
               </div>
             </div>
           </div>)}
-      </div>
-    </div>);
+    </ContentShell>);
 }

@@ -96,7 +96,8 @@ class ImpactMeasurementService {
     }
     async getMeasure(params: RegionParams): Promise<ImpactReport> {
         const qs = buildQuery(params);
-        return this.fetchWithAuth<ImpactReport>(`${API_BASE_URL}${qs ? `?${qs}` : ''}`);
+        const payload = await this.fetchWithAuth<{ report?: ImpactReport } & ImpactReport>(`${API_BASE_URL}${qs ? `?${qs}` : ''}`);
+        return (payload?.report ?? payload) as ImpactReport;
     }
     async getCachedMeasure(regionId: string, refresh?: boolean): Promise<any> {
         const qs = refresh ? '?refresh=true' : '';

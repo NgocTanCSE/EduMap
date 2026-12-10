@@ -6,6 +6,7 @@ import { ArrowUpRight, Layers, Search, X } from "lucide-react";
 import SectionHeader from "@/components/ui/SectionHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 import { FEATURE_GROUPS, matchesFeature, accessibleFeatures, type FeatureGroupId, } from "@/src/lib/feature-catalog";
 import { useAuth } from "@/src/contexts/AuthContext";
 const ALL_GROUPS = "all" as const;
@@ -22,7 +23,7 @@ export default function FeaturesHubPage() {
         ...group,
         items: filtered.filter((feature) => feature.group === group.id),
     })).filter((group) => group.items.length > 0), [filtered]);
-    return (<main className="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    return (<ContentShell>
       <HubTabBar hubId="personal"/>
       <div className="relative overflow-hidden rounded-[24px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel space-y-6">
         <InteractiveGridPattern className="opacity-30 [mask-image:radial-gradient(500px_circle_at_top,white,transparent)]"/>
@@ -115,5 +116,5 @@ export default function FeaturesHubPage() {
         khởi động lại có thể chậm 30–60 giây. Tính năng AI tự chuyển sang phương án dự phòng
         khi nhà cung cấp tạm thời không phản hồi.
       </p>
-    </main>);
+    </ContentShell>);
 }

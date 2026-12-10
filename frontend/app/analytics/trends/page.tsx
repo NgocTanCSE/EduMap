@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { analyticsService } from "../../../src/services/analytics.service";
 import { cn } from "@/src/lib/utils";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import ContentShell from "@/components/ui/ContentShell";
 type HistoricalPoint = {
     year: number;
     metric_value: number;
@@ -499,7 +500,8 @@ export default function AITrendsPage() {
         toast.success("Đã xuất dữ liệu CSV");
     };
     if (loading) {
-        return (<main className="w-full px-4 py-6 sm:px-6 sm:py-8 space-y-6">
+        return (<ContentShell>
+        <HubTabBar hubId="career"/>
         <div className="space-y-2">
           <Skeleton className="h-7 w-64"/>
           <Skeleton className="h-4 w-full max-w-xl"/>
@@ -512,12 +514,11 @@ export default function AITrendsPage() {
           <Skeleton className="h-[430px] rounded-xl"/>
         </div>
         <Skeleton className="h-52 rounded-xl"/>
-      </main>);
+      </ContentShell>);
     }
-    return (<>
-      <HubTabBar hubId="career" />
-      <main className="w-full px-4 py-6 sm:px-6 sm:py-8 space-y-6">
-      <SectionHeader title="Xu hướng thị trường" subtitle="Diễn biến giáo dục 2022–2024 và nhu cầu kỹ năng từ các tin tuyển dụng đang hoạt động." icon={TrendingUp} right={<div className="flex flex-wrap items-center gap-2">
+    return (<ContentShell>
+      <HubTabBar hubId="career"/>
+      <SectionHeader title="Xu hướng thị trường" subtitle="Nhu cầu kỹ năng tổng hợp từ các tin tuyển dụng đang hoạt động và chỉ số giáo dục có nguồn chính thức." icon={TrendingUp} right={<div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => fetchData(true)} disabled={refreshing}>
               <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")}/>
               {refreshing ? "Đang tải…" : "Tải lại"}
@@ -539,22 +540,13 @@ export default function AITrendsPage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"/>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {data?.trending_skills_source === "adzuna" ? (<>
-              <span className="font-medium text-foreground">Thị trường thực:</span>{" "}
-              Kỹ năng được trích xuất từ dữ liệu tuyển dụng thực tế qua Adzuna
-              (Vietnam jobs). Chỉ số giáo dục 2022–2024 được seed trong CSDL.
+              <span className="font-medium text-foreground">Nguồn thị trường:</span>{" "}
+              Kỹ năng được trích xuất từ dữ liệu tuyển dụng thực tế qua Adzuna.
             </>) : (<>
-              <span className="font-medium text-foreground">Dữ liệu mẫu:</span>{" "}
-              Chỉ số giáo dục 2022–2024 được seed trong CSDL của EduMap; kỹ năng
-              được tổng hợp từ các tin tuyển dụng mẫu đang hoạt động. Đây không
-              phải số liệu thị trường trực tiếp — hãy cấu hình{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 text-foreground/80">
-                ADZUNA_APP_ID
-              </code>{" "}
-              +{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 text-foreground/80">
-                ADZUNA_APP_KEY
-              </code>{" "}
-              để kết nối dữ liệu tuyển dụng thực tế.
+              <span className="font-medium text-foreground">Nguồn dữ liệu:</span>{" "}
+              Kỹ năng được tổng hợp từ các tin tuyển dụng đang hoạt động trong cơ
+              sở dữ liệu EduMap; chỉ số giáo dục chỉ hiển thị khi có nguồn chính
+              thức.
             </>)}
         </p>
       </div>
@@ -799,9 +791,8 @@ export default function AITrendsPage() {
           <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-4 text-xs text-muted-foreground">
             <span>
               Nguồn:{" "}
-              <span className="text-foreground/70">education_stats</span> (dữ
-              liệu mẫu) + <span className="text-foreground/70">jobs</span> (tin
-              mẫu đang hoạt động)
+              <span className="text-foreground/70">jobs</span> (tin tuyển dụng
+              đang hoạt động)
             </span>
             <span>Giai đoạn: {yearsLabel}</span>
             <span>{fmtInt(dataPoints)} điểm dữ liệu</span>
@@ -814,6 +805,5 @@ export default function AITrendsPage() {
               </span>)}
           </footer>
         </>)}
-    </main>
-    </>);
+    </ContentShell>);
 }

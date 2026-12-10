@@ -1,6 +1,7 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import SectionHeader from "@/components/ui/SectionHeader";
+import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { HeartHandshake, Clock, ShieldCheck, Plus, Calendar, FileText, Loader2, Award, X } from 'lucide-react';
 import { volunteerService, VolunteerActivity } from '../../src/services/volunteer.service';
@@ -91,7 +92,7 @@ export default function VolunteerPage() {
           </div>);
     }
     const progress = Math.min(100, (totalHours / Math.max(1, certificationHours)) * 100);
-    return (<div className="relative min-h-dvh w-full">
+    return (<ContentShell>
       <HubTabBar hubId="community"/>
       {showForm && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="bg-card border border-border rounded-xl p-8 max-w-md w-full relative">
@@ -133,7 +134,7 @@ export default function VolunteerPage() {
           </div>
         </div>)}
 
-      <div className="page-shell">
+      <div className="space-y-8">
         <SectionHeader title="Sổ tay Tình nguyện" subtitle="Ghi nhận giờ tình nguyện, theo dõi tiến độ tới mốc chứng nhận." icon={HeartHandshake}/>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="md:col-span-2 bg-card p-8 md:p-6 rounded-xl border border-border relative overflow-hidden flex flex-col justify-center">
@@ -204,5 +205,5 @@ export default function VolunteerPage() {
         </div>
 
       </div>
-    </div>);
+    </ContentShell>);
 }
