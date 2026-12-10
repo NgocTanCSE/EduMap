@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;

@@ -25,9 +25,8 @@ const ROLE_LABELS: Record<string, string> = Object.fromEntries(
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
     { value: "active", label: "Đang hoạt động" },
-    { value: "pending", label: "Chờ xác minh" },
     { value: "inactive", label: "Ngưng hoạt động" },
-    { value: "banned", label: "Bị chặn" },
+    { value: "suspended", label: "Bị chặn" },
 ];
 
 export default function AdminUsersPage() {
@@ -109,7 +108,7 @@ export default function AdminUsersPage() {
             if (!window.confirm(`Đổi vai trò của ${u.email} thành “${roleLabel}”? Hành động này thay đổi quyền truy cập ngay lập tức.`))
                 return;
         }
-        if (statusChanged && d.status === 'banned' && !window.confirm(`Chặn ${u.email}? Người dùng sẽ không thể đăng nhập.`))
+        if (statusChanged && d.status === 'suspended' && !window.confirm(`Chặn ${u.email}? Người dùng sẽ không thể đăng nhập.`))
             return;
         setSavingId(u.id);
         try {
@@ -157,8 +156,8 @@ export default function AdminUsersPage() {
             <select className="bg-transparent text-base sm:text-sm outline-none" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">Tất cả trạng thái</option>
               <option value="active">Đang hoạt động</option>
-              <option value="banned">Bị chặn</option>
-              <option value="pending">Chờ xác minh</option>
+              <option value="suspended">Bị chặn</option>
+              <option value="inactive">Ngưng hoạt động</option>
             </select>
           </div>
 
@@ -216,7 +215,7 @@ export default function AdminUsersPage() {
                           className={`h-9 min-w-[8.5rem] rounded-lg border px-2 text-xs font-bold outline-none focus:border-primary disabled:opacity-50 ${
                             draftFor(user).status === 'active'
                               ? 'border-success/40 bg-success/10 text-success'
-                              : draftFor(user).status === 'pending'
+                              : draftFor(user).status === 'inactive'
                                 ? 'border-warning/40 bg-warning/10 text-warning'
                                 : 'border-destructive/40 bg-destructive/10 text-destructive'
                           }`}
@@ -242,7 +241,7 @@ export default function AdminUsersPage() {
                           >
                             <Save className="w-4 h-4"/> Lưu
                           </button>
-                          {user.status === 'active' ? (<button type="button" onClick={() => handleUpdateStatus(user.id, 'banned')} aria-label={`Chặn ${user.email}`} title="Chặn người dùng" className="p-2 rounded-lg bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors">
+                          {user.status === 'active' ? (<button type="button" onClick={() => handleUpdateStatus(user.id, 'suspended')} aria-label={`Chặn ${user.email}`} title="Chặn người dùng" className="p-2 rounded-lg bg-destructive/10 hover:bg-destructive/20 text-destructive transition-colors">
                               <XCircle className="w-4 h-4"/>
                             </button>) : (<button type="button" onClick={() => handleUpdateStatus(user.id, 'active')} aria-label={`Bỏ chặn ${user.email}`} title="Bỏ chặn" className="p-2 rounded-lg bg-success/10 hover:bg-success/20 text-success transition-colors">
                               <CheckCircle className="w-4 h-4"/>

@@ -5,7 +5,6 @@ use crate::db::pool::DbPool;
 use sqlx::Row;
 use axum::extract::{Extension, Path, State};
 use axum::Json;
-use chrono::Utc;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::Map;
@@ -78,7 +77,7 @@ const DB_GRANT_BADGE: &str = r#"
 const DB_AWARD_POINTS: &str = r#"
     INSERT INTO "user_points"
         ("user_id", "points", "action", "source_type", "source_id", "created_at")
-    VALUES ($1::uuid,$2,$3,$4,$5,NOW())
+    VALUES ($1::uuid,$2,$3,$4,$5::uuid,NOW())
     ON CONFLICT ("user_id", "action", "source_id") DO NOTHING
 "#;
 
@@ -341,12 +340,13 @@ pub async fn grant_points(
     }
 
     let mut tx = pool.db().begin().await.map_err(AppError::from)?;
+    let reference = uuid::Uuid::new_v4().to_string();
     award_points(
         &mut tx,
         &body.user_id,
         body.points,
         "ADMIN_GRANT",
-        Some(&format!("{}-by-{}", user.id, Utc::now().timestamp_millis())),
+        Some(&reference),
     )
     .await?;
     tx.commit().await.map_err(AppError::from)?;

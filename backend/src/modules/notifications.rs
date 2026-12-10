@@ -3,7 +3,6 @@ use crate::common::error::AppError;
 use crate::common::notifications::hub;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, State};
 use axum::Json;
 use axum::response::sse::Event;

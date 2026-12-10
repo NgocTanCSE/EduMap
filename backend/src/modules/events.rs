@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use base64::Engine;
@@ -252,7 +251,7 @@ const DB_DOUBLE_REGISTRATION: &str = r#"
 const DB_AWARD_POINTS: &str = r#"
     INSERT INTO "user_points"
         ("user_id", "points", "action", "source_type", "source_id", "created_at")
-    VALUES ($1::uuid,100,'EVENT_REGISTRATION','event_registration',$2,NOW())
+    VALUES ($1::uuid,100,'EVENT_REGISTRATION','event_registration',$2::uuid,NOW())
     ON CONFLICT ("user_id", "action", "source_id") DO NOTHING
 "#;
 
@@ -369,7 +368,7 @@ pub async fn create_event(
         .await
         .map_err(AppError::from)?;
 
-    let id: String = inserted.get("id");
+    let id = crate::db::text(&inserted, "id");
     let row = crate::db::query(DB_SELECT_EVENT_BY_ID)
         .bind(&id)
         .fetch_one(pool.db())
@@ -445,7 +444,7 @@ pub async fn cancel_event(
     user: Option<Extension<AuthUser>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
-    let user = authenticated_user(user)?;
+    let _user = authenticated_user(user)?;
 
     crate::db::query(
         "UPDATE events SET status = 'cancelled', updated_at = NOW() WHERE id::text = $1",
@@ -502,8 +501,8 @@ pub async fn register_event(
         ));
     }
 
-    let capacity: Option<i64> = event.get("capacity");
-    let registered: i64 = event.get("registered_count");
+    let capacity = crate::db::opt_int(&event, "capacity");
+    let registered = crate::db::int(&event, "registered_count");
     if registered >= capacity.unwrap_or(i64::MAX) {
         let _ = tx.rollback().await;
         return Err(AppError::BadRequest("Sự kiện/Workshop đã hết chỗ!".to_string()));
@@ -525,7 +524,7 @@ pub async fn register_event(
         .await
         .map_err(AppError::from)?;
 
-    let reg_id: String = reg.get("id");
+    let reg_id = crate::db::text(&reg, "id");
 
     crate::db::query(DB_INCREMENT_REGISTRATIONS)
         .bind(1_i64)

@@ -3,7 +3,6 @@ use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
 use crate::modules::proxy::{proxy_get_aiservice, proxy_to_ai_service};
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::{Deserialize, Serialize};
@@ -274,21 +273,19 @@ pub async fn update_user_status(
     let user = authenticated_user(user)?;
     crate::common::auth::require_admin_db(pool.db(), &user).await?;
 
-    let valid_status = matches!(form.status.as_str(), "active" | "inactive" | "banned" | "pending");
-    if !valid_status {
-        return Err(AppError::BadRequest(
-            "Trạng thái không hợp lệ (active, inactive, banned, pending)".to_string(),
-        ));
-    }
+    let requested = form.status.trim().to_lowercase();
+    let status = normalize_user_status(&requested).ok_or_else(|| {
+        AppError::BadRequest("Trạng thái không hợp lệ (active, inactive, suspended)".to_string())
+    })?;
 
     let row = crate::db::query(DB_UPDATE_USER_STATUS)
-        .bind(&form.status)
+        .bind(status)
         .bind(&id)
         .fetch_one(pool.db())
         .await
         .map_err(AppError::from)?;
 
-    log_user_action(&pool, &user, "UPDATE_USER_STATUS", &id, form.status.as_str(), form.reason.as_deref())
+    log_user_action(&pool, &user, "UPDATE_USER_STATUS", &id, status, form.reason.as_deref())
         .await
         .map_err(AppError::from)?;
 
@@ -389,19 +386,17 @@ pub async fn update_user(
     };
 
     if let Some(status) = form.status.as_deref().filter(|s| !s.trim().is_empty()) {
-        let status = status.trim().to_lowercase();
-        if !matches!(status.as_str(), "active" | "inactive" | "banned" | "pending") {
-            return Err(AppError::BadRequest(
-                "Trạng thái không hợp lệ (active, inactive, banned, pending)".to_string(),
-            ));
-        }
+        let requested = status.trim().to_lowercase();
+        let status = normalize_user_status(&requested).ok_or_else(|| {
+            AppError::BadRequest("Trạng thái không hợp lệ (active, inactive, suspended)".to_string())
+        })?;
         crate::db::query(DB_UPDATE_USER_STATUS)
-            .bind(&status)
+            .bind(status)
             .bind(&id)
             .execute(pool.db())
             .await
             .map_err(AppError::from)?;
-        log_user_action(&pool, &user, "UPDATE_USER_STATUS", &id, &status, None)
+        log_user_action(&pool, &user, "UPDATE_USER_STATUS", &id, status, None)
             .await
             .map_err(AppError::from)?;
     }
@@ -468,6 +463,15 @@ pub async fn restore_user(
     }))))
 }
 
+fn normalize_user_status(status: &str) -> Option<&'static str> {
+    match status {
+        "active" => Some("active"),
+        "inactive" => Some("inactive"),
+        "banned" | "suspended" => Some("suspended"),
+        _ => None,
+    }
+}
+
 async fn log_user_action(
     pool: &DbPool,
     user: &AuthUser,
@@ -479,10 +483,14 @@ async fn log_user_action(
     let resource = "user";
     let old_data = serde_json::json!({});
     let new_data = serde_json::json!({ "action": action, "status": status, "reason": reason });
+    let db_action = match action {
+        "SOFT_DELETE_USER" => "delete",
+        _ => "update",
+    };
 
     crate::db::query(DB_INSERT_AUDIT_LOG)
         .bind(&user.id)
-        .bind(action)
+        .bind(db_action)
         .bind(resource)
         .bind(&resource_id)
         .bind(&old_data)

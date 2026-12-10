@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, State};
 use axum::Json;
 use serde::Deserialize;
@@ -76,7 +75,9 @@ fn impact_to_json(row: &sqlx::postgres::PgRow) -> Value {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityForm {
+    #[serde(alias = "challengeId")]
     challenge_id: String,
+    #[serde(alias = "carbonSavedKg")]
     carbon_saved_kg: Option<f64>,
 }
 
@@ -113,6 +114,22 @@ pub async fn log_activity(
     Json(body): Json<ActivityForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
     let user = authenticated_user(user)?;
+
+    if uuid::Uuid::parse_str(&body.challenge_id).is_err() {
+        return Err(AppError::BadRequest(
+            "Mã thử thách không hợp lệ.".to_string(),
+        ));
+    }
+    let exists = crate::db::query("SELECT 1 FROM green_challenges WHERE id::text = $1")
+        .bind(&body.challenge_id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?;
+    if exists.is_none() {
+        return Err(AppError::NotFound(
+            "Thử thách không tồn tại.".to_string(),
+        ));
+    }
 
     let carbon = body.carbon_saved_kg.unwrap_or(0.0);
     let points = (carbon * 2.0).round() as i64;

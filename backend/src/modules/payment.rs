@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, State};
 use axum::Json;
 use serde::Deserialize;
@@ -132,7 +131,7 @@ pub async fn process_payment(
         }))));
     }
 
-    let txn_id: String = transaction.get("id");
+    let txn_id = crate::db::text(&transaction, "id");
 
     let role = user.role.clone();
     let order_id = crate::db::opt_text(&transaction, "orderId");

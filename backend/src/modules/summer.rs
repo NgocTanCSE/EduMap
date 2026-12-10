@@ -30,7 +30,7 @@ const DB_INSERT_CAMPAIGN: &str = r#"
 const DB_INSERT_ACTIVITY: &str = r#"
     INSERT INTO summer_activities (campaign_id, title, description, volunteer_count,
                                    hours_spent, date, status)
-    VALUES ($1::uuid,$2,$3,$4,$5::numeric,$6,$7)
+    VALUES ($1::uuid,$2,$3,$4,$5::numeric,$6::date,$7)
     RETURNING id, campaign_id, title, description, volunteer_count,
               CAST(hours_spent AS DOUBLE PRECISION) AS "hours_spent", date, status,
               CAST(created_at AS TEXT) AS created_at

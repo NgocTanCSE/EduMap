@@ -31,6 +31,9 @@ pub fn text(row: &PgRow, col: &str) -> String {
     if let Ok(v) = row.try_get::<chrono::NaiveDateTime, _>(col) {
         return v.to_string();
     }
+    if let Ok(v) = row.try_get::<chrono::NaiveDate, _>(col) {
+        return v.format("%Y-%m-%d").to_string();
+    }
     if let Ok(v) = row.try_get::<chrono::NaiveTime, _>(col) {
         return v.format("%H:%M").to_string();
     }
@@ -73,6 +76,9 @@ pub fn opt_text(row: &PgRow, col: &str) -> Option<String> {
     }
     if let Ok(v) = row.try_get::<Option<chrono::NaiveDateTime>, _>(col) {
         return v.map(|d| d.to_string());
+    }
+    if let Ok(v) = row.try_get::<Option<chrono::NaiveDate>, _>(col) {
+        return v.map(|d| d.format("%Y-%m-%d").to_string());
     }
     if let Ok(v) = row.try_get::<Option<chrono::NaiveTime>, _>(col) {
         return v.map(|t| t.format("%H:%M").to_string());

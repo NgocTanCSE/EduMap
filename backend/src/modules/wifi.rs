@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
@@ -12,6 +11,7 @@ const DB_SELECT_WIFI_LOCATIONS: &str = r#"
     SELECT l.id::text AS id, l.name, l.address, NULL::int AS speed_mbps, NULL::boolean AS is_free,
            NULL::text AS password, NULL::text AS password_hint,
            l.is_verified AS verified, l.created_by, l.created_at,
+           to_jsonb(l)->>'rating_count' AS rating_count, to_jsonb(l)->>'rating_avg' AS rating_avg,
            ST_X(l.coordinates::geometry) AS lng, ST_Y(l.coordinates::geometry) AS lat,
            ST_AsGeoJSON(l.coordinates::geometry) AS coordinates,
            ST_AsGeoJSON(l.coordinates::geometry) AS location
@@ -24,6 +24,7 @@ const DB_SELECT_WIFI_NEARBY: &str = r#"
     SELECT l.id::text AS id, l.name, l.address, NULL::int AS speed_mbps, NULL::boolean AS is_free,
            NULL::text AS password, NULL::text AS password_hint,
            l.is_verified AS verified, l.created_by, l.created_at,
+           to_jsonb(l)->>'rating_count' AS rating_count, to_jsonb(l)->>'rating_avg' AS rating_avg,
            ST_X(l.coordinates::geometry) AS lng, ST_Y(l.coordinates::geometry) AS lat,
            ST_AsGeoJSON(l.coordinates::geometry) AS coordinates,
            ST_AsGeoJSON(l.coordinates::geometry) AS location
@@ -38,6 +39,7 @@ const DB_SELECT_WIFI_BY_ID: &str = r#"
     SELECT l.id::text AS id, l.name, l.address, NULL::int AS speed_mbps, NULL::boolean AS is_free,
            NULL::text AS password, NULL::text AS password_hint,
            l.is_verified AS verified, l.created_by, l.created_at,
+           to_jsonb(l)->>'rating_count' AS rating_count, to_jsonb(l)->>'rating_avg' AS rating_avg,
            ST_X(l.coordinates::geometry) AS lng, ST_Y(l.coordinates::geometry) AS lat,
            ST_AsGeoJSON(l.coordinates::geometry) AS coordinates,
            ST_AsGeoJSON(l.coordinates::geometry) AS location
@@ -73,6 +75,8 @@ fn location_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "password_hint": crate::db::opt_text(&row, "password_hint").unwrap_or_default(),
         "is_verified": crate::db::opt_flag(&row, "verified").unwrap_or(false),
         "reported_by": crate::db::opt_text(&row, "created_by").unwrap_or_default(),
+        "rating_avg": crate::db::opt_num(&row, "rating_avg"),
+        "rating_count": crate::db::opt_int(&row, "rating_count"),
         "created_at": crate::db::opt_text(&row, "created_at").unwrap_or_default(),
         "lat": crate::db::opt_num(&row, "lat"),
         "lng": crate::db::opt_num(&row, "lng"),

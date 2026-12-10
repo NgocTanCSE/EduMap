@@ -683,17 +683,24 @@ pub async fn create_group(
         return Err(AppError::BadRequest("Tên nhóm không được rỗng".to_string()));
     }
 
+    let kind = body.kind.as_deref().unwrap_or("study");
+    if !matches!(kind, "study" | "club" | "project" | "social" | "professional") {
+        return Err(AppError::BadRequest(
+            "Loại nhóm không hợp lệ (study, club, project, social, professional)".to_string(),
+        ));
+    }
+
     let group_id: String = crate::db::query(
         "INSERT INTO groups (name, description, avatar_url, cover_url, type, \
          member_count, privacy, owner_id, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, 1, $6, $7, NOW(), NOW()) \
+         VALUES ($1, $2, $3, $4, $5, 1, $6, $7::uuid, NOW(), NOW()) \
          RETURNING id::text AS id",
     )
     .bind(name)
     .bind(body.description.as_deref())
     .bind(body.avatar_url.as_deref())
     .bind(body.cover_url.as_deref())
-    .bind(body.kind.as_deref())
+    .bind(kind)
     .bind(body.privacy.as_deref().unwrap_or("public"))
     .bind(&user.id)
     .fetch_one(pool.db())

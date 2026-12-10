@@ -3,7 +3,6 @@ use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
 use crate::modules::proxy::proxy_to_ai_service;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use chrono::{DateTime, Datelike, Timelike, Utc};
@@ -46,16 +45,19 @@ pub struct CreateSpotForm {
     pub description: Option<String>,
     pub has_wifi: Option<bool>,
     pub has_power_outlets: Option<bool>,
+    pub quietness: Option<i64>,
     pub rating_avg: Option<f64>,
     pub total_capacity: Option<i64>,
-    pub opening_hours: Option<String>,
-    pub amenities: Option<String>,
+    #[serde(default)]
+    pub opening_hours: Option<serde_json::Value>,
+    #[serde(default)]
+    pub amenities: Option<serde_json::Value>,
 }
 
 const DB_SELECT_SPOT_BY_ID: &str = r#"
     SELECT id, name, ST_AsText(location) AS location_point, type, address,
            description, has_wifi, has_power_outlets, quietness, opening_hours,
-           amenities, rating_avg, total_capacity,
+           amenities, CAST(rating_avg AS DOUBLE PRECISION) AS rating_avg, total_capacity,
            CAST(created_at AS TEXT) AS created_at,
            CAST(last_updated AS TEXT) AS last_updated
     FROM learning_spots WHERE id::text = $1
@@ -64,7 +66,7 @@ const DB_SELECT_SPOT_BY_ID: &str = r#"
 const DB_SELECT_SPOTS_NEARBY: &str = r#"
     SELECT id, name, ST_AsText(location) AS location_point, type, address,
            description, has_wifi, has_power_outlets, quietness, opening_hours,
-           amenities, rating_avg, total_capacity,
+           amenities, CAST(rating_avg AS DOUBLE PRECISION) AS rating_avg, total_capacity,
            CAST(created_at AS TEXT) AS created_at,
            CAST(last_updated AS TEXT) AS last_updated
     FROM learning_spots
@@ -80,9 +82,9 @@ const DB_INSERT_SPOT: &str = r#"
                                 opening_hours, amenities, rating_avg,
                                 total_capacity, created_at, last_updated)
     VALUES ($1, ST_SetSRID(ST_MakePoint($2, $3), 4326), $4, $5, $6, $7, $8, $9,
-            $10, $11, $12, $13, NOW(), NOW())
+            $10::jsonb, $11::text[], $12, $13, NOW(), NOW())
     RETURNING id, name, type, address, description, has_wifi, has_power_outlets,
-              quietness, opening_hours, amenities, rating_avg, total_capacity,
+              quietness, opening_hours, amenities, CAST(rating_avg AS DOUBLE PRECISION) AS rating_avg, total_capacity,
               ST_AsText(location) AS location_point,
               CAST(created_at AS TEXT) AS created_at,
               CAST(last_updated AS TEXT) AS last_updated
@@ -101,6 +103,34 @@ fn point_to_geojson(text: Option<&str>) -> Option<Value> {
         "type": "Point",
         "coordinates": [lng, lat],
     }))
+}
+
+fn json_bindable(value: &Option<Value>) -> Option<String> {
+    match value {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                None
+            } else if serde_json::from_str::<Value>(trimmed).is_ok() {
+                Some(trimmed.to_string())
+            } else {
+                None
+            }
+        }
+        Some(other) => Some(other.to_string()),
+    }
+}
+
+fn text_list_bindable(value: &Option<Value>) -> Vec<String> {
+    match value {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|item| item.as_str().map(|s| s.to_string()))
+            .collect(),
+        Some(Value::String(s)) => serde_json::from_str::<Vec<String>>(s).unwrap_or_default(),
+        _ => Vec::new(),
+    }
 }
 
 fn parse_opening_hours(json: Option<&str>) -> Vec<(String, i64, i64)> {
@@ -194,8 +224,8 @@ fn spot_to_json(row: &sqlx::postgres::PgRow) -> Value {
         "has_wifi": crate::db::flag(&row, "has_wifi"),
         "has_power_outlets": crate::db::flag(&row, "has_power_outlets"),
         "quietness": crate::db::opt_int(&row, "quietness"),
-        "opening_hours": crate::db::opt_text(&row, "opening_hours"),
-        "amenities": crate::db::opt_text(&row, "amenities"),
+        "opening_hours": crate::db::json(&row, "opening_hours"),
+        "amenities": crate::db::text_list(&row, "amenities"),
         "rating_avg": crate::db::num(&row, "rating_avg"),
         "total_capacity": crate::db::int(&row, "total_capacity"),
         "location": point_to_geojson(crate::db::opt_text(&row, "location_point").as_deref()),
@@ -371,7 +401,7 @@ pub async fn get_availability(
 
     match row {
         Some(r) => {
-            let total_capacity: i64 = r.get("total_capacity");
+            let total_capacity = crate::db::int(&r, "total_capacity");
             let now: DateTime<Utc> = Utc::now();
             let current_hour = now.hour() as i64;
             let occupancy_rate = if current_hour >= 8 && current_hour <= 11 {
@@ -588,9 +618,9 @@ pub async fn create_spot(
         .bind(form.description.as_deref())
         .bind(form.has_wifi.unwrap_or(true))
         .bind(form.has_power_outlets.unwrap_or(true))
-        .bind(None::<i64>)
-        .bind(form.opening_hours.as_deref())
-        .bind(form.amenities.as_deref())
+        .bind(form.quietness)
+        .bind(json_bindable(&form.opening_hours))
+        .bind(text_list_bindable(&form.amenities))
         .bind(form.rating_avg)
         .bind(form.total_capacity.unwrap_or(50))
         .fetch_one(pool.db())

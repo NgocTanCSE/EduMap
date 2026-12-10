@@ -4,7 +4,6 @@ use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
 use axum::body::Body;
 use axum::response::IntoResponse;
-use sqlx::Row;
 use axum::extract::{Extension, Multipart, Path, State};
 use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use axum::http::{Response, StatusCode};

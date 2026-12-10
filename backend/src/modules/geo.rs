@@ -2,7 +2,6 @@ use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
 use axum::extract::{Query, State};
-use sqlx::Row;
 use axum::Json;
 use base64::{Engine as _, engine::general_purpose};
 use futures::future::join_all;

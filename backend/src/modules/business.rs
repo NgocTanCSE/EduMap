@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, State};
 use axum::Json;
 use serde::Deserialize;
@@ -1119,7 +1118,7 @@ pub async fn add_to_cart(
             let new_qty = crate::db::int(&r, "quantity") + quantity;
             crate::db::query(DB_UPDATE_CART_QUANTITY)
                 .bind(new_qty)
-                .bind::<String>(r.get("id"))
+                .bind(crate::db::text(&r, "id"))
                 .bind(&user.id)
                 .fetch_one(pool.db())
                 .await
@@ -1212,14 +1211,14 @@ pub async fn checkout(
     let mut order_items = Vec::new();
 
     for row in &cart_rows {
-        let product_id: Option<String> = row.get("productId");
-        let service_id: Option<String> = row.get("serviceId");
-        let quantity: i64 = row.get("quantity");
+        let product_id = crate::db::opt_text(row, "productId");
+        let service_id = crate::db::opt_text(row, "serviceId");
+        let quantity = crate::db::int(row, "quantity");
 
         if let Some(pid) = product_id {
-            let stock: i64 = row.get("product_stock");
+            let stock = crate::db::int(row, "product_stock");
             if stock < quantity {
-                let name: String = row.get("product_name");
+                let name = crate::db::text(row, "product_name");
                 let _ = tx.rollback().await;
                 return Err(AppError::BadRequest(format!(
                     "Sản phẩm {} không đủ tồn kho.",
@@ -1233,12 +1232,12 @@ pub async fn checkout(
                 .await
                 .map_err(to_app_error)?;
 
-            let price: Option<String> = row.get("product_price");
+            let price = crate::db::opt_text(row, "product_price");
             let price_f64 = price.as_ref().and_then(|p| p.parse::<f64>().ok()).unwrap_or(0.0);
             total_amount += price_f64 * quantity as f64;
             order_items.push((Some(pid), None, quantity, price.unwrap_or_default()));
         } else if let Some(sid) = service_id {
-            let price: Option<String> = row.get("service_price");
+            let price = crate::db::opt_text(row, "service_price");
             let price_f64 = price.as_ref().and_then(|p| p.parse::<f64>().ok()).unwrap_or(0.0);
             total_amount += price_f64 * quantity as f64;
             order_items.push((None, Some(sid), quantity, price.unwrap_or_default()));
@@ -1253,7 +1252,7 @@ pub async fn checkout(
         .await
         .map_err(to_app_error)?;
 
-    let order_id: String = order_row.get("id");
+    let order_id = crate::db::text(&order_row, "id");
 
     for (pid, sid, qty, price_str) in order_items {
         crate::db::query(DB_INSERT_ORDER_ITEM)
@@ -1318,7 +1317,7 @@ pub async fn get_my_orders(State(pool): State<DbPool>, user: Option<Extension<Au
         let mut by_order: std::collections::HashMap<String, Vec<Value>> =
             std::collections::HashMap::new();
         for r in &item_rows {
-            let order_id: String = r.get("orderId");
+            let order_id = crate::db::text(r, "orderId");
             by_order.entry(order_id).or_default().push(serde_json::json!({
                 "id": crate::db::text(&r, "id"),
                 "product_id": crate::db::opt_text(&r, "productId"),

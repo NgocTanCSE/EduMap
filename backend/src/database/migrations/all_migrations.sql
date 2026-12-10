@@ -641,6 +641,106 @@ CREATE INDEX IF NOT EXISTS idx_roles_system ON roles(system_created);
 
 
 -- --------------------------------------------------------------------------
+-- SCHEMA — enum types module nghề nghiệp (drift production thiếu 5 type)
+-- nguồn: fix_career_enums.sql
+-- --------------------------------------------------------------------------
+DO $$ BEGIN
+    CREATE TYPE job_type_enum AS ENUM ('full_time', 'part_time', 'internship', 'freelance', 'contract', 'course');
+EXCEPTION WHEN duplicate_object THEN RAISE NOTICE 'job_type_enum: da ton tai, bo qua';
+WHEN others THEN RAISE WARNING 'job_type_enum: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE job_status_enum AS ENUM ('active', 'inactive', 'closed', 'pending');
+EXCEPTION WHEN duplicate_object THEN RAISE NOTICE 'job_status_enum: da ton tai, bo qua';
+WHEN others THEN RAISE WARNING 'job_status_enum: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE user_career_status_enum AS ENUM ('active', 'inactive', 'completed');
+EXCEPTION WHEN duplicate_object THEN RAISE NOTICE 'user_career_status_enum: da ton tai, bo qua';
+WHEN others THEN RAISE WARNING 'user_career_status_enum: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE skill_proficiency_enum AS ENUM ('beginner', 'intermediate', 'advanced', 'expert');
+EXCEPTION WHEN duplicate_object THEN RAISE NOTICE 'skill_proficiency_enum: da ton tai, bo qua';
+WHEN others THEN RAISE WARNING 'skill_proficiency_enum: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE application_status_enum AS ENUM ('pending', 'reviewed', 'accepted', 'rejected', 'withdrawn');
+EXCEPTION WHEN duplicate_object THEN RAISE NOTICE 'application_status_enum: da ton tai, bo qua';
+WHEN others THEN RAISE WARNING 'application_status_enum: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'jobs'
+                 AND column_name = 'job_type' AND data_type = 'USER-DEFINED'
+                 AND udt_name <> 'job_type_enum') THEN
+        ALTER TABLE jobs ALTER COLUMN job_type DROP DEFAULT;
+        ALTER TABLE jobs ALTER COLUMN job_type TYPE job_type_enum
+            USING (CASE WHEN job_type::text IN ('full_time', 'part_time', 'internship', 'freelance', 'contract', 'course')
+                        THEN job_type::text::job_type_enum ELSE 'full_time'::job_type_enum END);
+        ALTER TABLE jobs ALTER COLUMN job_type SET DEFAULT 'full_time';
+        RAISE NOTICE 'jobs.job_type -> job_type_enum';
+    END IF;
+EXCEPTION WHEN others THEN RAISE WARNING 'jobs.job_type: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'jobs'
+                 AND column_name = 'status' AND data_type = 'USER-DEFINED'
+                 AND udt_name <> 'job_status_enum') THEN
+        ALTER TABLE jobs ALTER COLUMN status DROP DEFAULT;
+        ALTER TABLE jobs ALTER COLUMN status TYPE job_status_enum
+            USING (CASE WHEN status::text IN ('active', 'inactive', 'closed', 'pending')
+                        THEN status::text::job_status_enum ELSE 'active'::job_status_enum END);
+        ALTER TABLE jobs ALTER COLUMN status SET DEFAULT 'active';
+        RAISE NOTICE 'jobs.status -> job_status_enum';
+    END IF;
+EXCEPTION WHEN others THEN RAISE WARNING 'jobs.status: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'user_careers'
+                 AND column_name = 'status' AND data_type = 'USER-DEFINED'
+                 AND udt_name <> 'user_career_status_enum') THEN
+        ALTER TABLE user_careers ALTER COLUMN status DROP DEFAULT;
+        ALTER TABLE user_careers ALTER COLUMN status TYPE user_career_status_enum
+            USING (CASE WHEN status::text IN ('active', 'inactive', 'completed')
+                        THEN status::text::user_career_status_enum ELSE 'active'::user_career_status_enum END);
+        ALTER TABLE user_careers ALTER COLUMN status SET DEFAULT 'active';
+        RAISE NOTICE 'user_careers.status -> user_career_status_enum';
+    END IF;
+EXCEPTION WHEN others THEN RAISE WARNING 'user_careers.status: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'user_skills'
+                 AND column_name = 'proficiency_level' AND data_type = 'USER-DEFINED'
+                 AND udt_name <> 'skill_proficiency_enum') THEN
+        ALTER TABLE user_skills ALTER COLUMN proficiency_level DROP DEFAULT;
+        ALTER TABLE user_skills ALTER COLUMN proficiency_level TYPE skill_proficiency_enum
+            USING (CASE WHEN proficiency_level::text IN ('beginner', 'intermediate', 'advanced', 'expert')
+                        THEN proficiency_level::text::skill_proficiency_enum ELSE 'beginner'::skill_proficiency_enum END);
+        ALTER TABLE user_skills ALTER COLUMN proficiency_level SET DEFAULT 'beginner';
+        RAISE NOTICE 'user_skills.proficiency_level -> skill_proficiency_enum';
+    END IF;
+EXCEPTION WHEN others THEN RAISE WARNING 'user_skills.proficiency_level: %', SQLERRM; END $$;
+
+DO $$ BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'applications'
+                 AND column_name = 'status' AND data_type = 'USER-DEFINED'
+                 AND udt_name <> 'application_status_enum') THEN
+        ALTER TABLE applications ALTER COLUMN status DROP DEFAULT;
+        ALTER TABLE applications ALTER COLUMN status TYPE application_status_enum
+            USING (CASE WHEN status::text IN ('pending', 'reviewed', 'accepted', 'rejected', 'withdrawn')
+                        THEN status::text::application_status_enum ELSE 'pending'::application_status_enum END);
+        ALTER TABLE applications ALTER COLUMN status SET DEFAULT 'pending';
+        RAISE NOTICE 'applications.status -> application_status_enum';
+    END IF;
+EXCEPTION WHEN others THEN RAISE WARNING 'applications.status: %', SQLERRM; END $$;
+
+
+-- --------------------------------------------------------------------------
 -- SCHEMA — sửa cột/bảng lệch
 -- nguồn: schema_fixes.sql (630 dòng)
 -- --------------------------------------------------------------------------

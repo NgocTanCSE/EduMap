@@ -3,7 +3,6 @@ use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
 use crate::modules::proxy::proxy_to_ai_service;
-use sqlx::Row;
 use axum::extract::{Extension, Path, Query, State};
 use axum::Json;
 use chrono::{Datelike, NaiveDate, Utc};
@@ -742,6 +741,23 @@ pub async fn add_availability(
     if !is_time(&form.start_time) || !is_time(&form.end_time) {
         return Err(AppError::BadRequest(
             "start_time/end_time phải có dạng HH:MM".to_string(),
+        ));
+    }
+
+    let duplicate = crate::db::query(
+        "SELECT 1 FROM mentor_availabilities \
+         WHERE mentor_id::text = $1 AND day_of_week = $2 AND start_time = $3::time LIMIT 1",
+    )
+    .bind(&user.id)
+    .bind(form.day_of_week as i32)
+    .bind(&form.start_time)
+    .fetch_optional(pool.db())
+    .await
+    .map_err(AppError::from)?;
+
+    if duplicate.is_some() {
+        return Err(AppError::Conflict(
+            "Khung giờ này đã có trong lịch rảnh của bạn.".to_string(),
         ));
     }
 

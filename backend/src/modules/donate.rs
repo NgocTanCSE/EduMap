@@ -4,7 +4,6 @@ use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
 use axum::body::to_bytes;
 use axum::body::Body;
-use sqlx::Row;
 use axum::extract::{Extension, Path, State};
 use axum::http::Request;
 use axum::Json;
@@ -231,8 +230,8 @@ const DB_INSERT_CAMPAIGN: &str = r#"
          "created_at", "updated_at")
     VALUES ($1, $2, $3::numeric, 0, 'active', $4::uuid,
             ST_SetSRID(ST_MakePoint($5::double precision, $6::double precision), 4326)::geography,
-            $7, $8, $9, NOW(), NOW())
-    RETURNING "id"
+            $7::timestamptz, $8::timestamptz, $9::jsonb, NOW(), NOW())
+    RETURNING CAST("id" AS TEXT) AS "id"
 "#;
 
 const DB_LOCK_CAMPAIGN: &str = r#"
@@ -368,7 +367,7 @@ pub async fn create_campaign(
         .await
         .map_err(to_app_error)?;
 
-    let id: String = inserted.get("id");
+    let id = crate::db::text(&inserted, "id");
     let row = crate::db::query(DB_CAMPAIGN_BY_ID)
         .bind(&id)
         .fetch_one(pool.db())
@@ -474,7 +473,7 @@ pub async fn process_donation(
         }
     };
 
-    let status: Option<String> = campaign.get("status");
+    let status = crate::db::opt_text(&campaign, "status");
     if status.as_deref() != Some("active") {
         let _ = tx.rollback().await;
         return Err(AppError::BadRequest(

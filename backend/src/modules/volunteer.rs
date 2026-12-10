@@ -26,7 +26,7 @@ const DB_SELECT_ALL_ACTIVITIES: &str = r#"
 const DB_INSERT_ACTIVITY: &str = r#"
     INSERT INTO volunteer_activities (volunteer_id, title, description,
                                       campaign_name, hours, date, status)
-    VALUES ($1::uuid, $2, $3, $4, $5, $6, 'pending')
+    VALUES ($1::uuid, $2, $3, $4, $5, $6::date, 'pending')
     RETURNING id::text AS id, title, description, campaign_name, hours, date, status,
               CAST(created_at AS TEXT) AS created_at
 "#;

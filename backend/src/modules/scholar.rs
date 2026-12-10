@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 const DB_SELECT_SCHOLARSHIPS: &str = r#"
-    SELECT id, title, provider, value_amount, deadline,
+    SELECT id, title, provider, CAST(value_amount AS DOUBLE PRECISION) AS value_amount, deadline,
            CAST(status AS TEXT) AS status,
            CAST(eligibility_criteria AS TEXT) AS eligibility_criteria,
            apply_url,
@@ -22,7 +22,7 @@ const DB_SELECT_SCHOLARSHIPS: &str = r#"
 "#;
 
 const DB_SELECT_SCHOLARSHIP_BY_ID: &str = r#"
-    SELECT id, title, description, provider, value_amount, deadline,
+    SELECT id, title, description, provider, CAST(value_amount AS DOUBLE PRECISION) AS value_amount, deadline,
            CAST(status AS TEXT) AS status,
            CAST(eligibility_criteria AS TEXT) AS eligibility_criteria,
            apply_url,
@@ -38,7 +38,7 @@ const DB_INSERT_SCHOLARSHIP: &str = r#"
     INSERT INTO scholarships (title, description, provider, value_amount,
                               deadline, eligibility_criteria, apply_url, status, owner_id)
     VALUES ($1, $2, $3, $4, $5::timestamptz, $6::jsonb, $7, $8, $9::uuid)
-    RETURNING id::text AS id, title, description, provider, value_amount, deadline,
+    RETURNING id::text AS id, title, description, provider, CAST(value_amount AS DOUBLE PRECISION) AS value_amount, deadline,
               CAST(status AS TEXT) AS status,
               CAST(eligibility_criteria AS TEXT) AS eligibility_criteria,
               apply_url,
@@ -54,12 +54,12 @@ const DB_UPDATE_SCHOLARSHIP: &str = r#"
         provider = COALESCE($3, provider),
         value_amount = COALESCE($4, value_amount),
         deadline = COALESCE($5::timestamptz, deadline),
-        eligibility_criteria = COALESCE($6, eligibility_criteria),
+        eligibility_criteria = COALESCE($6::jsonb, eligibility_criteria),
         apply_url = COALESCE($7, apply_url),
         status = COALESCE($8, status),
         updated_at = NOW()
     WHERE id::text = $9
-    RETURNING id::text AS id, title, description, provider, value_amount, deadline,
+    RETURNING id::text AS id, title, description, provider, CAST(value_amount AS DOUBLE PRECISION) AS value_amount, deadline,
               CAST(status AS TEXT) AS status,
               CAST(eligibility_criteria AS TEXT) AS eligibility_criteria,
               apply_url,
@@ -360,6 +360,19 @@ pub async fn create_scholarship(
         _ => return Err(AppError::BadRequest("Tiêu đề học bổng không được rỗng.".to_string())),
     };
 
+    let duplicate = crate::db::query(
+        "SELECT id::text AS id FROM scholarships WHERE title = $1 LIMIT 1",
+    )
+    .bind(title.as_str())
+    .fetch_optional(pool.db())
+    .await
+    .map_err(AppError::from)?;
+    if duplicate.is_some() {
+        return Err(AppError::Conflict(
+            "Học bổng với tiêu đề này đã tồn tại.".to_string(),
+        ));
+    }
+
     let row = crate::db::query(DB_INSERT_SCHOLARSHIP)
         .bind(Some(title.as_str()))
         .bind(body.description.as_deref())
@@ -403,6 +416,22 @@ pub async fn update_scholarship(
         if owner.as_deref() != Some(user.id.as_str()) {
             return Err(AppError::Forbidden(
                 "Bạn chỉ có thể sửa học bổng do mình tạo.".to_string(),
+            ));
+        }
+    }
+
+    if let Some(title) = body.title.as_ref().filter(|t| !t.trim().is_empty()) {
+        let duplicate = crate::db::query(
+            "SELECT id::text AS id FROM scholarships WHERE title = $1 AND id::text <> $2 LIMIT 1",
+        )
+        .bind(title.as_str())
+        .bind(&id)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?;
+        if duplicate.is_some() {
+            return Err(AppError::Conflict(
+                "Học bổng với tiêu đề này đã tồn tại.".to_string(),
             ));
         }
     }

@@ -2,7 +2,6 @@ use crate::common::auth::{authenticated_user, AuthUser};
 use crate::common::error::AppError;
 use crate::common::response::ApiResponse;
 use crate::db::pool::DbPool;
-use sqlx::Row;
 use axum::extract::{Extension, Path, State};
 use axum::Json;
 use chrono::Utc;
@@ -46,7 +45,7 @@ const DB_REGISTER_TEAM: &str = r#"
 
 const DB_TEAM_BY_ID_AND_LEADER: &str = r#"
     SELECT CAST("id" AS TEXT) AS "id", "team_name", "hackathon_id", "leader_id", "members",
-           "repo_url", "demo_video", "score", "feedback", "status",
+           "repo_url", "demo_video", CAST("score" AS DOUBLE PRECISION) AS "score", "feedback", "status",
            CAST("created_at" AS TEXT) AS "created_at"
     FROM "hackathon_teams"
     WHERE "id"::text = $1 AND "leader_id"::text = $2
@@ -54,7 +53,7 @@ const DB_TEAM_BY_ID_AND_LEADER: &str = r#"
 
 const DB_TEAM_BY_ID: &str = r#"
     SELECT CAST("id" AS TEXT) AS "id", "team_name", "hackathon_id", "leader_id", "members",
-           "repo_url", "demo_video", "score", "feedback", "status",
+           "repo_url", "demo_video", CAST("score" AS DOUBLE PRECISION) AS "score", "feedback", "status",
            CAST("created_at" AS TEXT) AS "created_at"
     FROM "hackathon_teams"
     WHERE "id"::text = $1
@@ -72,7 +71,7 @@ const DB_JUDGE_TEAM: &str = r#"
     UPDATE "hackathon_teams"
     SET "score" = $1, "feedback" = $2, "status" = 'judged'
     WHERE "id"::text = $3 AND "status" = 'submitted'
-    RETURNING CAST("id" AS TEXT) AS "id", "team_name", "score", "feedback", "status"
+    RETURNING CAST("id" AS TEXT) AS "id", "team_name", CAST("score" AS DOUBLE PRECISION) AS "score", "feedback", "status"
 "#;
 
 fn hackathon_to_json(row: &sqlx::postgres::PgRow) -> Value {
@@ -183,7 +182,7 @@ pub async fn register_team(
         None => return Err(AppError::NotFound("Không tìm thấy cuộc thi Hackathon".to_string())),
     };
 
-    let status: Option<String> = hackathon.get("status");
+    let status = crate::db::opt_text(&hackathon, "status");
     if status.as_deref() == Some("completed") {
         return Err(AppError::BadRequest(
             "Cuộc thi này đã kết thúc, không thể đăng ký thêm.".to_string(),

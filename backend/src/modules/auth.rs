@@ -163,14 +163,20 @@ pub struct ChangePasswordForm {
 
 #[derive(Debug, Deserialize)]
 pub struct ProfileForm {
-    pub full_name: String,
+    #[serde(default)]
+    pub full_name: Option<String>,
+    #[serde(default)]
     pub avatar_url: Option<String>,
-    pub phone: String,
-    pub bio: String,
-    pub location: String,
-    pub mbti_type: String,
-    pub date_of_birth: String,
-    pub major: String,
+    #[serde(default)]
+    pub phone: Option<String>,
+    #[serde(default)]
+    pub bio: Option<String>,
+    #[serde(default)]
+    pub mbti_type: Option<String>,
+    #[serde(default)]
+    pub date_of_birth: Option<String>,
+    #[serde(default)]
+    pub major: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -259,10 +265,14 @@ const DB_ENABLE_2FA: &str = r#"
     "#;
 
 const DB_UPDATE_PROFILE: &str = r#"
-        UPDATE users SET full_name = $1, avatar_url = $2, phone = $3,
-               bio = $4, location = $5, mbti_type = $6, date_of_birth = $7::date,
-               major = $8, updated_at = NOW()
-        WHERE id::text = $9 AND deleted_at IS NULL
+        UPDATE users SET full_name = COALESCE($1, full_name),
+               avatar_url = COALESCE($2, avatar_url),
+               phone = COALESCE($3, phone),
+               bio = COALESCE($4, bio),
+               mbti_type = COALESCE($5, mbti_type),
+               date_of_birth = COALESCE($6::date, date_of_birth),
+               major = COALESCE($7, major), updated_at = NOW()
+        WHERE id::text = $8 AND deleted_at IS NULL
     "#;
 
 const DB_SELECT_PREFERENCES: &str = r#"
@@ -273,12 +283,18 @@ const DB_SELECT_PREFERENCES: &str = r#"
     "#;
 
 const DB_UPDATE_PREFERENCES: &str = r#"
-        INSERT INTO user_preferences (user_id, language, theme, notifications_enabled,
-                                      privacy_level, notification_settings, updated_at)
-        VALUES ($1::uuid,$2,$3,$4,$5,$6,NOW())
-        ON CONFLICT (user_id) DO UPDATE SET
-            language = $2, theme = $3, notifications_enabled = $4,
-            privacy_level = $5, notification_settings = $6, updated_at = NOW()
+        WITH updated AS (
+            UPDATE user_preferences SET
+                language = $2, theme = $3, notifications_enabled = $4,
+                privacy_level = $5, notification_settings = $6, updated_at = NOW()
+            WHERE user_id::text = $1
+            RETURNING user_id
+        )
+        INSERT INTO user_preferences (id, user_id, language, theme,
+                                      notifications_enabled, privacy_level,
+                                      notification_settings, created_at, updated_at)
+        SELECT uuid_generate_v4(), $1::uuid, $2, $3, $4, $5, $6, NOW(), NOW()
+        WHERE NOT EXISTS (SELECT 1 FROM updated)
     "#;
 
 const DB_INSERT_RESET_TOKEN: &str = r#"
@@ -668,14 +684,13 @@ pub async fn update_profile(
     let profile = find_user_by_id(pool.db(), &user.id).await?
         .ok_or_else(|| AppError::NotFound("Người dùng không tồn tại.".to_string()))?;
     crate::db::query(DB_UPDATE_PROFILE)
-        .bind(&form.full_name)
-        .bind(&form.avatar_url)
-        .bind(&form.phone)
-        .bind(&form.bio)
-        .bind(&form.location)
-        .bind(&form.mbti_type)
-        .bind(&form.date_of_birth)
-        .bind(&form.major)
+        .bind(form.full_name.as_deref())
+        .bind(form.avatar_url.as_deref())
+        .bind(form.phone.as_deref())
+        .bind(form.bio.as_deref())
+        .bind(form.mbti_type.as_deref())
+        .bind(form.date_of_birth.as_deref())
+        .bind(form.major.as_deref())
         .bind(&profile.id)
         .execute(pool.db())
         .await
@@ -684,7 +699,7 @@ pub async fn update_profile(
         axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
             "userId": profile.id,
             "email": profile.email,
-            "full_name": profile.full_name,
+            "full_name": form.full_name.clone().unwrap_or(profile.full_name),
             "role": profile.role,
             "avatar_url": form.avatar_url.clone().unwrap_or_default(),
         }))).into_response(),
