@@ -2,7 +2,6 @@
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Trophy, ArrowRight } from 'lucide-react';
-import Link from 'next/link';
 import { hackathonService, Hackathon } from '../../src/services/hackathon.service';
 import { toast } from "@/src/lib/toast";
 import ContentShell from '@/components/ui/ContentShell';
@@ -12,12 +11,17 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import Skeleton from '@/components/ui/skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import Pagination from '@/components/ui/Pagination';
+import { DetailPopup } from '@/components/ui/DetailPopup';
+import { Button } from '@/components/ui/button';
+import { descriptionBody } from '@/src/lib/description';
+
 export default function HackathonListPage() {
     const [hackathons, setHackathons] = useState<Hackathon[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [page, setPage] = useState(1);
     const pageSize = 6;
+    const [selected, setSelected] = useState<Hackathon | null>(null);
     useEffect(() => {
         fetchHackathons();
     }, []);
@@ -64,7 +68,7 @@ export default function HackathonListPage() {
             {filteredHackathons.slice((page - 1) * pageSize, page * pageSize).map(hackathon => {
                 const startDate = new Date(hackathon.start_date);
                 const endDate = new Date(hackathon.end_date);
-                return (<Link href={`/hackathon/${hackathon.id}`} key={hackathon.id} className="group">
+                return (<button type="button" onClick={() => setSelected(hackathon)} key={hackathon.id} className="group block w-full text-left">
                   <div className="flex flex-col h-full rounded-[22px] border border-border/80 bg-card shadow-orvel hover:shadow-pop transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/20 overflow-hidden">
                     <div className="h-1.5 w-full bg-primary/40 rounded-t-lg"/>
                     <CardHeader>
@@ -96,10 +100,26 @@ export default function HackathonListPage() {
                       </div>
                     </CardContent>
                   </div>
-                </Link>);
+                </button>);
             })}
           </div>) : (<EmptyState title="Chưa có cuộc thi nào" description="Các cuộc thi sẽ xuất hiện tại đây khi có cập nhật."/>)}
         {!loading && filteredHackathons.length > 0 && (<Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} totalItems={filteredHackathons.length} pageSize={pageSize}/>)}
       </div>
+
+      {selected && (() => {
+            const body = descriptionBody(selected.description);
+            const start = new Date(selected.start_date);
+            const end = new Date(selected.end_date);
+            const statusLabel = selected.status === 'ongoing' ? 'ĐANG DIỄN RA' : selected.status === 'upcoming' ? 'SẮP MỞ ĐĂNG KÝ' : 'ĐÃ KẾT THÚC';
+            return (<DetailPopup open={!!selected} onClose={() => setSelected(null)} title={selected.title} subtitle={<span className="inline-flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5"/>{Number.isNaN(start.getTime()) ? 'Chưa xác định' : `${start.toLocaleDateString('vi-VN')} - ${end.toLocaleDateString('vi-VN')}`}</span>} maxWidth="2xl">
+                <div className="space-y-4 text-sm">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] font-bold text-foreground/70">{statusLabel}</span>
+                  <p className="whitespace-pre-wrap leading-relaxed text-foreground/70">{body || 'Chưa có thông tin chi tiết.'}</p>
+                  <div className="border-t border-border pt-4">
+                    <Button onClick={() => { window.location.href = `/hackathon/${selected.id}`; }} className="w-full rounded-xl py-3 text-sm font-bold">Mở trang cuộc thi <ArrowRight className="ml-1.5 h-4 w-4"/></Button>
+                  </div>
+                </div>
+              </DetailPopup>);
+        })()}
     </ContentShell>);
 }

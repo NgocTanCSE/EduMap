@@ -191,6 +191,7 @@ export default function ScholarshipPage() {
     const paginatedScholarships = filteredScholarships.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     return (<ContentShell>
       <HubTabBar hubId="learn"/>
+      <SectionHeader title="Quỹ Học bổng Tương lai" subtitle="EduMap tự động đối chiếu hồ sơ học thuật và hoạt động ngoại khóa để tìm học bổng phù hợp nhất." icon={GraduationCap} right={<span className="text-xs text-muted-foreground">{scholarships.length} chương trình</span>}/>
       
       {showApplyModal && selectedScholarship && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="bg-card border border-border rounded-xl p-8 max-w-2xl w-full shadow-lg relative">
@@ -232,9 +233,6 @@ export default function ScholarshipPage() {
           </div>
         </div>)}
 
-      <SectionHeader title="Quỹ Học bổng Tương lai" subtitle="EduMap tự động đối chiếu hồ sơ học thuật và hoạt động ngoại khóa để tìm học bổng phù hợp nhất." icon={GraduationCap} right={<span className="text-xs text-foreground/40">{scholarships.length} chương trình</span>}/>
-
-      
       <div className="mb-6 p-4 bg-card/50 border border-border rounded-xl">
         <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
           <FileText className="w-4 h-4"/>
@@ -305,7 +303,7 @@ export default function ScholarshipPage() {
                       <DollarSign className="w-3.5 h-3.5"/>
                       {Number(item.value_amount) > 0
                         ? `${Number(item.value_amount).toLocaleString("vi-VN")} VNĐ`
-                        : "Theo thông báo"}`
+                        : "Theo thông báo"}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                       <Clock className="w-3 h-3 text-muted-foreground"/>

@@ -6,14 +6,20 @@ import { ArrowUpRight, Layers, Search, X } from "lucide-react";
 import SectionHeader from "@/components/ui/SectionHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
-import { FEATURES, FEATURE_GROUPS, matchesFeature, type FeatureGroupId, } from "@/src/lib/feature-catalog";
+import { FEATURE_GROUPS, matchesFeature, accessibleFeatures, type FeatureGroupId, } from "@/src/lib/feature-catalog";
+import { useAuth } from "@/src/contexts/AuthContext";
 const ALL_GROUPS = "all" as const;
 type GroupFilter = typeof ALL_GROUPS | FeatureGroupId;
 export default function FeaturesHubPage() {
+    const { user } = useAuth();
+    // Chỉ liệt kê tính năng người dùng mở được: /school, /teacher, /sponsor là
+    // trang quản trị, học sinh thấy chúng trong danh mục rồi bấm vào chỉ nhận
+    // "Bạn không có quyền truy cập" (§50.5).
+    const features = useMemo(() => accessibleFeatures(user?.role), [user?.role]);
     const [query, setQuery] = useState("");
     const [activeGroup, setActiveGroup] = useState<GroupFilter>(ALL_GROUPS);
-    const filtered = useMemo(() => FEATURES.filter((feature) => (activeGroup === ALL_GROUPS || feature.group === activeGroup) &&
-        matchesFeature(feature, query)), [query, activeGroup]);
+    const filtered = useMemo(() => features.filter((feature) => (activeGroup === ALL_GROUPS || feature.group === activeGroup) &&
+        matchesFeature(feature, query)), [features, query, activeGroup]);
     const visibleGroups = useMemo(() => FEATURE_GROUPS.map((group) => ({
         ...group,
         items: filtered.filter((feature) => feature.group === group.id),
@@ -24,7 +30,7 @@ export default function FeaturesHubPage() {
         <InteractiveGridPattern className="opacity-30 [mask-image:radial-gradient(500px_circle_at_top,white,transparent)]"/>
         <div className="relative z-10 space-y-6">
           <SectionHeader icon={Layers} title="Tất cả tính năng" subtitle="Một danh mục duy nhất cho toàn bộ EduMap — tìm theo tên, mô tả hoặc nhóm." right={<span className="inline-flex items-center rounded-full border border-border bg-secondary/80 px-3 py-1 text-xs font-semibold text-foreground/80">
-                {FEATURES.length} tính năng
+                {features.length} tính năng
               </span>}/>
 
           <div className="space-y-3">
@@ -40,11 +46,11 @@ export default function FeaturesHubPage() {
           <button type="button" onClick={() => setActiveGroup(ALL_GROUPS)} aria-pressed={activeGroup === ALL_GROUPS} className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeGroup === ALL_GROUPS
             ? "border-primary/50 bg-primary/15 text-primary"
             : "border-border bg-card text-foreground/60 hover:border-border hover:text-foreground"}`}>
-            Tất cả ({FEATURES.length})
+            Tất cả ({features.length})
           </button>
           {FEATURE_GROUPS.map((group) => {
             const Icon = group.icon;
-            const count = FEATURES.filter((f) => f.group === group.id).length;
+            const count = features.filter((f) => f.group === group.id).length;
             return (<button key={group.id} type="button" onClick={() => setActiveGroup(group.id)} aria-pressed={activeGroup === group.id} className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeGroup === group.id
                     ? "border-primary/50 bg-primary/15 text-primary"
                     : "border-border bg-card text-foreground/60 hover:text-foreground"}`}>

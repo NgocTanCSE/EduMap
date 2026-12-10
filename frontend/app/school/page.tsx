@@ -443,25 +443,40 @@ function SchoolConsolePageInner() {
     }
 
     if (!canManage) {
+        // Không hiện một trang "không có quyền" chết chóc cho học sinh: chuyển
+        // họ về bảng điều khiển (kèm đăng nhập nếu chưa có tài khoản). Trang này
+        // chỉ dành cho vai trò quản trị nội dung (§50.5).
+        if (!user) {
+            return (
+                <ContentShell>
+                    <div className="card-surface mx-auto max-w-md space-y-4 p-6 text-center">
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/70">
+                            <SchoolIcon className="h-6 w-6" />
+                        </div>
+                        <h1 className="h2-section">Đăng nhập để quản lý nhà trường</h1>
+                        <p className="text-sm text-foreground/55">
+                            Trang Quản lý Nhà trường dành cho tài khoản đại diện trường, giảng viên hoặc quản trị viên.
+                        </p>
+                        <Button onClick={() => (window.location.href = "/auth/login?redirect=/school")} className="w-full">
+                            Đăng nhập
+                        </Button>
+                    </div>
+                </ContentShell>
+            );
+        }
         return (
             <ContentShell>
-                <div className="card-surface mx-auto max-w-xl space-y-4 p-6 text-center">
+                <div className="card-surface mx-auto max-w-md space-y-4 p-6 text-center">
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/70">
                         <SchoolIcon className="h-6 w-6" />
                     </div>
-                    <h1 className="h2-section">Bạn không có quyền truy cập trang này.</h1>
+                    <h1 className="h2-section">Trang dành cho nhà trường</h1>
                     <p className="text-sm text-foreground/55">
-                        Trang Quản lý Nhà trường dành cho tài khoản đại diện trường, giảng viên hoặc quản trị viên.
-                        {!user ? " Bạn cần đăng nhập trước." : ""}
+                        Tài khoản của bạn chưa được cấp quyền quản lý nhà trường. Vui lòng quay lại bảng điều khiển.
                     </p>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                        <Button onClick={() => (window.location.href = "/auth/login?redirect=/school")}>
-                            Đăng nhập
-                        </Button>
-                        <Link href="/dashboard" className="form-button px-4">
-                            Về bảng điều khiển
-                        </Link>
-                    </div>
+                    <Link href="/dashboard" className="form-button w-full px-4">
+                        Về bảng điều khiển
+                    </Link>
                 </div>
             </ContentShell>
         );

@@ -1,7 +1,13 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from 'react';
-import { Globe, PlaneTakeoff, GraduationCap, MapPin, Users, Loader2, ArrowRight, Search, Navigation } from 'lucide-react';
+import { PlaneTakeoff, MapPin, Users, Loader2, ArrowRight, Navigation, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import ContentShell from '@/components/ui/ContentShell';
+import SectionHeader from '@/components/ui/SectionHeader';
+import SearchInput from '@/components/ui/SearchInput';
+import EmptyState from '@/components/ui/EmptyState';
+import { DetailPopup } from '@/components/ui/DetailPopup';
 import { intlService, InternationalProgram, AlumniNetwork } from '../../src/services/intl.service';
 import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
@@ -21,6 +27,7 @@ export default function IntlPage() {
     const [alumniPage, setAlumniPage] = useState(1);
     const alumniPageSize = 8;
     const [showJoinModal, setShowJoinModal] = useState(false);
+    const [selectedProgram, setSelectedProgram] = useState<InternationalProgram | null>(null);
     const [joinForm, setJoinForm] = useState({
         university: '',
         country: '',
@@ -120,8 +127,9 @@ export default function IntlPage() {
         (a.university || '').toLowerCase().includes(alumniSearch.toLowerCase()) ||
         (a.major || '').toLowerCase().includes(alumniSearch.toLowerCase()));
     const paginatedAlumni = filteredAlumni.slice((alumniPage - 1) * alumniPageSize, alumniPage * alumniPageSize);
-    return (<div className="relative w-full bg-background px-4 py-6 text-foreground sm:px-6 sm:py-8">
+    return (<ContentShell>
       <HubTabBar hubId="learn"/>
+      <SectionHeader title="Du học & Trao đổi" subtitle="Chương trình trao đổi, học bổng quốc tế và mạng lưới lưu học sinh Việt Nam trên toàn cầu." icon={PlaneTakeoff}/>
 
       {showJoinModal && (<div className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
             <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 max-w-md w-full relative shadow-xl">
@@ -166,41 +174,21 @@ export default function IntlPage() {
             </div>
         </div>)}
 
-      <div className="w-full mx-auto space-y-8">
+      <div role="tablist" aria-label="Nội dung du học" className="flex flex-wrap gap-2">
+        <button role="tab" aria-selected={activeTab === 'programs'} onClick={() => setActiveTab('programs')} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${activeTab === 'programs' ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-foreground/70 hover:bg-muted'}`}>
+          <PlaneTakeoff className="w-4 h-4"/> Chương trình quốc tế
+        </button>
+        <button role="tab" aria-selected={activeTab === 'alumni'} onClick={() => setActiveTab('alumni')} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wide transition-colors ${activeTab === 'alumni' ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-foreground/70 hover:bg-muted'}`}>
+          <Users className="w-4 h-4"/> Mạng lưới lưu học sinh
+        </button>
+      </div>
 
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-secondary border border-border text-foreground/70 text-xs font-bold uppercase tracking-wider">
-                <Globe className="w-4 h-4"/> EduMap International
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Vươn Ra Biển Lớn</h1>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-                Khám phá các chương trình trao đổi, học bổng quốc tế và kết nối trực tiếp với mạng lưới lưu học sinh Việt Nam trên toàn cầu.
-            </p>
-
-            <div className="flex justify-center gap-3 pt-2">
-                <button onClick={() => setActiveTab('programs')} className={`px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wide transition-all flex items-center gap-2 ${activeTab === 'programs' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-card border border-border text-muted-foreground hover:text-foreground'}`}>
-                    <PlaneTakeoff className="w-4 h-4"/> Chương trình quốc tế
-                </button>
-                <button onClick={() => setActiveTab('alumni')} className={`px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wide transition-all flex items-center gap-2 ${activeTab === 'alumni' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-card border border-border text-muted-foreground hover:text-foreground'}`}>
-                    <Users className="w-4 h-4"/> Mạng lưới lưu học sinh
-                </button>
-            </div>
-        </div>
-
-        
+      
         {activeTab === 'programs' && (<div className="space-y-6 animate-in fade-in duration-300">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                    <h2 className="text-xl font-bold flex items-center gap-2">
-                        <GraduationCap className="text-muted-foreground w-5 h-5"/> Học bổng & Trao đổi ({filteredPrograms.length})
-                    </h2>
-                    <div className="relative w-full sm:w-72">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-                        <input type="text" placeholder="Tìm tên, quốc gia, đơn vị..." value={programSearch} onChange={e => {
-                setProgramSearch(e.target.value);
-                setProgramPage(1);
-            }} className="w-full bg-card border border-border rounded-xl py-2 pl-9 pr-4 text-sm focus:border-primary outline-none"/>
-                    </div>
-                </div>
+                <SearchInput value={programSearch} onChange={(value) => {
+            setProgramSearch(value);
+            setProgramPage(1);
+        }} placeholder="Tìm tên, quốc gia, đơn vị..."/>
 
                 {programsLoading ? (<div className="flex justify-center py-16"><Loader2 className="w-8 h-8 text-muted-foreground animate-spin"/></div>) : filteredPrograms.length > 0 ? (<>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -217,7 +205,7 @@ export default function IntlPage() {
                                                     Hạn: {new Date(program.application_deadline).toLocaleDateString('vi-VN')}
                                                 </span>)}
                                         </div>
-                                        <h3 className="text-base font-bold text-foreground mb-1.5 group-hover:text-foreground/70 transition-colors line-clamp-2 min-h-[3rem]">
+                                        <h3 onClick={() => setSelectedProgram(program)} className="text-base font-bold text-foreground mb-1.5 group-hover:text-foreground/70 transition-colors line-clamp-2 min-h-[3rem] cursor-pointer">
                                             {program.title}
                                         </h3>
                                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-3 truncate">
@@ -249,30 +237,18 @@ export default function IntlPage() {
                         {filteredPrograms.length > programPageSize && (<div className="pt-6">
                                 <Pagination currentPage={programPage} totalPages={Math.ceil(filteredPrograms.length / programPageSize)} onPageChange={setProgramPage}/>
                             </div>)}
-                    </>) : (<div className="text-center py-12 bg-card border border-dashed border-border rounded-2xl">
-                        <PlaneTakeoff className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3"/>
-                        <p className="text-sm text-muted-foreground">Không tìm thấy chương trình quốc tế phù hợp.</p>
-                    </div>)}
+                    </>) : (<EmptyState title="Không tìm thấy chương trình quốc tế phù hợp" description="Thử điều chỉnh từ khoá tìm kiếm của bạn."/>)}
             </div>)}
 
         {activeTab === 'alumni' && (<div className="space-y-6 animate-in fade-in duration-300">
-                <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
-                    <div>
-                        <h2 className="text-xl font-bold mb-1 flex items-center gap-2"><MapPin className="text-muted-foreground w-5 h-5"/> Mạng lưới Lưu học sinh ({filteredAlumni.length})</h2>
-                        <p className="text-xs text-muted-foreground max-w-xl">Kết nối trực tiếp cùng cựu sinh viên tại quốc gia bạn hướng đến để nhận tư vấn và hướng dẫn thực tế.</p>
-                    </div>
-                    <div className="flex items-center gap-3 w-full md:w-auto">
-                        <div className="relative flex-1 md:w-60">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-                            <input type="text" placeholder="Tìm theo tên, trường, ngành..." value={alumniSearch} onChange={e => {
-                setAlumniSearch(e.target.value);
-                setAlumniPage(1);
-            }} className="w-full bg-background border border-border rounded-xl py-2 pl-9 pr-3.5 text-xs focus:border-primary outline-none"/>
-                        </div>
-                        <button onClick={() => setShowJoinModal(true)} className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl whitespace-nowrap shadow-sm transition-all">
-                            + Thêm vị trí
-                        </button>
-                    </div>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="flex-1"><SearchInput value={alumniSearch} onChange={(value) => {
+            setAlumniSearch(value);
+            setAlumniPage(1);
+        }} placeholder="Tìm theo tên, trường, ngành..."/></div>
+                  <Button onClick={() => setShowJoinModal(true)} className="shrink-0 rounded-xl px-4 py-2 text-xs font-bold">
+                    <Plus className="mr-1.5 h-3.5 w-3.5"/> Thêm vị trí
+                  </Button>
                 </div>
 
                 {alumniLoading ? (<div className="flex justify-center py-16"><Loader2 className="w-8 h-8 text-muted-foreground animate-spin"/></div>) : filteredAlumni.length > 0 ? (<>
@@ -304,12 +280,31 @@ export default function IntlPage() {
                         {filteredAlumni.length > alumniPageSize && (<div className="pt-6">
                                 <Pagination currentPage={alumniPage} totalPages={Math.ceil(filteredAlumni.length / alumniPageSize)} onPageChange={setAlumniPage}/>
                             </div>)}
-                    </>) : (<div className="text-center py-12 bg-card border border-dashed border-border rounded-2xl">
-                        <Users className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3"/>
-                        <p className="text-sm text-muted-foreground">Bản đồ lưu học sinh đang trống hoặc không tìm thấy kết quả.</p>
-                    </div>)}
+                    </>) : (<EmptyState title="Mạng lưới lưu học sinh đang trống" description="Chưa có cựu sinh viên nào phù hợp với tìm kiếm của bạn." action={{ label: "Thêm vị trí của bạn", onClick: () => setShowJoinModal(true) }}/>)}
             </div>)}
 
-      </div>
-    </div>);
+      {selectedProgram && (<DetailPopup open={!!selectedProgram} onClose={() => setSelectedProgram(null)} title={selectedProgram.title} subtitle={selectedProgram.organization || 'Chương trình quốc tế'} maxWidth="2xl">
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap gap-2">
+              {selectedProgram.type && (<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] font-semibold text-foreground/70">{selectedProgram.type}</span>)}
+              {selectedProgram.host_country && (<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] font-semibold text-foreground/70"><MapPin className="h-3.5 w-3.5"/>{selectedProgram.host_country}</span>)}
+              {selectedProgram.application_deadline && (<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-[11px] font-semibold text-foreground/70">Hạn: {new Date(selectedProgram.application_deadline).toLocaleDateString('vi-VN')}</span>)}
+            </div>
+            {selectedProgram.description && (<p className="whitespace-pre-wrap leading-relaxed text-foreground/70">{selectedProgram.description}</p>)}
+            {selectedProgram.benefits && selectedProgram.benefits.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-bold text-foreground">Quyền lợi</h3>
+                <ul className="space-y-1.5 text-xs text-foreground/70">
+                  {selectedProgram.benefits.map((b, i) => (<li key={i} className="flex items-start gap-2"><span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/60"/>{b}</li>))}
+                </ul>
+              </section>
+            )}
+            {selectedProgram.apply_url && (
+              <a href={selectedProgram.apply_url} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90">
+                Ứng tuyển ngay <ArrowRight className="h-4 w-4"/>
+              </a>
+            )}
+          </div>
+        </DetailPopup>)}
+    </ContentShell>);
 }

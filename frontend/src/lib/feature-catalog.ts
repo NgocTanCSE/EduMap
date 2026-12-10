@@ -12,6 +12,13 @@ export type Feature = {
     description: string;
     group: FeatureGroupId;
     keywords?: string[];
+    /**
+     * Vai trò được phép thấy/mở tính năng. Bỏ trống = mọi người (kể cả khách).
+     * Dùng cho các trang quản trị (`/school`, `/teacher`, `/sponsor`) — nếu không
+     * khai báo thì học sinh vẫn thấy liên kết trong `/features` rồi bấm vào chỉ
+     * nhận "Bạn không có quyền truy cập" (AGENTS §50.5).
+     */
+    roles?: string[];
 };
 export type FeatureGroup = {
     id: FeatureGroupId;
@@ -413,6 +420,7 @@ export const FEATURES: Feature[] = [
         description: "Quản lý học bổng và sự kiện của trường.",
         group: "learn",
         keywords: ["nhà trường", "học bổng", "sự kiện", "school"],
+        roles: ["school", "school_rep", "university_rep", "business_partner", "teacher", "moderator", "admin", "super_admin"],
     },
     {
         id: "teacher-console",
@@ -422,6 +430,7 @@ export const FEATURES: Feature[] = [
         description: "Đăng học liệu và quản lý lịch mentoring.",
         group: "learn",
         keywords: ["giảng viên", "học liệu", "mentoring", "teacher"],
+        roles: ["teacher", "mentor", "school", "moderator", "admin", "super_admin"],
     },
     {
         id: "sponsor-console",
@@ -431,8 +440,22 @@ export const FEATURES: Feature[] = [
         description: "Đăng nhu cầu và theo dõi ghép nối tài trợ.",
         group: "contribute",
         keywords: ["tài trợ", "nhà tài trợ", "ghép nối", "sponsor"],
+        roles: ["sponsor", "school", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"],
     },
 ];
+/// Một tính năng có hiển thị với vai trò này không. `roles` trống = ai cũng thấy;
+/// có `roles` mà người dùng chưa đăng nhập / sai vai trò = ẩn (§50.5).
+export function canAccessFeature(feature: Feature, role?: string | null): boolean {
+    if (!feature.roles || feature.roles.length === 0)
+        return true;
+    return !!role && feature.roles.includes(role);
+}
+
+/// Danh sách tính năng người dùng được thấy (đã lọc theo vai trò).
+export function accessibleFeatures(role?: string | null): Feature[] {
+    return FEATURES.filter((feature) => canAccessFeature(feature, role));
+}
+
 export function normalizeSearch(value: string): string {
     return (value || "")
         .normalize("NFD")

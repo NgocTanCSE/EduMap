@@ -5110,3 +5110,64 @@ Dựng/giữ PostGIS 15 `eduF` (127.0.0.1:55581), chạy binary `cargo build` tr
   4 cột `bookings` + index `ux_user_skills_user_skill`).
 
 Runtime truth = host sau khi người dùng deploy.
+
+## 51. UI thống nhất khung hub + popup chi tiết + ẩn trang quản trị theo vai trò (2026-12-10)
+
+Chủ repo phản hồi 4 điểm trên web thật
+(`https://edumapforevryone.vercel.app`): `/scholarships` đọc như trang tin,
+`/intl` vỡ giao diện, `/career/jobs/:id` mở trang riêng thay vì popup, và
+`/school` (trang quản trị) vẫn lộ với học sinh.
+
+### 51.1 `/scholarships` — dòng thừa + nhảy khung
+- **Bug thật:** giá trị `value_amount = 0` render `"Theo thông báo"`` (dấu
+  backtick lạc trong template literal) trên **mọi** thẻ — nhìn như text rác.
+  Đã xoá.
+- `SectionHeader` ("Quỹ Học bổng Tương lai …") trước nằm **giữa** trang (sau
+  khối tải bảng điểm) → hai tầng tiêu đề. Nay gộp ngay dưới `HubTabBar`, cùng
+  chỗ với `/internships`, `/events`, `/hackathon`.
+
+### 51.2 `/intl` — vỡ giao diện
+- Trước đây tự dựng khung riêng (`<div className="relative w-full bg-background
+  px-4 py-6 …">` + hero `text-center` + `max-w-3xl`), không dùng `ContentShell`
+  / `SectionHeader` chung → padding/max-width/tab-bar lệch hẳn các trang Học tập
+  khác.
+- **Đã viết lại:** `ContentShell` + `HubTabBar hubId="learn"` +
+  `SectionHeader "Du học & Trao đổi"`; tab Chương trình / Cựu sinh viên thành
+  `role="tablist"` gọn dưới header (bỏ hero bo tròn giữa trang); tìm kiếm dùng
+  `SearchInput` chung; empty state dùng `EmptyState` chung.
+- Thẻ chương trình nay bấm tiêu đề mở `DetailPopup` (mô tả + quyền lợi + nút
+  "Ứng tuyển ngay" tới `apply_url`) — trước đây thẻ không có điểm bấm nào.
+
+### 51.3 Popup chi tiết thay trang riêng (đồng bộ)
+- **`/career/jobs`**: `Link → /career/jobs/{id}` đổi thành **button mở
+  `DetailPopup`** (mô tả, kỹ năng, form nộp hồ sơ + CV inline). Deep-link
+  `?job=<id>` (từ bảng điều khiển Hướng nghiệp) mở thẳng popup đó.
+  `app/career/page.tsx` đổi link "Cơ hội mới nhất" sang `?job=<id>`.
+- **`/internships`**: thẻ đổi thành button mở `DetailPopup` (mô tả, trạng thái,
+  form ứng tuyển inline) thay vì `Link → /internships/{id}`.
+- **`/hackathon`**: thẻ đổi thành button mở `DetailPopup` (mô tả đã tách
+  provenance, nút "Mở trang cuộc thi"). Backend hackathon không có
+  `apply_url`/`source_url` nên popup chỉ điều hướng sang trang chi tiết.
+- Trang chi tiết `[id]` vẫn giữ (deep link trực tiếp, SEO) — popup chỉ là lối
+  vào chính từ danh sách, giống `/scholarships` và `/opportunities` đã làm.
+
+### 51.4 Lộ trang quản trị với học sinh
+- **Gốc:** `src/lib/feature-catalog.ts` liệt kê `school-console` (`/school`),
+  `teacher-console` (`/teacher`), `sponsor-console` (`/sponsor`) với **mọi**
+  vai trò. `/features` và `HubTabBar` render toàn bộ catalog không lọc → học
+  sinh thấy "Quản lý Nhà trường", bấm vào chỉ nhận "Bạn không có quyền".
+- **Sửa:** thêm `roles?: string[]` vào `Feature` + `canAccessFeature()` +
+  `accessibleFeatures(role)`; khai báo `roles` cho 3 trang quản trị khớp đúng
+  `ALLOWED_ROLES` của từng trang. `/features` và `HubTabBar` lọc theo
+  `user.role` (khách chưa đăng nhập → ẩn cả 3). `/school` khi không đủ quyền:
+  khách → lời mời đăng nhập; đã đăng nhập nhưng sai vai trò → "Trang dành cho
+  nhà trường" + nút về bảng điều khiển (không còn màn hình cụt).
+
+### 51.5 Kiểm chứng (local, không runtime)
+- Parse OK: `app/{scholarships,intl,career,career/jobs,internships,hackathon,
+  features,school}/page.tsx`, `components/hubs/HubTabBar.tsx`,
+  `src/lib/feature-catalog.ts`.
+- `tsc --noEmit` (406 file, node_modules tham chiếu) → **0 lỗi type thật**
+  (chỉ TS2307 môi trường).
+- `unused2.js` sạch trên mọi file đã sửa.
+- Runtime truth = host sau khi người dùng deploy (Vercel + Render).

@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { featuresForGroup, type FeatureGroupId } from "@/src/lib/feature-catalog";
+import { useMemo } from "react";
+import { featuresForGroup, canAccessFeature, type FeatureGroupId } from "@/src/lib/feature-catalog";
+import { useAuth } from "@/src/contexts/AuthContext";
 
 interface HubTabBarProps {
     hubId: FeatureGroupId;
@@ -9,7 +11,13 @@ interface HubTabBarProps {
 
 export function HubTabBar({ hubId }: HubTabBarProps) {
     const pathname = usePathname() || "";
-    const tabs = featuresForGroup(hubId);
+    const { user } = useAuth();
+    // Ẩn tab mà vai trò hiện tại không mở được (vd. tab Giảng viên/Nhà trường với
+    // học sinh) — nếu không sẽ hiện liên kết dẫn tới trang "không có quyền" (§50.5).
+    const tabs = useMemo(
+        () => featuresForGroup(hubId).filter((tab) => canAccessFeature(tab, user?.role)),
+        [hubId, user?.role],
+    );
     if (tabs.length < 2) {
         return null;
     }

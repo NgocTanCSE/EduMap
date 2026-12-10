@@ -142,7 +142,7 @@ function CareerDashboard() {
             <h2>Cơ hội mới nhất</h2>
           </div>
           <div className="space-y-4">
-            {loading ? (<><CardSkeleton /><CardSkeleton /></>) : latestJobs.length > 0 ? latestJobs.map((job: any) => (<a key={job.id} href={`/career/jobs/${job.id}`} className="block">
+            {loading ? (<><CardSkeleton /><CardSkeleton /></>) : latestJobs.length > 0 ? latestJobs.map((job: any) => (<a key={job.id} href={`/career/jobs?job=${job.id}`} className="block">
                 <div className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5 flex items-center justify-between group hover:border-foreground/20 hover:bg-secondary/30 transition-all shadow-xs">
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 bg-secondary rounded-xl flex items-center justify-center text-foreground/70">
