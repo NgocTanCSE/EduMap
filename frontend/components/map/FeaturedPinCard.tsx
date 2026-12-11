@@ -4,7 +4,7 @@
 //
 // Licensed under the Apache License, Version 2.0; see LICENSE.
 
-import { X, MapPin, Star, ExternalLink, Navigation } from "lucide-react";
+import { Clock, ExternalLink, Globe, MapPin, Navigation, Phone, Star, X } from "lucide-react";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
 import { getPinTheme, PIN_LEGEND } from "@/components/map/pin-themes";
 import type { FeaturedPin } from "@/components/map/FeaturedPinsLayer";
@@ -29,6 +29,10 @@ export function FeaturedPinCard({ pin, onClose, onGo, onOpenTool, onRoute }: Fea
     const CatIcon = theme.icon;
     const catColor = theme.color;
     const catLabel = PIN_LEGEND.find((item) => item.category === cat)?.label || pin.category;
+    const phoneDigits = (pin.phone || "").replace(/[^\d]/g, "");
+    const telHref = phoneDigits.length >= 6 ? `tel:${(pin.phone || "").replace(/[^\d+]/g, "")}` : null;
+    const siteHref = pin.website && /^https?:\/\//i.test(pin.website) ? pin.website : null;
+    const hours = (pin.openingHours || "").trim();
     return (<div className="card-surface p-3">
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -58,6 +62,21 @@ export function FeaturedPinCard({ pin, onClose, onGo, onOpenTool, onRoute }: Fea
           {pin.description}
         </p>)}
 
+      {(hours || telHref || siteHref) && (<div className="space-y-1 mb-2 text-xs text-muted-foreground/75">
+          {hours && (<p className="flex items-start gap-1.5">
+              <Clock aria-hidden="true" className="w-3 h-3 mt-0.5 shrink-0"/>
+              <span className="min-w-0">Mở cửa {hours}</span>
+            </p>)}
+          {telHref && (<a href={telHref} className="flex items-center gap-1.5 text-primary hover:underline">
+              <Phone aria-hidden="true" className="w-3 h-3 shrink-0"/>
+              <span className="min-w-0">{pin.phone}</span>
+            </a>)}
+          {siteHref && (<a href={siteHref} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-primary hover:underline">
+              <Globe aria-hidden="true" className="w-3 h-3 shrink-0"/>
+              <span className="min-w-0 truncate">{siteHref.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
+            </a>)}
+        </div>)}
+
       <div className="grid grid-cols-2 gap-2 mb-2">
         {Number(pin.current_amount) > 0 && Number(pin.target_amount) > 0 && (<div className="p-2 rounded-lg bg-destructive/20 border border-destructive/20">
             <div className="font-bold text-xs text-destructive">
@@ -71,7 +90,7 @@ export function FeaturedPinCard({ pin, onClose, onGo, onOpenTool, onRoute }: Fea
 
       {pin.is_verified && (<div className="flex items-center gap-1.5 text-[10px] text-success mb-2">
           <Star className="w-3 h-3 fill-current"/>
-          <span>Đã xác minh bởi cộng đồng EduMap</span>
+          <span>Đã đối chiếu OSM và Wikidata</span>
         </div>)}
 
       <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">

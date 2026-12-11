@@ -5,7 +5,7 @@
 // Licensed under the Apache License, Version 2.0; see LICENSE.
 
 import React, { useState } from "react";
-import { MapPin, Navigation, ShieldCheck } from "lucide-react";
+import { Clock, Globe, MapPin, Navigation, Phone, ShieldCheck } from "lucide-react";
 import { BookmarkButton } from "@/components/ui/BookmarkButton";
 
 export interface PoiAmenity {
@@ -41,15 +41,30 @@ export interface MapPopupContentProps {
         className?: string;
     }>>;
     poiId?: string;
+    openingHours?: string | null;
+    website?: string | null;
+    phone?: string | null;
+    district?: string | null;
+    province?: string | null;
 }
 
 const NEARBY_PREVIEW = 3;
 
-export function MapPopupContent({ title, address, description, photos, amenities, nearbyPoints, showNearby = false, onRouteNearby, onRouteHere, showVerified = false, facilityIcons, poiId, }: MapPopupContentProps) {
+export function MapPopupContent({ title, address, description, photos, amenities, nearbyPoints, showNearby = false, onRouteNearby, onRouteHere, showVerified = false, facilityIcons, poiId, openingHours, website, phone, district, province, }: MapPopupContentProps) {
     const [expanded, setExpanded] = useState(false);
     const nearby = showNearby && nearbyPoints ? nearbyPoints : [];
     const shown = expanded ? nearby : nearby.slice(0, NEARBY_PREVIEW);
     const photo = photos?.find((url) => typeof url === "string" && url.startsWith("http"));
+    const digits = phone ? phone.replace(/[^\d]/g, "") : "";
+    const telHref = digits.length >= 6 ? `tel:${phone!.replace(/[^\d+]/g, "")}` : null;
+    const siteHref = website && /^https?:\/\//i.test(website) ? website : null;
+    const hours = openingHours?.trim() || null;
+    const hasContact = Boolean(hours || telHref || siteHref);
+    const locality = [district, province]
+        .map((part) => (part || "").trim())
+        .filter((part, index, all) => Boolean(part) && all.indexOf(part) === index)
+        .join(", ");
+    const locationLine = [address?.trim(), locality].filter(Boolean).join(", ");
 
     return (<div className="map-popup w-[248px] font-sans text-foreground">
       {photo && (<div className="relative -mx-0.5 mb-2">
@@ -60,13 +75,28 @@ export function MapPopupContent({ title, address, description, photos, amenities
         <h4 className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-foreground">
           {title}
         </h4>
-        {showVerified && (<ShieldCheck aria-label="Đã xác minh" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"/>)}
+        {showVerified && (<ShieldCheck aria-label="Đã xác minh chéo (OSM và Wikidata)" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent"/>)}
       </div>
 
-      {address && (<p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-muted-foreground/70">
+      {locationLine && (<p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-muted-foreground/70">
           <MapPin aria-hidden="true" className="mt-[1px] h-3 w-3 shrink-0"/>
-          <span className="min-w-0">{address}</span>
+          <span className="min-w-0">{locationLine}</span>
         </p>)}
+
+      {hasContact && (<div className="mt-1 space-y-0.5 text-[11px] leading-snug text-muted-foreground/70">
+          {hours && (<p className="flex items-start gap-1">
+              <Clock aria-hidden="true" className="mt-[1px] h-3 w-3 shrink-0"/>
+              <span className="min-w-0">Mở cửa {hours}</span>
+            </p>)}
+          {telHref && (<a href={telHref} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-primary hover:underline">
+              <Phone aria-hidden="true" className="h-3 w-3 shrink-0"/>
+              <span className="min-w-0">{phone}</span>
+            </a>)}
+          {siteHref && (<a href={siteHref} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-primary hover:underline">
+              <Globe aria-hidden="true" className="h-3 w-3 shrink-0"/>
+              <span className="min-w-0 truncate">{siteHref.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
+            </a>)}
+        </div>)}
 
       {amenities && amenities.length > 0 && (<div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           {amenities.slice(0, 3).map((a) => (<span key={a.icon} className="flex items-center gap-1 rounded bg-muted/50 px-1.5 py-0.5 text-[10px] text-foreground/70">

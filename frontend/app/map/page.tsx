@@ -64,6 +64,14 @@ interface Location {
     category: string;
     lat: number;
     lng: number;
+    photos?: string[];
+    source_url?: string;
+    verified?: boolean;
+    website?: string | null;
+    phone?: string | null;
+    opening_hours?: string | null;
+    district?: string | null;
+    province?: string | null;
 }
 import type { FeaturedPin } from "@/components/map/FeaturedPinsLayer";
 const FEATURED_LAYER_IDS = ["wifi", "green", "stem", "summer", "donate", "market", "job", "hackathon"];
@@ -579,9 +587,11 @@ export default function MapPage() {
         const term = searchTerm.toLowerCase().trim();
         if (!term)
             return true;
-        return (loc.name.toLowerCase().includes(term) ||
-            (loc.category || "").toLowerCase().includes(term) ||
-            (loc.address || "").toLowerCase().includes(term));
+        const haystack = [loc.name, loc.address, loc.description, loc.district, loc.province]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+        return haystack.includes(term) || (loc.category || "").toLowerCase().includes(term);
     }), [locations, searchTerm]);
 
     const visiblePoints = useMemo(() => filteredLocations.filter((loc) =>

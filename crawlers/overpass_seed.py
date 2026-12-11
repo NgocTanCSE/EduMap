@@ -178,6 +178,69 @@ def _address_from_tags(tags: dict) -> str:
     return ", ".join(parts)
 
 
+def _contact_website(tags: dict) -> str | None:
+    for key in ("website", "contact:website", "url", "website:official"):
+        value = (tags.get(key) or "").strip()
+        if value.startswith("http://") or value.startswith("https://"):
+            return value[:300]
+    return None
+
+
+def _contact_phone(tags: dict) -> str | None:
+    for key in ("phone", "contact:phone", "contact:mobile", "mobile"):
+        value = (tags.get(key) or "").strip()
+        if value:
+            return value[:50]
+    return None
+
+
+def _district(tags: dict) -> str | None:
+    for key in ("addr:district", "addr:subdistrict", "addr:city", "addr:town"):
+        value = (tags.get(key) or "").strip()
+        if value:
+            return value[:100]
+    return None
+
+
+def _province(tags: dict) -> str | None:
+    value = (tags.get("addr:province") or tags.get("addr:state") or "").strip()
+    return value[:100] if value else None
+
+
+def _wikidata(tags: dict) -> str | None:
+    value = (tags.get("wikidata") or "").strip()
+    if value.startswith("Q") and value[1:].isdigit():
+        return value[:20]
+    return None
+
+
+def _photos_from_tags(tags: dict) -> list[str]:
+    """Ảnh thật có sẵn trong tag OSM — không tốn request nào.
+
+    `wikimedia_commons` trỏ tới một tệp trên Wikimedia Commons; `Special:FilePath`
+    phục vụ đúng tệp đó với `width` cho trước, nên URL dùng được trực tiếp trong
+    popup. `image` đôi khi là URL http(s) đầy đủ. Không đoán URL khi tag không
+    phải tên tệp hợp lệ.
+    """
+    out: list[str] = []
+    commons = (tags.get("wikimedia_commons") or "").strip()
+    if commons:
+        filename = commons
+        if filename.lower().startswith("file:"):
+            filename = filename[5:]
+        filename = filename.strip()
+        if filename and not filename.lower().startswith(("category:", "http://", "https://")):
+            out.append(
+                "https://commons.wikimedia.org/wiki/Special:FilePath/"
+                + urllib.parse.quote(filename.replace(" ", "_"))
+                + "?width=640"
+            )
+    image = (tags.get("image") or "").strip()
+    if image.startswith(("http://", "https://")) and image not in out:
+        out.append(image[:500])
+    return out[:3]
+
+
 # Tên loại tiếng Việt cho mô tả ngắn. Mô tả của popup bản đồ phải đọc được như
 # một câu, không phải nhãn OSM thô ("coffee_shop, regional, bubble_tea").
 _CATEGORY_LABELS = {
@@ -247,9 +310,6 @@ def _build_description(category: str, tags: dict) -> str:
         access = _INTERNET_ACCESS_LABELS.get((tags.get("internet_access") or "").strip())
         if access:
             parts.append(access)
-    hours = (tags.get("opening_hours") or "").strip()
-    if hours:
-        parts.append(f"mở cửa {hours}")
     cuisine = _cuisine_vi(tags.get("cuisine") or "")
     if cuisine and category in ("cafe", "restaurant", "fast_food"):
         parts.append(cuisine)
@@ -420,8 +480,14 @@ def _to_poi(el: dict, date_str: str, scope: str):
         "description": description,
         "source": "overpass",
         "source_url": f"https://www.openstreetmap.org/{etype}/{el.get('id')}",
-        "photos": [],
+        "photos": _photos_from_tags(tags),
         "location_scope": scope,
+        "website": _contact_website(tags),
+        "phone": _contact_phone(tags),
+        "opening_hours": (tags.get("opening_hours") or "").strip()[:120] or None,
+        "district": _district(tags),
+        "province": _province(tags),
+        "wikidata": _wikidata(tags),
     }
 
 
@@ -475,6 +541,11 @@ def upsert_locations(conn, pois: list[dict]) -> tuple[int, int, int]:
     """Upsert vào bảng locations: dedup (name + 100m), không đụng dòng do user tạo."""
     from psycopg2.extras import Json
 
+    if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from db_utils import ensure_poi_contact_columns
+
+    ensure_poi_contact_columns(conn)
     inserted = updated = skipped = 0
     cur = conn.cursor()
     try:
@@ -496,6 +567,13 @@ def upsert_locations(conn, pois: list[dict]) -> tuple[int, int, int]:
             row = cur.fetchone()
             desc = (p.get("description") or "")[:500]
             source_url = (p.get("source_url") or "") or None
+            website = p.get("website")
+            phone = p.get("phone")
+            hours = p.get("opening_hours")
+            district = p.get("district")
+            province = p.get("province")
+            wikidata = p.get("wikidata")
+            photos = p.get("photos") or []
             if row:
                 if row[1] is not None:
                     skipped += 1
@@ -505,22 +583,30 @@ def upsert_locations(conn, pois: list[dict]) -> tuple[int, int, int]:
                     UPDATE locations
                     SET description = COALESCE(NULLIF(%s, ''), description),
                         source_url = COALESCE(%s, source_url),
+                        website = COALESCE(%s, website),
+                        phone = COALESCE(%s, phone),
+                        opening_hours = COALESCE(%s, opening_hours),
+                        district = COALESCE(%s, district),
+                        province = COALESCE(%s, province),
+                        wikidata = COALESCE(%s, wikidata),
+                        photos = COALESCE(%s::jsonb, photos),
                         updated_at = NOW()
                     WHERE id::text = %s
                     """,
-                    (desc, source_url, row[0]),
+                    (desc, source_url, website, phone, hours, district, province,
+                     wikidata, Json(photos) if photos else None, row[0]),
                 )
                 updated += 1
                 continue
             category_id = _location_category_id(p)
-            photos = p.get("photos") or []
             cur.execute(
                 """
                 INSERT INTO locations (name, description, category_id, coordinates, address,
-                                       photos, source_url, status, is_verified, created_at, updated_at)
+                                       photos, source_url, website, phone, opening_hours,
+                                       district, province, wikidata, status, is_verified, created_at, updated_at)
                 VALUES (%s, %s, %s,
                         ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
-                        %s, %s, %s, 'active', false, NOW(), NOW())
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, 'active', false, NOW(), NOW())
                 """,
                 (
                     name,
@@ -531,6 +617,12 @@ def upsert_locations(conn, pois: list[dict]) -> tuple[int, int, int]:
                     (p.get("address") or "") or None,
                     Json(photos) if photos else None,
                     source_url,
+                    website,
+                    phone,
+                    hours,
+                    district,
+                    province,
+                    wikidata,
                 ),
             )
             inserted += 1

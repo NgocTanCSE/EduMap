@@ -5924,3 +5924,129 @@ Sau 59.6, boot nhanh (1.2 s local) nhưng Render vẫn `update_failed` sau ~1.5 
 **chính image đã push** (`docker run ghcr.io/...:<sha>`) để tách "lỗi code" khỏi
 "image quá nặng cho free tier". Ở đây `kubernetes` 126 MB là dependency thừa của
 chromadb (chỉ dùng cho server-mode HttpClient) — bỏ đi là deploy được.
+
+## 60. Làm giàu ghim bản đồ: cột liên hệ + kiểm chứng chéo (2026-12-12)
+
+Nguồn ghim vẫn là **OSM Overpass** (keyless, được phép tải hàng loạt). Google
+Places bị loại vì ToS §3.2.3 cấm lưu/export dữ liệu và §15.2 cấm dùng cùng bản
+đồ không phải Google. Đợt này **không thêm nhà cung cấp mới** — chỉ khai thác thứ
+Overpass đã trả về mà crawler trước đây vứt đi, và đối chiếu chéo để nhãn
+"xác minh" có nghĩa thật.
+
+### 60.1 Cột liên hệ thật (không tốn thêm request nào)
+
+Overpass trả đầy đủ tag cho từng phần tử; crawler cũ chỉ đọc `name`/`amenity`/
+`addr:*` rồi bỏ `website`/`phone`/`opening_hours`/`wikidata`/`wikimedia_commons`.
+
+- `crawlers/overpass_seed.py`: `_contact_website()` (website -> contact:website ->
+  url -> website:official, chỉ nhận http(s)), `_contact_phone()` (phone ->
+  contact:phone -> contact:mobile -> mobile), `_district()` (addr:district ->
+  addr:subdistrict -> addr:city -> addr:town), `_province()` (addr:province ->
+  addr:state), `_wikidata()` (chỉ nhận dạng `Q<chữ số>`), `_photos_from_tags()`
+  (wikimedia_commons -> `Special:FilePath/<file>?width=640`; `image` nếu là URL
+  http(s); `Category:` bị bỏ — không đoán URL).
+- `opening_hours` **rời khỏi câu mô tả** và vào cột riêng: popup hiện dòng
+  "Mở cửa …" thay vì lặp trong description (mô tả còn tối đa 3 mệnh đề).
+- Hai đường ghi đều nhận: `scripts/crawl_pois_vietnam.py::upsert_postgres`
+  (map_points: `website`/`phone`/`opening_hours`/`wikidata`/`city`/`district`/
+  `province`) và `crawlers/overpass_seed.py::upsert_locations` (locations:
+  `website`/`phone`/`opening_hours`/`district`/`province`/`wikidata`/`photos` —
+  `locations` trước đây không có `district`/`province`).
+- Cột được tạo tự động bởi `db_utils.ensure_poi_contact_columns()` (idempotent
+  qua `ensure_column`) nên dữ liệu thật không bị vứt đi kể cả khi migration chưa
+  chạy. `migrations/add_poi_contact_columns.sql` giữ bản SQL cho Supabase và đã
+  được ghép vào cuối `all_migrations.sql`.
+- **Cứu dữ liệu cũ**: `cleanup_production.sql` bước 1P2 bê "giờ mở cửa: …" từ
+  `description` sang cột `opening_hours` **trước** khi 1Q cắt nó đi;
+  `map.rs::legacy_opening_hours()` làm tương tự lúc đọc, nên dòng cũ vẫn hiện
+  giờ mở cửa dù chưa chạy migration. Sinh tự động từ `export_production_sql.py`
+  nên seed/cleanup không lệch nhau.
+
+### 60.2 Kiểm chứng chéo — `crawlers/verify_pois.py`
+
+Nhãn "đã xác minh" trước đây **là giả**: FE hardcode `showVerified={true}`, còn
+crawler ghi `verified = false` cho mọi dòng. Nay:
+
+- **OSM API** `/api/0.6/{kind}/{id}.json` — phần tử gốc bóc từ `source_url` còn
+  tồn tại? `404`/`410` -> `missing` (bằng chứng dòng đã cũ); lỗi mạng -> `None`
+  (không kết luận — không được biến lỗi mạng thành "POI biến mất").
+- **Wikidata** `wbsearchentities` -> `wbgetentities` (labels + claims) — mục
+  cùng tên, toạ độ P625 trong `VERIFY_MAX_DISTANCE_M` (mặc định 500 m).
+- `verified = true` **chỉ** khi cả hai cùng xác nhận. **Nominatim không được
+  dùng để bật `verified`**: nó phục vụ chính dữ liệu OSM, nên "khớp Nominatim"
+  chỉ là OSM khớp OSM. (Đo thật: reverse tại DNTU chỉ trả tên đường, không có
+  tên POI.) Cờ `VERIFY_NOMINATIM=true` chỉ ghi chú toạ độ <-> địa chỉ vào
+  `verification.sources`.
+- Ảnh: nếu Wikidata có P18 thì ghi URL Commons vào `photos` — **chỉ khi dòng
+  chưa có ảnh thật nào** (không đè ảnh người dùng tải lên).
+- Ghi `verification` JSONB (`checked_at`, `status` = confirmed/missing/
+  unconfirmed/unreachable, `sources[]` với ref/version/distance) + `wikidata`;
+  `checked_at` luôn làm mới để lần sau xoay sang nhóm POI khác
+  (`ORDER BY checked_at NULLS FIRST`). Không có cột `verification` thì
+  `ensure_poi_contact_columns()` tạo trước khi đọc.
+- Chỉ đụng dòng `created_by IS NULL`; chạy cả `map_points` (`verified`) và
+  `locations` (`is_verified`) vì lớp ghim wifi đọc cờ ở `locations`.
+- Lỗi từng dòng được bắt riêng (`skip row <id>: …`) nên một dòng hỏng không
+  chặn cả mẻ; job vẫn xanh (`|| echo ::warning::`).
+- Wiring: `crawl-nightly.yml` step "Verify POIs against a second source"
+  (input `run_verify`, mặc định true, đặt sau bước prune Đồng Nai) +
+  `scripts/run_crawl_pois.sh`; env `VERIFY_*`, `OSM_API_URL`,
+  `WIKIDATA_API_URL` trong `.env.example`.
+
+### 60.3 API + UI
+
+- `map.rs`: 5 câu SELECT POI/location thêm `website`, `phone`, `opening_hours`,
+  `district`, `province`, `verification` qua `to_jsonb(...)->>'col'` nên DB chưa
+  migrate vẫn không 500; `map_point_to_poi_row`/`location_to_poi_row` +
+  `get_poi_details` trả đủ; `DB_SELECT_WIFI_LOCATIONS` và `FeaturedPin` (serde
+  camelCase `openingHours`) mang liên hệ cho ghim wifi.
+- `MapPopupContent`: dòng địa chỉ gộp `address, district, province` (khử phần
+  lặp), thêm khối liên hệ **Mở cửa / điện thoại (tel:) / website**; số điện
+  thoại phải có >=6 chữ số, website chỉ nhận `http(s)` (chặn `javascript:`).
+- `FeaturedPinCard`: cùng khối liên hệ cho thẻ ghim chức năng.
+- Badge "Mới" bịa (`type: "new"` cho mọi green/summer/stem) đã bỏ khỏi
+  `FeaturedPinsLayer::defaultBadge` — chỉ còn `verified` (có bằng chứng) và
+  `progress` (donate có mục tiêu thật). Nhãn đổi thành
+  "Đã đối chiếu OSM và Wikidata".
+- Tìm kiếm trên `/map` giờ khớp cả `description`/`district`/`province`, không chỉ
+  tên/địa chỉ/danh mục.
+
+### 60.4 Kiểm chứng (local, không runtime)
+
+- `cargo check` + `cargo build` 0 error; `cargo test` 22/22; `map.rs` cân bằng
+  ngoặc (382/382).
+- `py_compile` OK 5 file Python; `yaml.safe_load` + `bash -n` workflow OK
+  (14 bước, 4 input).
+- Logic `decide()`: 7/7 tổ hợp (present+match -> verified; present+no_entry ->
+  unconfirmed; missing -> missing; cả hai unreachable -> unreachable;
+  name_mismatch -> unconfirmed).
+- `_same_name` 4/4; `_photos_from_tags` 6/6 (File:/Category:/http/ftp/rỗng).
+- OSM API thật: node 27565026 -> `present v8`; node 999999999999 -> `missing`.
+- Wikidata thật: "Trường Đại học Bách khoa" @ (10.7725, 106.6578) -> `Q3101701`,
+  161 m, có ảnh P18; quán cà phê -> `no_entry`.
+- PostGIS 15: cả 2 đường upsert ghi đủ cột; `verify_pois` chạy 2 lần: `updated=7`
+  rồi `updated=7` (chỉ `checked_at` đổi — xoay vòng), dòng `missing` giữ
+  `verified=false`, dòng user tạo không bị đụng, ảnh P18 chỉ gắn vào dòng chưa
+  có ảnh.
+- `seed_production.sql` + `cleanup_production.sql` + `all_migrations.sql` chạy
+  2 lần liên tiếp: 0 ERROR. 1P2 cứu `opening_hours`; 1Q cắt mô tả còn 2 mệnh đề.
+- FE: `tsc` 406 file — **không lỗi type mới** trong file sửa (chỉ lỗi có sẵn do
+  thiếu `node_modules` local + `key`/`children` của môi trường tham chiếu).
+  Popup render thật qua esbuild + react-dom: đủ địa chỉ/giờ/điện thoại/website,
+  `javascript:` trong `website` bị chặn, phone rác không tạo `tel:`.
+- Runtime truth = host sau khi người dùng deploy + dispatch `crawl-nightly`.
+
+### 60.5 Việc chủ repo phải làm
+
+1. Deploy (Rust + FE). Rust cần build lại vì `map.rs` đổi SELECT.
+2. Chạy `add_poi_contact_columns.sql` (hoặc `all_migrations.sql`) trên Supabase —
+   không bắt buộc để không 500 (read qua `to_jsonb`), nhưng cần để cột có thật
+   trước khi crawler ghi.
+3. `workflow_dispatch` `crawl-nightly` với `run_overpass` + `run_verify` để nạp
+   liên hệ và chạy kiểm chứng chéo.
+4. Smoketest: `/api/map/pois` phải có `website`/`phone`/`opening_hours`/
+   `verification`; popup ghim hiện "Mở cửa …" + link gọi/website; nhãn xác minh
+   chỉ xuất hiện trên dòng có `verification.status = "confirmed"`.
+5. Giới hạn đã biết: phần lớn POI nhỏ (quán cà phê, trường làng) **không có** mục
+   Wikidata nên sẽ ở trạng thái `unconfirmed` — đúng bản chất dữ liệu, không phải
+   lỗi. `VERIFY_MAX_PER_RUN` (150/đêm) xoay vòng nhờ `checked_at`.

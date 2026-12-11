@@ -5,7 +5,7 @@
 
 -- ============================================================================
 -- EduMap — SỬA SCHEMA + SEED DỮ LIỆU THẬT cho production (Supabase)
--- Sinh tự động 2026-12-09 bởi scripts/export_production_sql.py
+-- Sinh tự động 2026-12-12 bởi scripts/export_production_sql.py
 --
 -- Nguồn dữ liệu: scripts/real_vn_data.py — tổ chức Việt Nam thật, mỗi dòng
 -- kết thúc bằng "Nguồn chính thức: <url> · Kiểm chứng: <ngày>".
@@ -372,6 +372,36 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'normalize cart_items: %', SQLERRM;
 END $$;
 
+-- 1G2. Cột liên hệ POI — Overpass trả sẵn website/phone/opening_hours -------
+-- `map_points` đã có district/province; `locations` thì chưa. Mọi cột nullable,
+-- crawler chỉ ghi khi tag OSM có giá trị.
+
+DO $$
+BEGIN
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS website TEXT;
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS phone TEXT;
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS opening_hours TEXT;
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS wikidata TEXT;
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS verification JSONB;
+    RAISE NOTICE 'map_points: cột website/phone/opening_hours/wikidata/verification sẵn sàng';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'map_points contact columns: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS website TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS phone TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS opening_hours TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS district VARCHAR(100);
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS province VARCHAR(100);
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS wikidata TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS verification JSONB;
+    RAISE NOTICE 'locations: cột website/phone/opening_hours/district/province/wikidata/verification sẵn sàng';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'locations contact columns: %', SQLERRM;
+END $$;
+
 -- ============================================================================
 -- PHẦN DỌN DỮ LIỆU (chạy hằng đêm trên production, idempotent)
 -- Mỗi bước trong DO ... EXCEPTION nên một bước lỗi không chặn bước khác.
@@ -695,6 +725,53 @@ EXCEPTION WHEN others THEN
     RAISE WARNING 'merge republished hackathons: %', SQLERRM;
 END $$;
 
+-- 1P2. Cứu giờ mở cửa khỏi mô tả cũ trước khi 1Q cắt nó đi --------------------
+-- Dữ liệu crawl trước đây nhét "giờ mở cửa: Mo-Su 07:00-22:00" vào description;
+-- sau 1Q câu đó bị bỏ và giờ mở cửa mất hẳn. Bước này bê nó sang cột riêng
+-- `opening_hours` (crawler mới ghi thẳng vào cột này).
+
+DO $$
+DECLARE n int;
+BEGIN
+    WITH parsed AS (
+        SELECT p.id,
+               btrim(substring(p.description from 'gi[oờ] m[oở] c[ửu]a:\s*([^·—]+)')) AS hours
+          FROM map_points p
+         WHERE COALESCE(p.opening_hours, '') = ''
+           AND p.description ~* 'gi[oờ] m[oở] c[ửu]a:\s*\S'
+           AND COALESCE(p.created_by::text, '') = ''
+    )
+    UPDATE map_points mp
+       SET opening_hours = left(parsed.hours, 120)
+      FROM parsed
+     WHERE mp.id = parsed.id AND COALESCE(parsed.hours, '') <> '';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: recovered % opening hours', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'recover map_points opening_hours: %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    WITH parsed AS (
+        SELECT l.id,
+               btrim(substring(l.description from 'gi[oờ] m[oở] c[ửu]a:\s*([^·—]+)')) AS hours
+          FROM locations l
+         WHERE COALESCE(l.opening_hours, '') = ''
+           AND l.description ~* 'gi[oờ] m[oở] c[ửu]a:\s*\S'
+           AND COALESCE(l.created_by::text, '') = ''
+    )
+    UPDATE locations loc
+       SET opening_hours = left(parsed.hours, 120)
+      FROM parsed
+     WHERE loc.id = parsed.id AND COALESCE(parsed.hours, '') <> '';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: recovered % opening hours', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'recover locations opening_hours: %', SQLERRM;
+END $$;
+
 -- 1Q. Dọn mô tả POI bị nhồi tag OSM thô + dòng nguồn ---------------------------
 -- Popup bản đồ chỉ rộng 260px. Dữ liệu crawl cũ có mô tả kiểu
 -- "Quán/cafe có wifi — internet: wifi không dây · có chỗ ngồi ngoài trời · giờ
@@ -715,8 +792,10 @@ BEGIN
                        (array_agg(btrim(t.part) ORDER BY t.ord)
                           FILTER (WHERE btrim(t.part) <> ''
                                     AND btrim(t.part) !~* '^m[oó]n:.*_'
+                                    AND btrim(t.part) !~* '^gi[oờ] m[oở] c[ửu]a'
+                                    AND btrim(t.part) !~* '^m[oở] c[ửu]a'
                                     AND NOT (btrim(t.part) ~* '^internet:'
-                                             AND btrim(t.part) ~* 'wifi')) )[1:2],
+                                             AND btrim(t.part) ~* 'wifi')) )[1:3],
                        ' · '
                    ), ''
                ) AS desc_clean
@@ -753,8 +832,10 @@ BEGIN
                        (array_agg(btrim(t.part) ORDER BY t.ord)
                           FILTER (WHERE btrim(t.part) <> ''
                                     AND btrim(t.part) !~* '^m[oó]n:.*_'
+                                    AND btrim(t.part) !~* '^gi[oờ] m[oở] c[ửu]a'
+                                    AND btrim(t.part) !~* '^m[oở] c[ửu]a'
                                     AND NOT (btrim(t.part) ~* '^internet:'
-                                             AND btrim(t.part) ~* 'wifi')) )[1:2],
+                                             AND btrim(t.part) ~* 'wifi')) )[1:3],
                        ' · '
                    ), ''
                ) AS desc_clean

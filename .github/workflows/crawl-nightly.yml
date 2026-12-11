@@ -38,6 +38,11 @@ on:
         type: boolean
         required: false
         default: true
+      run_verify:
+        description: "Kiểm chứng chéo POI (OSM API + Wikidata)"
+        type: boolean
+        required: false
+        default: true
 
 concurrency:
   group: crawl-nightly
@@ -253,6 +258,26 @@ jobs:
             exit 1
           fi
           echo "::warning::lọc Đồng Nai xong với $NERRS lỗi drift"
+
+      - name: Verify POIs against a second source
+        if: ${{ (github.event.inputs.run_verify == 'true') || (github.event_name == 'schedule') }}
+        env:
+          DB_TYPE: postgres
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          VERIFY_MAX_PER_RUN: "150"
+          VERIFY_WIKIDATA_INTERVAL_SECONDS: "0.2"
+        run: |
+          if [ -z "${DB_HOST}" ] || [ -z "${DB_PASSWORD}" ]; then
+            echo "::warning::DB secrets chưa khai — bỏ qua bước kiểm chứng POI."
+            exit 0
+          fi
+          # OSM API (phần tử gốc còn tồn tại?) + Wikidata (mục cùng tên trong
+          # 500 m). Nominatim KHÔNG dùng để bật verified — nó phục vụ dữ liệu OSM.
+          python3 crawlers/verify_pois.py --limit "$VERIFY_MAX_PER_RUN" || echo "::warning::verify pois failed (continuing)"
 
       - name: Fail loudly when DB secrets are missing
         if: ${{ (github.event.inputs.run_pois == 'true') || (github.event.inputs.run_overpass == 'true') || (github.event_name == 'schedule') }}

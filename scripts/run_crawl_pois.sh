@@ -24,4 +24,8 @@ if [ -n "${CRAWL_BBOX:-}" ]; then ARGS+=(--bbox $CRAWL_BBOX); fi
 if [ "${CRAWL_DRY_RUN:-0}" = "1" ]; then ARGS+=(--dry-run); fi
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Tavily POI upsert start (bbox=${CRAWL_BBOX:-full-VN})"
-exec python3 scripts/crawl_pois_vietnam.py "${ARGS[@]}"
+python3 scripts/crawl_pois_vietnam.py "${ARGS[@]}"
+
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] verify POI (OSM API + Wikidata)"
+python3 crawlers/verify_pois.py --limit "${VERIFY_MAX_PER_RUN:-150}" \
+  || echo "[$(date '+%H:%M')] verify POI FAILED (skipped, continue)"

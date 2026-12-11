@@ -17,8 +17,14 @@ const DB_SELECT_POIS_BY_BBOX: &str = r#"
     SELECT id, name, description, type_id, address, city,
            ST_AsText(location) AS location, status, verified,
            CAST(rating_avg AS DOUBLE PRECISION) AS rating_avg, rating_count, created_at,
-           to_jsonb(map_points)->>'photos'     AS photos,
-           to_jsonb(map_points)->>'source_url' AS source_url
+           to_jsonb(map_points)->>'photos'        AS photos,
+           to_jsonb(map_points)->>'source_url'    AS source_url,
+           to_jsonb(map_points)->>'website'       AS website,
+           to_jsonb(map_points)->>'phone'         AS phone,
+           to_jsonb(map_points)->>'opening_hours' AS opening_hours,
+           to_jsonb(map_points)->>'district'      AS district,
+           to_jsonb(map_points)->>'province'      AS province,
+           to_jsonb(map_points)->>'verification'  AS verification
     FROM map_points
     WHERE ST_Intersects(location::geometry, ST_MakeEnvelope($1, $2, $3, $4, 4326))
     AND deleted_at IS NULL
@@ -29,8 +35,14 @@ const DB_SELECT_POIS_BY_TYPE_ID: &str = r#"
     SELECT id, name, description, type_id, address, city,
            ST_AsText(location) AS location, status, verified,
            CAST(rating_avg AS DOUBLE PRECISION) AS rating_avg, rating_count, created_at,
-           to_jsonb(map_points)->>'photos'     AS photos,
-           to_jsonb(map_points)->>'source_url' AS source_url
+           to_jsonb(map_points)->>'photos'        AS photos,
+           to_jsonb(map_points)->>'source_url'    AS source_url,
+           to_jsonb(map_points)->>'website'       AS website,
+           to_jsonb(map_points)->>'phone'         AS phone,
+           to_jsonb(map_points)->>'opening_hours' AS opening_hours,
+           to_jsonb(map_points)->>'district'      AS district,
+           to_jsonb(map_points)->>'province'      AS province,
+           to_jsonb(map_points)->>'verification'  AS verification
     FROM map_points
     WHERE (type_id = $1 OR LOWER(TRIM(description)) = ANY($2))
     AND deleted_at IS NULL
@@ -42,8 +54,14 @@ const DB_SELECT_LOCATIONS_BY_BBOX: &str = r#"
            l.address, l.city, CAST(l.rating_avg AS DOUBLE PRECISION) AS rating_avg,
            l.rating_count, l.status, l.is_verified, ST_AsText(l.coordinates) AS coordinates,
            l.created_at,
-           to_jsonb(l)->>'photos'     AS photos,
-           to_jsonb(l)->>'source_url' AS source_url
+           to_jsonb(l)->>'photos'        AS photos,
+           to_jsonb(l)->>'source_url'    AS source_url,
+           to_jsonb(l)->>'website'       AS website,
+           to_jsonb(l)->>'phone'         AS phone,
+           to_jsonb(l)->>'opening_hours' AS opening_hours,
+           to_jsonb(l)->>'district'      AS district,
+           to_jsonb(l)->>'province'      AS province,
+           to_jsonb(l)->>'verification'  AS verification
     FROM locations l
     LEFT JOIN location_categories c ON c.id::text = l.category_id::text
     WHERE ST_Intersects(l.coordinates::geometry, ST_MakeEnvelope($1, $2, $3, $4, 4326))
@@ -55,8 +73,14 @@ const DB_SELECT_LOCATIONS_BY_CATEGORY: &str = r#"
            l.address, l.city, CAST(l.rating_avg AS DOUBLE PRECISION) AS rating_avg,
            l.rating_count, l.status, l.is_verified, ST_AsText(l.coordinates) AS coordinates,
            l.created_at,
-           to_jsonb(l)->>'photos'     AS photos,
-           to_jsonb(l)->>'source_url' AS source_url
+           to_jsonb(l)->>'photos'        AS photos,
+           to_jsonb(l)->>'source_url'    AS source_url,
+           to_jsonb(l)->>'website'       AS website,
+           to_jsonb(l)->>'phone'         AS phone,
+           to_jsonb(l)->>'opening_hours' AS opening_hours,
+           to_jsonb(l)->>'district'      AS district,
+           to_jsonb(l)->>'province'      AS province,
+           to_jsonb(l)->>'verification'  AS verification
     FROM locations l
     LEFT JOIN location_categories c ON c.id::text = l.category_id::text
     WHERE (l.category_id = ANY($1) OR LOWER(TRIM(l.description)) = ANY($2))
@@ -68,8 +92,14 @@ const DB_SELECT_POI_BY_ID: &str = r#"
     SELECT id, name, description, type_id, address, city, ST_AsText(location) AS location,
            status, verified, CAST(rating_avg AS DOUBLE PRECISION) AS rating_avg, rating_count,
            created_at,
-           to_jsonb(map_points)->>'photos'     AS photos,
-           to_jsonb(map_points)->>'source_url' AS source_url
+           to_jsonb(map_points)->>'photos'        AS photos,
+           to_jsonb(map_points)->>'source_url'    AS source_url,
+           to_jsonb(map_points)->>'website'       AS website,
+           to_jsonb(map_points)->>'phone'         AS phone,
+           to_jsonb(map_points)->>'opening_hours' AS opening_hours,
+           to_jsonb(map_points)->>'district'      AS district,
+           to_jsonb(map_points)->>'province'      AS province,
+           to_jsonb(map_points)->>'verification'  AS verification
     FROM map_points
     WHERE id::text = $1 AND deleted_at IS NULL
 "#;
@@ -109,7 +139,10 @@ const DB_SELECT_WIFI_LOCATIONS: &str = r#"
     SELECT l.id::text AS id, l.name, l.address,
            l.is_verified AS verified, l.created_by, l.created_at,
            ST_AsText(l.coordinates) AS coordinates,
-           l.description
+           l.description,
+           to_jsonb(l)->>'website'       AS website,
+           to_jsonb(l)->>'phone'         AS phone,
+           to_jsonb(l)->>'opening_hours' AS opening_hours
     FROM locations l
     WHERE l.category_id = 6
     ORDER BY l.created_at DESC
@@ -384,6 +417,14 @@ pub struct FeaturedPin {
     pub points: Option<i64>,
     #[serde(rename = "featureLink")]
     pub feature_link: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(rename = "openingHours", skip_serializing_if = "Option::is_none")]
+    pub opening_hours: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verification: Option<serde_json::Value>,
 }
 
 impl BaylonBounds {
@@ -1065,14 +1106,20 @@ pub async fn get_poi_details(
             "lat": lat_of_point(crate::db::opt_text(&row, "location").as_deref()),
             "lng": lng_of_point(crate::db::opt_text(&row, "location").as_deref()),
             "address": crate::db::opt_text(&row, "address"),
-            "description": crate::db::opt_text(&row, "description"),
             "city": crate::db::opt_text(&row, "city"),
+            "district": crate::db::opt_text(&row, "district"),
+            "province": crate::db::opt_text(&row, "province"),
+            "description": crate::db::opt_text(&row, "description"),
             "rating_avg": crate::db::opt_num(&row, "rating_avg"),
             "rating_count": crate::db::opt_int(&row, "rating_count"),
             "status": crate::db::opt_text(&row, "status"),
             "verified": crate::db::opt_flag(&row, "verified"),
             "photos": photos_of(&row),
             "source_url": crate::db::opt_text(&row, "source_url"),
+            "website": crate::db::opt_text(&row, "website"),
+            "phone": crate::db::opt_text(&row, "phone"),
+            "opening_hours": opening_hours_of(&row),
+            "verification": verification_of(&row),
         })
     });
 
@@ -1115,6 +1162,10 @@ pub async fn get_featured_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("stem").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -1142,6 +1193,10 @@ pub async fn get_featured_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("green").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -1169,6 +1224,10 @@ pub async fn get_featured_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("summer").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -1198,6 +1257,10 @@ pub async fn get_featured_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("wifi").to_string(),
+            website: crate::db::opt_text(&row, "website"),
+            phone: crate::db::opt_text(&row, "phone"),
+            opening_hours: opening_hours_of(&row),
+            verification: Some(verification_of(&row)).filter(|v| !v.is_null()),
         });
     }
 
@@ -1227,6 +1290,10 @@ pub async fn get_featured_pins(
             current_amount: crate::db::opt_num(&row, "current_amount"),
             points: None,
             feature_link: feature_link_for("donate").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -1264,6 +1331,10 @@ pub async fn get_featured_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("market").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -1348,6 +1419,10 @@ async fn collect_news_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("job").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -1397,6 +1472,10 @@ async fn collect_news_pins(
             current_amount: None,
             points: None,
             feature_link: feature_link_for("hackathon").to_string(),
+            website: None,
+            phone: None,
+            opening_hours: None,
+            verification: None,
         });
     }
 
@@ -2075,6 +2154,9 @@ fn map_point_to_poi_row(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "lat": lat_of_point(location.as_deref()),
         "lng": lng_of_point(location.as_deref()),
         "address": crate::db::opt_text(&row, "address"),
+        "city": crate::db::opt_text(&row, "city"),
+        "district": crate::db::opt_text(&row, "district"),
+        "province": crate::db::opt_text(&row, "province"),
         "description": clean_poi_description(description.as_deref()),
         "rating_avg": crate::db::opt_num(&row, "rating_avg"),
         "rating_count": crate::db::opt_int(&row, "rating_count"),
@@ -2082,6 +2164,10 @@ fn map_point_to_poi_row(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "verified": crate::db::opt_flag(&row, "verified"),
         "photos": photos_of(row),
         "source_url": crate::db::opt_text(&row, "source_url"),
+        "website": crate::db::opt_text(&row, "website"),
+        "phone": crate::db::opt_text(&row, "phone"),
+        "opening_hours": opening_hours_of(&row),
+        "verification": verification_of(&row),
     })
 }
 
@@ -2124,6 +2210,9 @@ fn location_to_poi_row(row: &sqlx::postgres::PgRow) -> Option<serde_json::Value>
         "lat": lat_of_point(location.as_deref()),
         "lng": lng_of_point(location.as_deref()),
         "address": crate::db::opt_text(&row, "address"),
+        "city": crate::db::opt_text(&row, "city"),
+        "district": crate::db::opt_text(&row, "district"),
+        "province": crate::db::opt_text(&row, "province"),
         "description": clean_poi_description(description.as_deref()),
         "rating_avg": crate::db::opt_num(&row, "rating_avg"),
         "rating_count": crate::db::opt_int(&row, "rating_count"),
@@ -2131,7 +2220,40 @@ fn location_to_poi_row(row: &sqlx::postgres::PgRow) -> Option<serde_json::Value>
         "verified": crate::db::opt_flag(&row, "is_verified"),
         "photos": photos_of(row),
         "source_url": crate::db::opt_text(&row, "source_url"),
+        "website": crate::db::opt_text(&row, "website"),
+        "phone": crate::db::opt_text(&row, "phone"),
+        "opening_hours": opening_hours_of(&row),
+        "verification": verification_of(&row),
     }))
+}
+
+fn opening_hours_of(row: &sqlx::postgres::PgRow) -> Option<String> {
+    if let Some(hours) = crate::db::opt_text(row, "opening_hours") {
+        let trimmed = hours.trim();
+        if !trimmed.is_empty() && trimmed != "null" {
+            return Some(trimmed.to_string());
+        }
+    }
+    legacy_opening_hours(crate::db::opt_text(row, "description").as_deref())
+}
+
+fn legacy_opening_hours(description: Option<&str>) -> Option<String> {
+    let text = description?;
+    let lower = text.to_lowercase();
+    let idx = lower.find("giờ mở cửa:").or_else(|| lower.find("gio mo cua:"))?;
+    let tail = &text[idx..];
+    let after = tail.split_once(':').map(|(_, rest)| rest).unwrap_or("");
+    let value = after
+        .split(['·', '—'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches(['.', ','])
+        .trim();
+    if value.is_empty() {
+        return None;
+    }
+    Some(value.chars().take(120).collect())
 }
 
 fn clean_poi_description(raw: Option<&str>) -> Option<String> {
@@ -2163,6 +2285,10 @@ fn clean_poi_description(raw: Option<&str>) -> Option<String> {
             continue;
         }
 
+        if lower.starts_with("giờ mở cửa:") || lower.starts_with("gio mo cua:") {
+            continue;
+        }
+
         if let Some(rest) = piece.strip_prefix("internet: ").or_else(|| piece.strip_prefix("internet:")) {
             if says_wifi {
                 continue;
@@ -2189,6 +2315,21 @@ fn clean_poi_description(raw: Option<&str>) -> Option<String> {
     } else {
         Some(cleaned)
     }
+}
+
+fn verification_of(row: &sqlx::postgres::PgRow) -> serde_json::Value {
+    let raw = match crate::db::opt_text(row, "verification") {
+        Some(value) => value,
+        None => return serde_json::Value::Null,
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "null" {
+        return serde_json::Value::Null;
+    }
+    serde_json::from_str::<serde_json::Value>(trimmed)
+        .ok()
+        .filter(|v| v.is_object())
+        .unwrap_or(serde_json::Value::Null)
 }
 
 fn photos_of(row: &sqlx::postgres::PgRow) -> serde_json::Value {

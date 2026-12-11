@@ -2590,6 +2590,33 @@ END $$;
 
 
 -- --------------------------------------------------------------------------
+-- POI CONTACT COLUMNS — website / phone / opening_hours (+ district/province)
+-- nguồn: add_poi_contact_columns.sql
+-- --------------------------------------------------------------------------
+
+DO $$
+BEGIN
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS website TEXT;
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS phone TEXT;
+    ALTER TABLE map_points ADD COLUMN IF NOT EXISTS opening_hours TEXT;
+    RAISE NOTICE 'map_points: cột website/phone/opening_hours sẵn sàng';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'map_points contact columns: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS website TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS phone TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS opening_hours TEXT;
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS district VARCHAR(100);
+    ALTER TABLE locations ADD COLUMN IF NOT EXISTS province VARCHAR(100);
+    RAISE NOTICE 'locations: cột website/phone/opening_hours/district/province sẵn sàng';
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'locations contact columns: %', SQLERRM;
+END $$;
+
+-- --------------------------------------------------------------------------
 -- FIX — DEFAULT uuid/timestamp còn thiếu
 -- nguồn: ensure_uuid_id_defaults.sql (67 dòng)
 -- --------------------------------------------------------------------------

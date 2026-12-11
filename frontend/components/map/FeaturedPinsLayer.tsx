@@ -21,6 +21,9 @@ export interface FeaturedPin {
     current_amount?: number;
     target_amount?: number;
     status?: string;
+    website?: string | null;
+    phone?: string | null;
+    openingHours?: string | null;
 }
 export interface FeaturedPinsLayerProps {
     pins: FeaturedPin[];
@@ -35,30 +38,11 @@ function defaultBadge(pin: FeaturedPin): PinBadge | undefined {
     const cat = pin.category.toLowerCase();
     if (pin.is_verified)
         return { type: "verified" };
-    switch (cat) {
-        case "green":
-            return { type: "new" };
-        case "summer":
-            return { type: "new" };
-        case "wifi":
-            return pin.is_verified ? { type: "verified" } : undefined;
-        case "donate":
-            if (pin.target_amount && pin.current_amount) {
-                const pct = Math.round((pin.current_amount / pin.target_amount) * 100);
-                return { type: "progress", value: pct };
-            }
-            return undefined;
-        case "market":
-            return undefined;
-        case "job":
-            return undefined;
-        case "hackathon":
-            return undefined;
-        case "stem":
-            return pin.is_verified ? { type: "verified" } : { type: "new" };
-        default:
-            return undefined;
+    if (cat === "donate" && pin.target_amount && pin.current_amount) {
+        const pct = Math.round((pin.current_amount / pin.target_amount) * 100);
+        return { type: "progress", value: pct };
     }
+    return undefined;
 }
 export function FeaturedPinsLayer({ pins, visible = true, visibleCategories, hiddenCategories, onPinClick, getBadge, showTooltips = true, }: FeaturedPinsLayerProps) {
     const map = useMap();

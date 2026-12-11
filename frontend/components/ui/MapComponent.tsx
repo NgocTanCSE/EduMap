@@ -914,7 +914,7 @@ export default function InteractiveMap({ points = [], selectedPoint = null, onSe
                         if (!Number.isFinite(lat) || !Number.isFinite(lng))
                             return;
                         routeToPoi({ lat, lng, name: f.name });
-                    }} onRouteHere={() => routeToPoi(p)} showVerified={true} poiId={p.id}/>
+                    }} onRouteHere={() => routeToPoi(p)} showVerified={p.verified === true} poiId={p.id} openingHours={p.opening_hours} website={p.website} phone={p.phone} district={p.district} province={p.province}/>
                     </Popup>
                   </Marker>);
             })}

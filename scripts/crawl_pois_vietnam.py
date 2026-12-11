@@ -159,7 +159,7 @@ def upsert_postgres(pois: list[dict]) -> tuple[int, int]:
     from psycopg2.extras import Json
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crawlers"))
-    from db_utils import DB_CFG
+    from db_utils import DB_CFG, ensure_poi_contact_columns
 
     inserted = skipped = 0
     if DRY_RUN or not pois:
@@ -167,6 +167,7 @@ def upsert_postgres(pois: list[dict]) -> tuple[int, int]:
 
     conn = psycopg2.connect(**DB_CFG)
     try:
+        ensure_poi_contact_columns(conn)
         with conn.cursor() as cur:
             for p in pois:
                 lat = round(float(p["lat"]), 7)
@@ -179,6 +180,13 @@ def upsert_postgres(pois: list[dict]) -> tuple[int, int]:
                 addr = (p.get("address") or "")[:300]
                 photos = p.get("photos") or []
                 source_url = p.get("source_url") or ""
+                website = p.get("website")
+                phone = p.get("phone")
+                hours = p.get("opening_hours")
+                city = p.get("district")
+                district = p.get("district")
+                province = p.get("province")
+                wikidata = p.get("wikidata")
 
                 cur.execute(
                     """
@@ -195,14 +203,22 @@ def upsert_postgres(pois: list[dict]) -> tuple[int, int]:
                     cur.execute(
                         """
                         UPDATE map_points
-                        SET description = COALESCE(NULLIF(%s, ''), description),
-                            address     = COALESCE(NULLIF(%s, ''), address),
-                            photos      = COALESCE(%s::jsonb, photos),
-                            source_url  = COALESCE(NULLIF(%s, ''), source_url),
-                            updated_at  = NOW()
+                        SET description   = COALESCE(NULLIF(%s, ''), description),
+                            address       = COALESCE(NULLIF(%s, ''), address),
+                            photos        = COALESCE(%s::jsonb, photos),
+                            source_url    = COALESCE(NULLIF(%s, ''), source_url),
+                            website       = COALESCE(%s, website),
+                            phone         = COALESCE(%s, phone),
+                            opening_hours = COALESCE(%s, opening_hours),
+                            city          = COALESCE(%s, city),
+                            district      = COALESCE(%s, district),
+                            province      = COALESCE(%s, province),
+                            wikidata      = COALESCE(%s, wikidata),
+                            updated_at    = NOW()
                         WHERE id = %s
                         """,
-                        (desc, addr, Json(photos) if photos else None, source_url, existing[0]),
+                        (desc, addr, Json(photos) if photos else None, source_url,
+                         website, phone, hours, city, district, province, wikidata, existing[0]),
                     )
                     skipped += 1
                     continue
@@ -210,13 +226,17 @@ def upsert_postgres(pois: list[dict]) -> tuple[int, int]:
                 cur.execute(
                     """
                     INSERT INTO map_points (name, description, type_id, location, address,
-                                            photos, source_url, status, verified, created_at, updated_at)
+                                            photos, source_url, website, phone, opening_hours,
+                                            city, district, province, wikidata,
+                                            status, verified, created_at, updated_at)
                     VALUES (%s, %s, %s,
                             ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
-                            %s, %s, %s, 'pending', false, NOW(), NOW())
+                            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                            'pending', false, NOW(), NOW())
                     """,
                     (name, desc, type_id, lng, lat, addr,
-                     Json(photos) if photos else None, source_url or None),
+                     Json(photos) if photos else None, source_url or None,
+                     website, phone, hours, city, district, province, wikidata),
                 )
                 inserted += 1
         conn.commit()

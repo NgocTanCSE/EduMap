@@ -66,6 +66,30 @@ def ensure_column(conn, table, column, col_type="TEXT"):
         print(f"  [ensure_column {table}] cannot add '{column}': {e}")
 
 
+def ensure_poi_contact_columns(conn):
+    """Cột liên hệ cho POI — crawler tự tạo nếu production chưa có.
+
+    Overpass trả sẵn `website` / `phone` / `opening_hours` / `addr:district` /
+    `addr:province`; thiếu cột thì dữ liệu thật đó bị vứt đi. Idempotent, nên
+    gọi mỗi lần ghi là an toàn kể cả khi migration chưa chạy.
+    """
+    ensure_column(conn, "map_points", "website", "TEXT")
+    ensure_column(conn, "map_points", "phone", "TEXT")
+    ensure_column(conn, "map_points", "opening_hours", "TEXT")
+    ensure_column(conn, "map_points", "wikidata", "TEXT")
+    ensure_column(conn, "map_points", "verification", "JSONB")
+    ensure_column(conn, "map_points", "city", "VARCHAR(100)")
+    ensure_column(conn, "map_points", "district", "VARCHAR(100)")
+    ensure_column(conn, "map_points", "province", "VARCHAR(100)")
+    ensure_column(conn, "locations", "website", "TEXT")
+    ensure_column(conn, "locations", "phone", "TEXT")
+    ensure_column(conn, "locations", "opening_hours", "TEXT")
+    ensure_column(conn, "locations", "district", "VARCHAR(100)")
+    ensure_column(conn, "locations", "province", "VARCHAR(100)")
+    ensure_column(conn, "locations", "wikidata", "TEXT")
+    ensure_column(conn, "locations", "verification", "JSONB")
+
+
 
 _IMG_EXT_RE = re.compile(
     r"\.(?:jpe?g|png|webp|avif|gif)(?:\.[a-z0-9]{2,5})*(?:[?#]|$)", re.IGNORECASE
