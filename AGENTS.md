@@ -5733,3 +5733,11 @@ trong `marketplace/cart`.
 - SVG sinh ra qua `XML.parse` hợp lệ.
 - Còn lại `<img>` không dùng MediaImage chỉ ở: preview ảnh upload (`events/create`),
   QR vé, QR chứng chỉ, ảnh popup bản đồ (ẩn cả khối khi lỗi) — đều không phải avatar.
+
+### 58.5 Initials giữ dấu tiếng Việt (2026-12-11)
+
+`avatarInitials('Tân')` → `"TÂ"`, `'Đặng Thị Đào'` → `"ĐT"`: hàm dùng
+`char.toLowerCase() !== char.toUpperCase()` để lọc chữ cái, phép thử này **đúng
+với nguyên âm có dấu** nên giữ cả dấu. Nay `wordCharacters()` chuẩn hoá qua
+`normalize()` (NFD + bỏ combining mark + `đ→d`) rồi chỉ nhận `[0-9a-z]`.
+Kết quả: `Tân`→`TA`, `Lê Ngọc Tân`→`LT`, `Đặng Thị Đào`→`DD`, rỗng→`EM`.

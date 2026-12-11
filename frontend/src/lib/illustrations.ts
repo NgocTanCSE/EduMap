@@ -13,6 +13,8 @@ function normalize(value?: string): string {
     return (value || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
         .toLowerCase();
 }
 function hasAny(haystack: string, needles: string[]): boolean {
@@ -111,7 +113,7 @@ export function placeholderColors(seed?: string): [
     return AVATAR_PALETTE[hashString(seed?.trim() || 'EduMap') % AVATAR_PALETTE.length];
 }
 function wordCharacters(word: string): string[] {
-    return Array.from(word).filter((char) => /[0-9]/.test(char) || char.toLowerCase() !== char.toUpperCase());
+    return Array.from(normalize(word)).filter((char) => /[0-9a-z]/.test(char));
 }
 export function avatarInitials(name?: string): string {
     const cleaned = (name || '').trim();
