@@ -61,10 +61,11 @@ live endpoint still returns as duplicate pins.
 
 | metric | value |
 |---|---|
-| POIs returned | 1 145 |
-| duplicate pairs the **new** rule merges | 69 |
+| POIs returned (pre-fix baseline) | 1 145 |
+| duplicate pairs the **new** rule merged | 69 |
 | of those, crawler "— Wifi" suffix duplicates | 60 |
 | POIs the **old** rule merged that the new rule keeps | **0** (no false merges introduced) |
+| POIs returned **after deploy of the new rule** | **1 088** (−57 duplicate pins) |
 
 **Bug this evaluation found and fixed:** the old rule (`Levenshtein ≥ 0.8 within
 200 m`) did **not** merge obvious duplicates such as "Trường THCS Trấn Biên" vs
@@ -91,9 +92,9 @@ false; OSM deleted → `missing`; no source_url → false; both unreachable →
 
 | metric | value |
 |---|---|
-| POIs | 1 145 |
-| POIs with a `verification` record | 0 (crawler has not run on this deploy yet) |
-| POIs flagged `verified: true` | 46 |
+| POIs | 1 088 |
+| POIs with a `verification` record | 0 (verify crawler has not run yet) |
+| POIs flagged `verified: true` | 46 (stale seed rows — clear on the next verify run) |
 
 **Bug this evaluation found and fixed:** 46 curated institutions reported
 `verified: true` with **no validation input**. The seeded POI data
@@ -111,17 +112,17 @@ cold starts). Warm-up request excluded from statistics, reported separately.
 
 | endpoint | p50 | p95 | max | cold start |
 |---|---|---|---|---|
-| `/api/map/pois` (province bbox) | 829 ms | 875 ms | 875 ms | 853 ms |
-| `/api/map/pois` (small bbox) | 268 ms | 331 ms | 331 ms | 328 ms |
-| `/api/map/stats` | 626 ms | 636 ms | 636 ms | 632 ms |
-| `/api/map/featured-pins` | 328 ms | 334 ms | 334 ms | 372 ms |
-| `/api/map/categories` | 220 ms | 292 ms | 292 ms | 232 ms |
-| `/api/scholarships` | 240 ms | 368 ms | 368 ms | 284 ms |
-| `/api/career/jobs` | 223 ms | 237 ms | 237 ms | 225 ms |
-| `/api/community/posts` | 370 ms | 403 ms | 403 ms | 439 ms |
+| `/api/map/pois` (province bbox) | 895 ms | 945 ms | 945 ms | 671 ms |
+| `/api/map/pois` (small bbox) | 255 ms | 385 ms | 385 ms | 249 ms |
+| `/api/map/stats` | 583 ms | 853 ms | 853 ms | 481 ms |
+| `/api/map/featured-pins` | 278 ms | 293 ms | 293 ms | 344 ms |
+| `/api/map/categories` | 219 ms | 372 ms | 372 ms | 229 ms |
+| `/api/scholarships` | 244 ms | 250 ms | 250 ms | 248 ms |
+| `/api/career/jobs` | 235 ms | 235 ms | 235 ms | 240 ms |
+| `/api/community/posts` | 276 ms | 280 ms | 280 ms | 427 ms |
 
-All under 1 s warm. The province-wide POI query is the heaviest (829 ms p50);
-it returns ~1 145 rows in one request — acceptable for a free tier but the first
+All under 1 s warm. The province-wide POI query is the heaviest (895 ms p50);
+it returns ~1 088 rows in one request — acceptable for a free tier but the first
 candidate if the map needs to feel snappier (paginate by bbox, or cache).
 
 ## 5. How to keep these honest
