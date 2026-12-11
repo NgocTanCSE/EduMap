@@ -1,12 +1,13 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import MediaImage from "@/components/ui/MediaImage";
 import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { Medal, Crown, Users, Loader2 } from 'lucide-react';
 import { gamificationService, LeaderboardUser, UserProgress } from '../../src/services/gamification.service';
 import { toast } from "@/src/lib/toast";
 import Pagination from '@/components/ui/Pagination';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+
 import { useAuth } from '@/src/contexts/AuthContext';
 export default function LeaderboardPage() {
     const [users, setUsers] = useState<LeaderboardUser[]>([]);
@@ -71,9 +72,7 @@ export default function LeaderboardPage() {
         {progress && currentUser && (<div className="rounded-[22px] border border-border/80 bg-card p-6 sm:p-8 shadow-orvel flex flex-col md:flex-row items-center gap-8">
             <div className="relative">
                 <div className="w-24 h-24 rounded-full border-4 border-border overflow-hidden bg-card/40 shrink-0">
-                    {currentUser.avatar_url ? (<img src={currentUser.avatar_url} onError={onImageError(avatarFallback(currentUser.fullName || currentUser.email))} alt="" className="w-full h-full object-cover"/>) : (<div className="w-full h-full flex items-center justify-center text-3xl font-semibold text-foreground/70">
-                            {currentUser.fullName?.[0] || currentUser.email?.[0] || '?'}
-                        </div>)}
+                    <MediaImage src={currentUser.avatar_url} alt={currentUser.fullName || currentUser.email || "Người dùng"} kind="avatar" className="w-full h-full"/>
                 </div>
                 <div className="absolute -bottom-2 -right-2 bg-secondary border border-border rounded-lg px-2 py-1 text-[10px] font-semibold text-foreground/70">Cấp {progress.level}</div>
             </div>
@@ -115,7 +114,7 @@ export default function LeaderboardPage() {
             {topThree[1] && (<div className="order-2 md:order-1 space-y-4 text-center pb-8">
                     <div className="relative inline-block">
                         <div className="w-24 h-24 rounded-full border-4 border-muted-foreground/30 overflow-hidden bg-card">
-                            <img src={topThree[1].avatar_url || avatarFallback(topThree[1].full_name)} onError={onImageError(avatarFallback(topThree[1].full_name))} alt="" className="w-full h-full object-cover"/>
+                            <MediaImage src={topThree[1].avatar_url} alt={topThree[1].full_name} kind="avatar" className="w-full h-full"/>
                         </div>
                         <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-secondary text-foreground/80 rounded-full p-2">
                             <Medal className="w-5 h-5"/>
@@ -131,7 +130,7 @@ export default function LeaderboardPage() {
             {topThree[0] && (<div className="order-1 md:order-2 space-y-6 text-center">
                     <div className="relative inline-block">
                         <div className="w-32 h-32 rounded-full border-4 border-primary overflow-hidden bg-card shadow-lg">
-                            <img src={topThree[0].avatar_url || avatarFallback(topThree[0].full_name)} onError={onImageError(avatarFallback(topThree[0].full_name))} alt="" className="w-full h-full object-cover"/>
+                            <MediaImage src={topThree[0].avatar_url} alt={topThree[0].full_name} kind="avatar" className="w-full h-full"/>
                         </div>
                         <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-warning animate-bounce">
                             <Crown className="w-10 h-10 fill-warning"/>
@@ -147,7 +146,7 @@ export default function LeaderboardPage() {
             {topThree[2] && (<div className="order-3 space-y-4 text-center pb-4">
                     <div className="relative inline-block">
                         <div className="w-20 h-20 rounded-full border-4 border-warning overflow-hidden bg-card">
-                            <img src={topThree[2].avatar_url || avatarFallback(topThree[2].full_name)} onError={onImageError(avatarFallback(topThree[2].full_name))} alt="" className="w-full h-full object-cover"/>
+                            <MediaImage src={topThree[2].avatar_url} alt={topThree[2].full_name} kind="avatar" className="w-full h-full"/>
                         </div>
                         <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-warning text-warning-foreground rounded-full p-2">
                             <Medal className="w-4 h-4"/>
@@ -176,7 +175,7 @@ export default function LeaderboardPage() {
                             {(page - 1) * pageSize + index + 4}
                         </div>
                         <div className="w-10 h-10 rounded-full overflow-hidden bg-card shrink-0">
-                            <img src={user.avatar_url || avatarFallback(user.full_name)} onError={onImageError(avatarFallback(user.full_name))} alt="" className="w-full h-full object-cover"/>
+                            <MediaImage src={user.avatar_url} alt={user.full_name} kind="avatar" className="w-full h-full"/>
                         </div>
                         <div className="flex-1">
                             <p className={`font-bold text-sm ${user.id === currentUser?.id ? 'text-foreground' : ''}`}>

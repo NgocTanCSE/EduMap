@@ -1,9 +1,10 @@
 "use client";
 import { useEscapeKey } from "@/src/hooks/useEscapeKey";
+import MediaImage from "@/components/ui/MediaImage";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
-import { avatarFallback, ILLUSTRATIONS, onImageError } from '@/src/lib/illustrations';
+import { ILLUSTRATIONS } from '@/src/lib/illustrations';
 import { MessageSquare, Heart, Share2, Search, Users, Flame, ShieldAlert, FileText, X, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { communityService } from '../../src/services/community.service';
@@ -268,7 +269,7 @@ export default function CommunityPage() {
 
                         <div className="flex items-start justify-between gap-3 mb-3">
                             <div className="flex items-center gap-3 min-w-0">
-                                <img src={post.author?.avatar_url || avatarFallback(post.author?.full_name)} onError={onImageError(avatarFallback(post.author?.full_name))} alt="" className="w-11 h-11 rounded-full border border-border object-cover shrink-0 ring-2 ring-border"/>
+                                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-border ring-2 ring-border"><MediaImage src={post.author?.avatar_url} alt={post.author?.full_name || "Thành viên"} kind="avatar" className="h-full w-full"/></span>
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                         <h4 className="font-bold text-sm text-foreground hover:text-foreground/70 transition-colors truncate">
@@ -388,7 +389,7 @@ export default function CommunityPage() {
       {selectedPost && (<DetailPopup open={!!selectedPost} onClose={() => setSelectedPost(null)} title={selectedPost.title} subtitle={selectedPost.author?.full_name} maxWidth="2xl">
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-3 pb-3 border-b border-border">
-              <img src={selectedPost.author?.avatar_url || avatarFallback(selectedPost.author?.full_name)} onError={onImageError(avatarFallback(selectedPost.author?.full_name))} alt="" className="w-10 h-10 rounded-full bg-card border border-border"/>
+              <span className="h-10 w-10 overflow-hidden rounded-full border border-border"><MediaImage src={selectedPost.author?.avatar_url} alt={selectedPost.author?.full_name || "Thành viên"} kind="avatar" className="h-full w-full"/></span>
               <div>
                 <p className="font-bold text-foreground text-sm flex items-center gap-1.5">
                   {selectedPost.author?.full_name}

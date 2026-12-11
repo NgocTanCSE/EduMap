@@ -5662,3 +5662,74 @@ màn hình). Nay lỗi cô lập trong 1 trang, đổi trang là reset (`key={pa
 - `tsc --noEmit` 406 file: **412** (không tăng so với baseline); 0 lỗi type thật trong
   file sửa.
 - CSS host: `.z-dock 40`, `.z-popover 80` — dock không che popover.
+
+## 58. Avatar fallback hỏng do regex strip comment cắt `xmlns` (2026-12-11)
+
+Chủ repo gửi ảnh avatar trong QuickDock: khung tròn trắng + icon ảnh vỡ + chữ
+cái đầu nằm dưới. Nguyên nhân **không phải thiếu ảnh** mà là **SVG fallback
+không hợp lệ**.
+
+### 58.1 Root cause — `xmlns="http:` bị cắt cụt
+
+`frontend/src/lib/illustrations.ts:134` (trước khi sửa):
+
+```ts
+const svg = `<svg xmlns="http:
+  <defs>
+```
+
+Commit `5888723` ("refactor: update ai-service and backend modules") chạy strip
+comment bằng regex `/*...*/` trên toàn repo → chuỗi `xmlns="http://www.w3.org/2000/svg"`
+bị cắt tại `//` (coi là comment), mất phần đuôi `//www.w3.org/2000/svg" width=...
+viewBox=...` **và** thẻ mở `<defs>`.
+
+Hệ quả: data URI `data:image/svg+xml,...` chứa `<svg xmlns="http:\n  <linearGradient…`
+→ browser parse lỗi → **icon ảnh vỡ** (đúng ảnh chủ repo) cho mọi avatar không có
+ảnh thật. Cùng lớp lỗi đã ghi ở AGENTS §18 (globs, CSS selector) — lần này là
+`http://` trong chuỗi.
+
+### 58.2 Sửa
+
+- `illustrations.ts::avatarFallback` khôi phục đầy đủ
+  `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">`
+  + `<defs>` bao `<linearGradient>`.
+- **Kiểm chứng**: `ET.parse()` (Python XML) → **hợp lệ**; render ra
+  `/tmp/opencode/avatar.svg` 873 B, 14 dòng, gradient `#B5838D→#7A4E58`, chữ `LT`.
+  `avatarInitials` 5/5 case (undefined/'A'/'Trần Thị Bích Ngọc'/'123'/'') đúng.
+
+### 58.3 Đồng bộ avatar toàn site sang `MediaImage`
+
+Trước đây mỗi trang tự viết `<img src={x.avatar_url || avatarFallback(name)} onError=…>`.
+Nhánh `||` **không chạy khi `src=''`** (auth.service.ts:8-16 sanitize ảnh giả
+`ui-avatars`/`placehold` thành `''`) → `<img src="">` cũng ra icon vỡ. Nay dùng
+`components/ui/MediaImage` (tự xử lý `!src` **và** `failed`):
+
+| File | Thay |
+|---|---|
+| `components/ui/magic/QuickDock.tsx` | 2 avatar (mobile + desktop) |
+| `app/leaderboard/page.tsx` | hero + top 1/2/3 + danh sách |
+| `app/community/page.tsx` | tác giả bài + popup |
+| `app/community/post/[id]/page.tsx` | tác giả + chính bạn + bình luận |
+| `app/donate/campaign/[id]/page.tsx` | nhà hảo tâm |
+| `app/mentor/page.tsx`, `mentor/[id]` | 3 + 1 |
+| `app/hs-connection/page.tsx` | 3 (lời mời / bạn / gợi ý) |
+| `app/intl/page.tsx` | cựu sinh viên |
+| `app/profile/page.tsx`, `components/dashboard/DashboardContent.tsx` | avatar hồ sơ |
+| `app/marketplace/{cart,products}` | ảnh sản phẩm: trước `image_url ? <img> : <icon>` → **không có ảnh là mất ảnh bìa**; nay `MediaImage` luôn có gradient + nhãn |
+
+`components/ui/avatar.tsx::AvatarImage` cũng thêm fallback: `!src || failed` → trả
+`null` để `AvatarFallback` hiện lên (trước đây ảnh lỗi để lại icon vỡ).
+
+Dọn 11 import `avatarFallback`/`onImageError` không còn dùng + 1 dòng import bị cắt
+cụt `"@/components/ui/avatar";` trong `app/ai-chat/page.tsx` + `GraduationCap` thừa
+trong `marketplace/cart`.
+
+### 58.4 Kiểm chứng
+
+- TypeScript parser: **16/16 file parse OK** (brace counter thủ công bị nhiễu bởi
+  text JSX nên không dùng để kết luận).
+- `tsc --noEmit` 406 file: **412** — không tăng baseline; 0 lỗi type thật trong
+  file sửa.
+- SVG sinh ra qua `XML.parse` hợp lệ.
+- Còn lại `<img>` không dùng MediaImage chỉ ở: preview ảnh upload (`events/create`),
+  QR vé, QR chứng chỉ, ảnh popup bản đồ (ẩn cả khối khi lỗi) — đều không phải avatar.

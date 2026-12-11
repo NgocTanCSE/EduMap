@@ -1,9 +1,9 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, CreditCard, GraduationCap, Loader2, MapPin, ShoppingCart, Trash2, } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, CreditCard, Loader2, MapPin, ShoppingCart, Trash2, } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
-import { marketplaceIllustration, onImageError } from '@/src/lib/illustrations';
+import MediaImage from '@/components/ui/MediaImage';
 import { AuthRequiredError, businessService, type CartItem, type CheckoutResult, type PaymentMethod, } from '../../../src/services/business.service';
 import { authService } from '../../../src/services/auth.service';
 import { MarketplaceNav } from '@/components/marketplace/MarketplaceNav';
@@ -221,7 +221,7 @@ export default function CartPage() {
                 const isRemoving = removingId === item.id;
                 return (<div key={item.id} className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
                       <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/20">
-                        {product?.image_url ? (<img src={product.image_url} alt={name} onError={onImageError(marketplaceIllustration(product.category || undefined))} className="h-full w-full object-cover"/>) : product ? (<ShoppingCart className="h-8 w-8 text-muted-foreground/45"/>) : (<GraduationCap className="h-8 w-8 text-muted-foreground/45"/>)}
+                        <MediaImage src={product?.image_url} alt={name || product?.name || "Tài liệu"} glyph={product ? undefined : "🎓"} kind="cover" aspect="1/1" className="h-full w-full"/>
                       </div>
 
                       <div className="min-w-0 flex-1">

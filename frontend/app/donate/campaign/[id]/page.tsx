@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+import MediaImage from "@/components/ui/MediaImage";
+
 import { Users, Share2, ShieldCheck, MessageCircle, Loader2, CheckCircle2, Copy, X } from 'lucide-react';
 import { donateService, DonationCampaign } from '../../../../src/services/donate.service';
 import { useAuth } from '@/src/contexts/AuthContext';
@@ -175,7 +176,7 @@ export default function DonationDetailPage({ params }: {
               {donors.length > 0 ? (donors.map(donation => (<div key={donation.id} className="flex justify-between items-center p-4 rounded-xl bg-card border border-border">
                     <div className="flex items-center gap-4">
                       <div className="w-10 h-10 rounded-full overflow-hidden bg-secondary flex items-center justify-center">
-                        <img src={donation.donor?.avatar_url || avatarFallback(donation.donor?.fullName || donation.donor?.full_name)} onError={onImageError(avatarFallback(donation.donor?.fullName || donation.donor?.full_name))} alt="" className="w-full h-full object-cover"/>
+                        <MediaImage src={donation.donor?.avatar_url} alt={donation.donor?.fullName || donation.donor?.full_name || "Nhà hảo tâm"} kind="avatar" className="w-full h-full"/>
                       </div>
                       <div>
                         <p className="text-sm font-medium">{donation.donor?.fullName || 'Nhà hảo tâm ẩn danh'}</p>

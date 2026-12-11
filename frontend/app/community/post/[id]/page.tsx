@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+import MediaImage from "@/components/ui/MediaImage";
+
 import { MessageSquare, Heart, Share2, ArrowLeft, Send, AlertTriangle, Clock, User, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { communityService, Post, Comment } from '../../../../src/services/community.service';
@@ -127,7 +128,7 @@ export default function PostDetailPage({ params }: {
         <article className="bg-card border border-border rounded-xl p-6 md:p-8">
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-4">
-                    <img src={post.author?.avatar_url || avatarFallback(post.author?.full_name)} onError={onImageError(avatarFallback(post.author?.full_name))} alt="" className="w-12 h-12 rounded-full bg-card"/>
+                    <span className="h-12 w-12 overflow-hidden rounded-full"><MediaImage src={post.author?.avatar_url} alt={post.author?.full_name || "Thành viên"} kind="avatar" className="h-full w-full"/></span>
                     <div>
                         <h4 className="font-bold text-muted-foreground/70">{post.author?.full_name}</h4>
                         <p className="text-xs text-muted-foreground flex items-center gap-2">
@@ -168,7 +169,7 @@ export default function PostDetailPage({ params }: {
 
             <form onSubmit={handleComment} className="flex gap-4">
                 <div className="w-10 h-10 rounded-full bg-card shrink-0 flex items-center justify-center border border-border overflow-hidden">
-                    {isLoggedIn ? (<img src={currentUser?.avatar_url || avatarFallback(currentUser?.fullName)} onError={onImageError(avatarFallback(currentUser?.fullName))} alt="" className="w-full h-full object-cover"/>) : (<User className="w-5 h-5 text-muted-foreground"/>)}
+                    {isLoggedIn ? (<MediaImage src={currentUser?.avatar_url} alt={currentUser?.fullName || "Bạn"} kind="avatar" className="w-full h-full"/>) : (<User className="w-5 h-5 text-muted-foreground"/>)}
                 </div>
                 <div className="flex-1 space-y-3">
                     <textarea rows={3} value={newComment} onChange={e => setNewComment(e.target.value)} placeholder={isLoggedIn ? "Viết bình luận của bạn..." : "Vui lòng đăng nhập để bình luận"} disabled={!isLoggedIn} className="w-full bg-card/40 border border-border rounded-lg p-4 text-sm outline-none focus:border-primary transition-colors resize-none disabled:opacity-50"/>
@@ -185,7 +186,7 @@ export default function PostDetailPage({ params }: {
 
             <div className="space-y-6 pt-6">
                 {comments.length > 0 ? comments.map(comment => (<div key={comment.id} className="flex gap-4 group">
-                        <img src={comment.author?.avatar_url || avatarFallback(comment.author?.full_name)} onError={onImageError(avatarFallback(comment.author?.full_name))} alt="" className="w-10 h-10 rounded-full bg-card shrink-0"/>
+                        <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full"><MediaImage src={comment.author?.avatar_url} alt={comment.author?.full_name || "Thành viên"} kind="avatar" className="h-full w-full"/></span>
                         <div className="flex-1 space-y-1">
                             <div className="flex items-baseline gap-2">
                                 <span className="font-bold text-sm text-muted-foreground/70">{comment.author?.full_name}</span>

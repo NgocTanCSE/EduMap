@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Check, Filter, Inbox, Loader2, Package, Search, ShoppingBag, ShoppingCart, Tag, X } from 'lucide-react';
 import { toast } from "@/src/lib/toast";
-import { marketplaceIllustration, onImageError } from '@/src/lib/illustrations';
+import MediaImage from '@/components/ui/MediaImage';
 import { AuthRequiredError, businessService, type BusinessProduct, } from '../../../src/services/business.service';
 import { authService } from '../../../src/services/auth.service';
 import { shareService, type IncomingBorrowRequest } from '../../../src/services/share.service';
@@ -252,7 +252,7 @@ export default function ProductMarketplacePage() {
                 const isAdding = addingId === product.id;
                 return (<article key={product.id} className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-foreground/20">
                     <div className="relative flex aspect-square items-center justify-center overflow-hidden bg-muted/20">
-                      {product.image_url ? (<img src={product.image_url} alt={product.name} onError={onImageError(marketplaceIllustration(product.category || undefined))} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"/>) : (<ShoppingBag className="h-20 w-20 text-muted-foreground/20 transition-transform duration-700 group-hover:scale-105"/>)}
+                      <MediaImage src={product.image_url} alt={product.name} kind="cover" aspect="1/1" glyph="📦" className="transition-transform duration-700 group-hover:scale-105"/>
                       <div className="absolute left-3 top-3">
                         <span className="rounded-full border border-border bg-secondary px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-foreground/70">
                           {product.category || 'Dụng cụ'}

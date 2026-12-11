@@ -8,7 +8,7 @@ import AnimatedThemeToggler from "./AnimatedThemeToggler";
 import { cn } from "@/src/lib/utils";
 import { FEATURE_GROUPS, groupForPath } from "@/src/lib/feature-catalog";
 import { useAuth } from "@/src/contexts/AuthContext";
-import { avatarFallback, onImageError } from "@/src/lib/illustrations";
+import MediaImage from "@/components/ui/MediaImage";
 export interface QuickDockProps {
     className?: string;
     onOpenDashboard?: () => void;
@@ -58,7 +58,6 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
         </button>
       </div>);
     }
-    const avatar = user?.avatar_url || avatarFallback(user?.fullName);
     if (isMobile) {
         return (<div className={cn("fixed bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] md:bottom-3 left-3 z-dock w-[min(310px,calc(100vw-1.5rem))] transition-all duration-300", className)}>
         <div className="overflow-hidden rounded-2xl border border-border/80 bg-card/95 shadow-pop backdrop-blur-xl">
@@ -113,7 +112,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
                 }} className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors", pathname === "/dashboard"
                     ? "bg-primary/10 font-semibold text-primary"
                     : "text-foreground hover:bg-muted/60")}>
-                <img src={avatar} onError={onImageError(avatarFallback(user.fullName))} alt={user.fullName || "user"} className="h-6 w-6 shrink-0 rounded-full border border-border object-cover"/>
+                <span className="h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border"><MediaImage src={user.avatar_url} alt={user.fullName || user.email || "Người dùng"} kind="avatar" className="h-full w-full"/></span>
                 <span className="truncate">Bảng điều khiển</span>
               </button>) : (<Link href="/auth/login" onClick={() => setCollapsed(true)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-foreground transition-colors hover:bg-muted/60">
                 <User className="h-4 w-4 shrink-0"/>
@@ -176,7 +175,7 @@ export function QuickDock({ className, onOpenDashboard }: QuickDockProps) {
             <button type="button" onClick={() => onOpenDashboard?.()} className={cn("flex h-full w-full items-center justify-center overflow-hidden rounded-full border transition-colors", pathname === "/dashboard"
                 ? "border-primary"
                 : "border-border hover:border-primary/50")} title={`Bảng điều khiển: ${user.fullName || user.email}`} aria-label="Mở bảng điều khiển">
-              <img src={avatar} onError={onImageError(avatarFallback(user.fullName))} alt={user.fullName || "user"} className="h-full w-full object-cover"/>
+              <MediaImage src={user.avatar_url} alt={user.fullName || user.email || "Người dùng"} kind="avatar" className="h-full w-full"/>
             </button>
           </DockIcon>) : (<DockIcon>
             <Link href="/auth/login" className="flex h-full w-full items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" title="Đăng nhập">

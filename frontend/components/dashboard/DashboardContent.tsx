@@ -1,5 +1,6 @@
 "use client";
 import { InteractiveGridPattern } from '@/components/ui/magic/InteractiveGridPattern';
+import MediaImage from "@/components/ui/MediaImage";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, LogOut, User, Settings, ShieldCheck, BookOpen, Award, Users, MapPin, Sparkles, ArrowUpRight, Calendar, Compass, } from "lucide-react";
@@ -7,7 +8,6 @@ import { useAuth } from "@/src/contexts/AuthContext";
 import { dashboardService } from "../../src/services/dashboard.service";
 import { PersonalHub } from "@/components/dashboard/PersonalHub";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
-import { avatarFallback, onImageError } from "@/src/lib/illustrations";
 import { UserRole } from "@/src/types/auth-types";
 import { SchoolDashboard } from "@/components/dashboard/roles/SchoolDashboard";
 import { TeacherDashboard } from "@/components/dashboard/roles/TeacherDashboard";
@@ -143,7 +143,7 @@ export function DashboardContent({ variant = "page" }: {
             <div className={`flex items-start justify-between gap-4 pb-6 border-b border-border/60 ${isDrawer ? "flex-col" : "flex-col sm:flex-row sm:items-center"}`}>
               <div className="flex items-center gap-4">
                 <div className="relative">
-                  <img src={user.avatar_url || avatarFallback(user.fullName)} onError={onImageError(avatarFallback(user.fullName))} alt={user.fullName} className="h-16 w-16 shrink-0 rounded-2xl border-2 border-border object-cover shadow-sm"/>
+                  <span className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-2 border-border shadow-sm"><MediaImage src={user.avatar_url} alt={user.fullName || user.email || "Hồ sơ"} kind="avatar" className="h-full w-full"/></span>
                   <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-card bg-success"/>
                 </div>
                 <div>

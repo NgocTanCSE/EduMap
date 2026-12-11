@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+import MediaImage from "@/components/ui/MediaImage";
+
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { mentorService } from '../../../src/services/mentor.service';
 import { authService } from '../../../src/services/auth.service';
@@ -94,7 +95,7 @@ export default function MentorDetailPage() {
           <div className="bg-card border border-border rounded-xl p-6 sm:p-8 relative overflow-hidden">
             <BookmarkButton targetType="mentor" targetId={mentor.user_id} size="sm" className="absolute top-4 right-4 z-20"/>
             <div className="flex flex-col md:flex-row gap-6 sm:gap-8 relative z-10">
-              <img src={mentor.user?.avatar_url || avatarFallback(mentor.user?.full_name)} onError={onImageError(avatarFallback(mentor.user?.full_name))} alt={mentor.user?.full_name} className="h-32 w-32 shrink-0 rounded-xl object-cover border-4 border-card-foreground/20 sm:h-40 sm:w-40"/>
+              <span className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border-4 border-card-foreground/20 sm:h-40 sm:w-40"><MediaImage src={mentor.user?.avatar_url} alt={mentor.user?.full_name || "Cố vấn"} kind="avatar" className="h-full w-full"/></span>
               <div className="flex-1 space-y-4">
                 <div>
                   <h1 className="h1-page mb-2">{mentor.user?.full_name}</h1>

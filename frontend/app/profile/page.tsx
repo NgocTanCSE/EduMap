@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect } from 'react';
+import MediaImage from "@/components/ui/MediaImage";
 import { Settings, Trophy, Star, Target, Flame, ChevronRight, Award, Shield, Zap, Edit2, Save, X, Camera, Globe, Bell, Lock, Loader2, MapPin, Activity, Clock, LogOut, Medal, Calendar, Briefcase, Check, CheckCircle2, User, Sparkles, ArrowRight, Mail, Phone } from 'lucide-react';
 import { authService, CurrentUser } from '../../src/services/auth.service';
 import { gamificationService, UserProgress, LeaderboardUser } from '../../src/services/gamification.service';
@@ -8,7 +9,7 @@ import FileUpload from '@/src/components/ui/FileUpload';
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/src/lib/toast";
 import Link from 'next/link';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+
 import { MAX_SOURCE_BYTES } from "@/src/lib/image-compress";
 export default function ProfilePage() {
     const [user, setUser] = useState<CurrentUser | null>(null);
@@ -120,7 +121,7 @@ export default function ProfilePage() {
             <div className="flex flex-col sm:flex-row items-center sm:items-end gap-4 sm:gap-5 text-center sm:text-left">
               <div className="relative group cursor-pointer shrink-0" onClick={() => !uploadingAvatar && document.getElementById('avatar-upload-input')?.click()} title="Bấm để thay đổi ảnh đại diện">
                 <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 rounded-2xl overflow-hidden border-4 border-card bg-secondary shadow-md ring-2 ring-border">
-                  <img src={user.avatar_url || avatarFallback(user.fullName)} onError={onImageError(avatarFallback(user.fullName))} alt="Avatar" className="w-full h-full object-cover"/>
+                  <MediaImage src={user.avatar_url} alt={user.fullName || user.email || "Hồ sơ"} kind="avatar" className="w-full h-full"/>
                 </div>
                 <div className="absolute inset-0 bg-black/50 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <Camera className="w-5 h-5 text-white"/>

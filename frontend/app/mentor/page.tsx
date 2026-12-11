@@ -1,9 +1,10 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import MediaImage from "@/components/ui/MediaImage";
 import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { InteractiveGridPattern } from '@/components/ui/magic/InteractiveGridPattern';
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+
 import { Search, Star, Sparkles, UserCheck, Calendar, BrainCircuit } from 'lucide-react';
 import { mentorService } from '../../src/services/mentor.service';
 import { authService } from '../../src/services/auth.service';
@@ -106,7 +107,7 @@ export default function MentorPage() {
                   </div>
                   <div className="flex items-center gap-4 mb-4">
                     <div className="w-16 h-16 bg-card rounded-full border-2 border-border flex items-center justify-center font-semibold text-xl text-foreground/70 overflow-hidden shrink-0">
-                      <img src={mentorData.user?.avatar_url || avatarFallback(match.name)} alt="" onError={onImageError(avatarFallback(match.name))} className="w-full h-full object-cover"/>
+                      <MediaImage src={mentorData.user?.avatar_url} alt={match.name || "Cố vấn"} kind="avatar" className="w-full h-full"/>
                     </div>
                     <div>
                       <h3 className="h3-card">{match.name}</h3>
@@ -144,7 +145,7 @@ export default function MentorPage() {
               <div>
                 <div className="flex gap-6 mb-6">
                   <div className="relative">
-                    <img src={mentor.user?.avatar_url || avatarFallback(mentor.user?.full_name)} onError={onImageError(avatarFallback(mentor.user?.full_name))} alt="" className="w-24 h-24 rounded-lg object-cover border border-border"/>
+                    <span className="h-24 w-24 overflow-hidden rounded-lg border border-border"><MediaImage src={mentor.user?.avatar_url} alt={mentor.user?.full_name || "Cố vấn"} kind="avatar" className="h-full w-full"/></span>
                     {mentor.is_verified && (<div className="absolute -bottom-2 -right-2 p-1 bg-background rounded-full">
                         <div className="w-4 h-4 bg-accent rounded-full border-2 border-background"/>
                       </div>)}
@@ -187,7 +188,7 @@ export default function MentorPage() {
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-full border-2 border-border flex-shrink-0 overflow-hidden">
-                <img src={selectedMentor.user?.avatar_url || avatarFallback(selectedMentor.user?.full_name || selectedMentor.name)} onError={onImageError(avatarFallback(selectedMentor.user?.full_name || selectedMentor.name))} alt="" className="w-full h-full object-cover"/>
+                <MediaImage src={selectedMentor.user?.avatar_url} alt={selectedMentor.user?.full_name || selectedMentor.name || "Cố vấn"} kind="avatar" className="w-full h-full"/>
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">

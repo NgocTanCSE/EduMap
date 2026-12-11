@@ -1,11 +1,12 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import MediaImage from "@/components/ui/MediaImage";
 import ContentShell from "@/components/ui/ContentShell";
 import React, { useEffect, useState } from 'react';
 import { Users, UserPlus, Check, X, Search, Loader2, Sparkles } from 'lucide-react';
 import { hsConnectionService, NetworkResponse } from '../../src/services/hs-connection.service';
 import { toast } from "@/src/lib/toast";
-import { avatarFallback, onImageError } from '@/src/lib/illustrations';
+
 export default function HSConnectionPage() {
     const [network, setNetwork] = useState<NetworkResponse | null>(null);
     const [loading, setLoading] = useState(true);
@@ -80,7 +81,7 @@ export default function HSConnectionPage() {
                                 <div className="space-y-4">
                                     {network.requests.map(req => (<div key={req.id} className="flex items-center justify-between p-4 bg-card/50 rounded-lg border border-border hover:bg-card transition-colors">
                                             <div className="flex items-center gap-4">
-                                                <img src={req.avatar_url || avatarFallback(req.full_name)} onError={onImageError(avatarFallback(req.full_name))} alt="" className="w-12 h-12 rounded-full border border-border"/>
+                                                <span className="h-12 w-12 overflow-hidden rounded-full border border-border"><MediaImage src={req.avatar_url} alt={req.full_name || "Học sinh"} kind="avatar" className="h-full w-full"/></span>
                                                 <div>
                                                     <p className="font-bold">{req.full_name}</p>
                                                     <p className="text-xs text-muted-foreground/60">Cấp độ {req.level}</p>
@@ -112,7 +113,7 @@ export default function HSConnectionPage() {
                             {network?.friends && network.friends.length > 0 ? (<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {network.friends.filter((friend) => friend.full_name?.toLowerCase().includes(friendQuery.trim().toLowerCase())).map(friend => (<div key={friend.id} className="flex items-center gap-4 p-4 rounded-[18px] bg-card border border-border/80 hover:border-foreground/20 shadow-xs hover:shadow-orvel transition-all cursor-pointer group">
                                             <div className="relative">
-                                                <img src={friend.avatar_url || avatarFallback(friend.full_name)} onError={onImageError(avatarFallback(friend.full_name))} alt="" className="w-12 h-12 rounded-full border border-border"/>
+                                                <span className="h-12 w-12 overflow-hidden rounded-full border border-border"><MediaImage src={friend.avatar_url} alt={friend.full_name || "Bạn học"} kind="avatar" className="h-full w-full"/></span>
                                                 <div className="absolute bottom-0 right-0 w-3 h-3 bg-success rounded-full border-2 border-background"></div>
                                             </div>
                                             <div className="flex-1">
@@ -135,7 +136,7 @@ export default function HSConnectionPage() {
                             <div className="space-y-4">
                                 {network?.suggestions && network.suggestions.length > 0 ? (network.suggestions.map(suggest => (<div key={suggest.id} className="bg-card/40 rounded-lg p-4 border border-border relative overflow-hidden group">
                                             <div className="flex flex-col items-center text-center space-y-3">
-                                                <img src={suggest.avatar_url || avatarFallback(suggest.full_name)} onError={onImageError(avatarFallback(suggest.full_name))} alt="" className="w-16 h-16 rounded-full border-2 border-border group-hover:border-foreground/30 transition-colors"/>
+                                                <span className="h-16 w-16 overflow-hidden rounded-full border-2 border-border transition-colors group-hover:border-foreground/30"><MediaImage src={suggest.avatar_url} alt={suggest.full_name || "Học sinh"} kind="avatar" className="h-full w-full"/></span>
                                                 <div>
                                                     <p className="font-bold text-sm">{suggest.full_name}</p>
                                                     <p className="text-[10px] text-muted-foreground/70 uppercase tracking-widest mt-1">Cấp độ {suggest.level}</p>

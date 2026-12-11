@@ -1,5 +1,6 @@
 "use client";
 import { HubTabBar } from "@/components/hubs/HubTabBar";
+import MediaImage from "@/components/ui/MediaImage";
 import React, { useEffect, useState } from 'react';
 import { PlaneTakeoff, MapPin, Users, Loader2, ArrowRight, Navigation, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { authService } from '../../src/services/auth.service';
 import { toast } from "@/src/lib/toast";
 import { BookmarkButton } from '@/components/ui/BookmarkButton';
 import Pagination from '@/components/ui/Pagination';
-import { avatarFallback } from '@/src/lib/illustrations';
+
 export default function IntlPage() {
     const [activeTab, setActiveTab] = useState<'programs' | 'alumni'>('programs');
     const [programs, setPrograms] = useState<InternationalProgram[]>([]);
@@ -256,7 +257,7 @@ export default function IntlPage() {
                                     </div>
                                     <div>
                                         <div className="flex items-center gap-3 mb-3 pr-8">
-                                            <img src={avatarFallback(person.full_name)} alt="" className="w-11 h-11 rounded-full border border-border object-cover"/>
+                                            <span className="h-11 w-11 overflow-hidden rounded-full border border-border"><MediaImage src={undefined} alt={person.full_name || "Cựu sinh viên"} kind="avatar" className="h-full w-full"/></span>
                                             <div className="min-w-0 flex-1">
                                                 <h3 className="font-bold text-sm text-foreground truncate">{person.full_name}</h3>
                                                 <p className="text-xs text-foreground/70 font-medium flex items-center gap-1 truncate">
