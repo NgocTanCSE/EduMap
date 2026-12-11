@@ -5910,3 +5910,17 @@ Sau 59.6, boot nhanh (1.2 s local) nhưng Render vẫn `update_failed` sau ~1.5 
 
 Đồng thời sửa "Dump recent logs on failure": endpoint `/v1/services/{id}/logs` trả
 404; `render logs` cần `-o text` để chạy non-interactive (không panic /dev/tty).
+
+**Kết quả sau deploy `93c1200` (verify host):**
+- Workflow **"Build images and deploy to Render" = success** — lần đầu qua sau 4 lần
+  fail liên tiếp (`4ad2e7f`, `38ab9b2`, `99f5165`, `e7449ad`).
+- `GET https://edumap-ai-0xlt.onrender.com/health` → **200 trong 1.6 s** (lần sau
+  0.36 s), `{"status":"degraded","ai_ready":false,"db_ready":true}`.
+- AI service **81 route**; `/api/ai/knowledge/graph` 200, `/api/ai/analytics/stats` 200.
+- `GET /api/map/climate-risk` 200 (BE→AI chain sống), `/api/map/pois` 200.
+- FE `/map` 200.
+
+**Bài học:** khi Render báo `update_failed` mà code chạy tốt local, phải chạy
+**chính image đã push** (`docker run ghcr.io/...:<sha>`) để tách "lỗi code" khỏi
+"image quá nặng cho free tier". Ở đây `kubernetes` 126 MB là dependency thừa của
+chromadb (chỉ dùng cho server-mode HttpClient) — bỏ đi là deploy được.
