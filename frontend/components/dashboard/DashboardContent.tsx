@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { InteractiveGridPattern } from '@/components/ui/magic/InteractiveGridPattern';
 import MediaImage from "@/components/ui/MediaImage";
 import { useEffect, useState } from "react";

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Gemini rotation tests for LLMService._chat_generate / _chat_generate_stream.
 
 Stdlib + pytest only — subprocess.run / subprocess.Popen are monkeypatched so
@@ -9,6 +14,7 @@ no network is touched. Covers AGENTS §35:
   * SYSTEM_PROMPT is prepended into the outgoing request body
   * streaming SSE parsing + rotation
 """
+
 import json
 import sys
 import time

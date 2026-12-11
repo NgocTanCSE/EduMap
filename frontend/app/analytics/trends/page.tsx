@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, Briefcase, Download, Info, Layers, Lightbulb, MessageSquare, Minus, RefreshCw, Route, Sparkles, TrendingUp, Zap, } from "lucide-react";

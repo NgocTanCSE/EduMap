@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { useEffect, useState } from 'react';
 import { Briefcase, MapPin, DollarSign, Clock, ArrowUpRight, Building2, Send, Loader2, CheckCircle2 } from 'lucide-react';
 import { internshipService, Internship } from '../../src/services/internship.service';

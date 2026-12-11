@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import React, { useEffect, useState } from "react";
 import { Package, PackageOpen, ClipboardList, BrainCircuit, Sparkles, MapPin, Clock, Tag, TrendingUp, CheckCircle, AlertCircle, Loader2, Plus, CalendarDays, Phone, Mail, RefreshCw, } from "lucide-react";

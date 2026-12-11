@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import React, { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Target, RefreshCw, CheckCircle2, ExternalLink, Clock, MapPin, GraduationCap, Briefcase, Trophy, Calendar, AlertCircle } from 'lucide-react';

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Nạp sách tiếng Anh thật từ OpenLibrary (openlibrary.org) vào `learning_materials`.
 
 OpenLibrary là API mở, KHÔNG cần key, không giới hạn thương mại — phù hợp khi
@@ -8,6 +13,7 @@ Dùng:
   DB_TYPE=postgres DB_HOST=... python3 crawlers/openlibrary_seed.py
   python3 crawlers/openlibrary_seed.py --dry-run --limit 20
 """
+
 import argparse
 import datetime
 import json

@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import type { ComponentType } from "react";
 import { Atom, BarChart3, BookMarked, BookOpen, BrainCircuit, Briefcase, Building2, Calendar, ClipboardList, CloudOff, CloudRain, Compass, GraduationCap, HandHeart, HeartHandshake, Languages, Layers, LayoutDashboard, Leaf, Map, MapPinned, Medal, MessagesSquare, Network, Package, Plane, Presentation, Radar, Rocket, Route, School, Sparkles, Store, Sun, Target, TrendingUp, Trophy, Users, Wallet, Wifi, } from "lucide-react";
 export type FeatureGroupId = "personal" | "map" | "learn" | "career" | "community" | "ai" | "contribute";

@@ -1,4 +1,9 @@
 'use client';
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, Download, Hash, ShieldCheck, RefreshCw } from 'lucide-react';

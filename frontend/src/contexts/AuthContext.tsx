@@ -1,4 +1,9 @@
 'use client';
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode, } from 'react';
 import { authService, CurrentUser } from '@/src/services/auth.service';
 interface AuthContextValue {

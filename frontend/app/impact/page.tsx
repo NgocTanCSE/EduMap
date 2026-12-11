@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { HubTabBar } from "@/components/hubs/HubTabBar";
 import ContentShell from "@/components/ui/ContentShell";
 import { useEffect, useState, useCallback } from "react";

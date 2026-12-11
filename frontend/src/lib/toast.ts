@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { toast as sonnerToast } from 'sonner';
 export const TOASTS_ENABLED = process.env.NEXT_PUBLIC_TOASTS_ENABLED === 'true';
 type ToastFn = typeof sonnerToast;

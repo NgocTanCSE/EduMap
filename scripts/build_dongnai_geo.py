@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Sinh GeoJSON ranh giới cho bản đồ Đồng Nai (§43).
 
 Tải `geoBoundaries-VNM-ADM1_simplified.geojson` (CC BY 4.0) rồi ghi ra:
@@ -10,6 +15,7 @@ Toạ độ làm tròn 4 chữ số thập phân (~11 m) để file nhẹ.
 
 Dùng: python3 scripts/build_dongnai_geo.py
 """
+
 import json
 import os
 import urllib.request

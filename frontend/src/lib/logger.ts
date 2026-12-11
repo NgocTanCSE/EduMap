@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 export const logger = {
     info: (message: string, context?: any) => {
         console.info(`[INFO] ${new Date().toISOString()}: ${message}`, context || '');

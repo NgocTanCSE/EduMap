@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Xoá các dòng education_stats không có nguồn.
 --
 -- Bộ seed cũ (`scripts/seed_education.py` + `scripts/seed_analytics_data.py`)

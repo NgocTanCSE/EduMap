@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- EduMap — FIX NHỎ 2026-12-10 (idempotent, chạy lại vô hại)
 --
 -- Đây KHÔNG phải toàn bộ migration. Chỉ gồm các câu ĐÃ SỬA trong đợt gần đây,

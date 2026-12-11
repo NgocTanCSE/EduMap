@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Bảng lịch đặt thiết bị STEM — trước đây `book_lab` chỉ giữ lịch trong bộ nhớ
 -- (`BOOKING_STORE`), nên container Render free tier restart là mất sạch, không
 -- ai xem lại được và chủ lab không biết ai đặt.

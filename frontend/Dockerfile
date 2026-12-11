@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 # STAGE 1: Build
 FROM node:20-alpine AS builder
 WORKDIR /app

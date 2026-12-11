@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Gemini embedding rotation tests for VectorStoreService._gemini_embed_raw.
 
 Stdlib + pytest only — subprocess.run is monkeypatched so no network is
@@ -12,6 +17,7 @@ touched. Covers the Jina -> Gemini migration (AGENTS §35):
   * >GEMINI_BATCH_MAX inputs are split into multiple 100-cap calls
   * network failure parks every key 300s and raises
 """
+
 import json
 import sys
 import time

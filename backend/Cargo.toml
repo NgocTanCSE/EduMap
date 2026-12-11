@@ -1,7 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 [package]
 name = "edumap-backend"
 version = "1.0.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "EduMap backend â replaced NestJS with axum/sqlx (Rust) on port 3000."
 
 [dependencies]

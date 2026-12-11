@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import React from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useResizable } from "@/src/hooks/useResizable";

@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """
 Events crawler -> `events` table (title UNIQUE).
 
@@ -22,6 +27,7 @@ Graceful degradation:
   - TAVILY_API_KEY absent → 0 rows, logged, no crash.
   - Tavily unreachable → 0 rows, no crash.
 """
+
 import os, re, sys, datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from db_utils import get_conn, upsert_rows, Jsonb, ensure_column, pick_image_urls

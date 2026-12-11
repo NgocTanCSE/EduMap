@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- seed_demo_data.sql
 -- Direct Postgres-only seeding (bypasses the REST API) — same pattern used for the
 -- `bookmarks` table. Idempotent: DELETEs each target table first, then INSERTs

@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Thêm owner_id cho scholarships để enforce ownership khi sửa/xoá.
 -- Idempotent. Chạy tay trên Supabase trước khi deploy code dùng cột này.
 --

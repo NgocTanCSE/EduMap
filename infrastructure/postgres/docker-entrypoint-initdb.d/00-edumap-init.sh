@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 # EduMap database bootstrap for a FRESH postgres volume.
 # Runs automatically only on first container start for an empty data directory
 # (standard docker-entrypoint-initdb.d contract). On a volume that already has

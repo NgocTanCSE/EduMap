@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """AI Climate Learning Guardian (Idea #11).
 
 Provides flood/weather risk heatmaps for educational facilities in Vietnam
@@ -21,6 +26,7 @@ Architecture notes (container Free plan):
 Data policy (AGENTS.md §6): only real Vietnamese/Vietnam-facing organisations
 with official URLs and provenance footers. No fabricated data.
 """
+
 from __future__ import annotations
 
 import json

@@ -1,9 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """AI service system status router — /api/ai/system/status
 
 Provides RAM monitoring and provider chain status for OOM guard +
 observability. No local models are loaded anymore — AI answers come from
 remote APIs or template fallbacks.
 """
+
 import subprocess
 import json
 import os

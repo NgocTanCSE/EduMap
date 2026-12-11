@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """
 tavily_parse.py — Shared helpers for turning Tavily Search/Extract results
 into structured EduMap row dicts.
@@ -17,6 +22,7 @@ diacritics (AGENTS.md §6: ``clean_text`` must not ASCII-fold).
 Graceful by design: every parser returns ``[]`` on empty/invalid input
 — the caller upserts 0 rows instead of crashing.
 """
+
 import re
 import os
 import html as _html

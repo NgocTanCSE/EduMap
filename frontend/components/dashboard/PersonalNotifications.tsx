@@ -1,4 +1,9 @@
 'use client';
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, Check, Loader2, RefreshCw } from 'lucide-react';
 import { notificationService, type Notification, } from '@/src/services/notification.service';

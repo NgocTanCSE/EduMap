@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Sinh MỘT file SQL để dán vào Supabase SQL Editor.
 
 Vì sao cần: production (Supabase) lệch so với `schema.sql`:
@@ -18,6 +23,7 @@ trong cùng transaction), nên chạy lại bao nhiêu lần cũng an toàn.
 
 Dùng: python3 scripts/export_production_sql.py
 """
+
 import datetime
 import json
 import os

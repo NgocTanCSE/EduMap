@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 # EduMap — Minimal Local Development Override (auto-loaded by `docker compose up`)
 # Docker Compose tự động merge file này với docker-compose.yml.
 # Chỉ 5 service core được start. Các service phụ (minio, nginx, osrm,

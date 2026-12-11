@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- ============================================================================
 -- EduMap — LỌC DỮ LIỆU VỀ ĐÚNG VÙNG "THÀNH PHỐ ĐỒNG NAI" (2025)
 -- ============================================================================

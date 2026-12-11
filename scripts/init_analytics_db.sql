@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Migration to create user_events table
 CREATE TABLE IF NOT EXISTS user_events (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

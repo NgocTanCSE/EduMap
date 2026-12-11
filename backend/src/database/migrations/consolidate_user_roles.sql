@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Gộp role 12 → 6 (EduMap, 2026-12-03). Idempotent — chạy lại không lỗi.
 --
 -- ⚠️  RỦI RO CAO — ĐỌC TRƯỚC KHI CHẠY:

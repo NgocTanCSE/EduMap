@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import os
 
 report_content = """# BÁO CÁO CHI TIẾT TIẾN ĐỘ & ĐỘ HOÀN THIỆN DỰ ÁN EDUMAP

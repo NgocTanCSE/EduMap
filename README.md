@@ -6,7 +6,7 @@ colorTo: indigo
 sdk: docker
 app_port: 7680
 language: vi
-license: cc-by-sa-4.0
+license: apache-2.0
 tags:
   - education
   - vietnam
@@ -99,4 +99,18 @@ Các biến dùng để giới hạn thời gian (tránh 1 provider treo làm h�
 
 ## License
 
-Dữ liệu được cấp phép **CC‑BY‑SA 4.0** (xem file `LICENSE`).
+Mã nguồn và cấu hình được cấp phép **Apache License 2.0** — xem file `LICENSE`.
+
+Mỗi file source có header SPDX 4 dòng:
+
+```
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 NgocTanCSE and contributors
+```
+
+Phạm vi: `.ts`, `.tsx`, `.js`, `.mjs`, `.py`, `.rs`, `.sql`, `.sh`, `.bat`,
+`.toml`, `Dockerfile`, `.conf`, `.yml`. File do công cụ sinh (`next-env.d.ts`)
+và asset nhị phân/ảnh không mang header.
+
+Nội dung dữ liệu bên thứ ba (OpenStreetMap, OpenLibrary, RSS báo chí…) giữ
+license gốc của nguồn đó, ghi trong trường `source_url` của từng bản ghi.

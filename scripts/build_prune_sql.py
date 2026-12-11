@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Sinh SQL lọc dữ liệu về đúng vùng "Thành phố Đồng Nai" (2025).
 
 Đơn vị hành chính mới = Đồng Nai + Bình Dương + Bà Rịa–Vũng Tàu.
@@ -11,6 +16,7 @@ Sinh ra `backend/src/database/migrations/prune_outside_dongnai.sql`:
 
 Dùng: python3 scripts/build_prune_sql.py
 """
+
 import json
 import os
 

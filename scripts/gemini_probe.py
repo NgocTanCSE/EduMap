@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Kiểm tra model Gemini nào khả dụng + đo quota thật — dùng với key MỚI.
 
 Quota Gemini tính THEO PROJECT và THEO MODEL (docs chính thức

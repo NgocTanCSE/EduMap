@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Thêm trạng thái 'confirmed' vào ràng buộc donations.payment_status.
 -- Idempotent. Chạy tay trên Supabase trước (hoặc sau) khi deploy code donate.rs.
 --

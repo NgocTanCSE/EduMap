@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- ============================================================================
 -- EduMap — SỬA SCHEMA + SEED DỮ LIỆU THẬT cho production (Supabase)
 -- Sinh tự động 2026-12-09 bởi scripts/export_production_sql.py

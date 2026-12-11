@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 export const MAX_SOURCE_BYTES = 20 * 1024 * 1024;

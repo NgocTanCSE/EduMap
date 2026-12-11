@@ -1,4 +1,9 @@
 "use client";
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import React, { useEffect, useRef, useCallback } from "react";
 import * as d3 from "d3";
 import { KnowledgeNode, KnowledgeEdge } from "@/src/services/knowledge.service";

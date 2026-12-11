@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """
 Overpass POI seed — lấy POI giáo dục/wifi thật từ OpenStreetMap (Overpass mirror)
 và upsert vào Postgres (map_points + locations).

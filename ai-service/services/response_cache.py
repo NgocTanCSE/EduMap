@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """In-process TTL cache for deterministic, CPU-bound AI endpoints.
 
 The container runs on the free plan (1 vCPU). Endpoints such as

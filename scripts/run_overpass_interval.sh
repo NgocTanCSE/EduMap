@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 # Enrichment loop for Render: run the Overpass POI seed every
 # CRAWL_INTERVAL_SECONDS (default 120 = 2 minutes). Intended for a Render
 # Background Worker or a service-side wrapper; GitHub Actions cannot schedule

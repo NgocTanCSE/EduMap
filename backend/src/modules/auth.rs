@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 use crate::common::auth::{AuthUser, Claims};
 use crate::common::error::AppError;
 use crate::common::google_jwks::verify_google_credential;

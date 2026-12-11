@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- EduMap Consolidated Crawled Data Seed
 -- Generated: 2026-06-12 23:19:51
 -- This file contains all crawled data from:

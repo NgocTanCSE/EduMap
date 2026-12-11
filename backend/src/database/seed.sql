@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 INSERT INTO roles (id, name, display_name, description, level, system_created) VALUES (1, 'admin', 'Quản trị viên', 'Toàn quyền hệ thống (user, nội dung, cấu hình)', 10, true);
 INSERT INTO roles (id, name, display_name, description, level, system_created) VALUES (2, 'moderator', 'Kiểm duyệt viên', 'Duyệt nội dung, xử lý báo cáo', 8, true);
 INSERT INTO roles (id, name, display_name, description, level, system_created) VALUES (3, 'school', 'Đại diện tổ chức', 'Trường THPT, đại học hoặc doanh nghiệp quản lý dữ liệu của mình', 7, true);

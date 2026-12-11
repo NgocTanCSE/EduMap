@@ -1,4 +1,9 @@
 'use client';
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { useEffect, useState, useCallback } from 'react';
 import { bookmarkService, Bookmark } from '@/src/services/bookmark.service';
 import { useAuth } from '@/src/contexts/AuthContext';

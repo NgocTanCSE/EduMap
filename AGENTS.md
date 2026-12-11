@@ -5741,3 +5741,74 @@ trong `marketplace/cart`.
 với nguyên âm có dấu** nên giữ cả dấu. Nay `wordCharacters()` chuẩn hoá qua
 `normalize()` (NFD + bỏ combining mark + `đ→d`) rồi chỉ nhận `[0-9a-z]`.
 Kết quả: `Tân`→`TA`, `Lê Ngọc Tân`→`LT`, `Đặng Thị Đào`→`DD`, rỗng→`EM`.
+
+## 59. License: Apache-2.0 cho toàn bộ code + header SPDX (2026-12-11)
+
+Chủ repo yêu cầu thêm Apache-2.0 và MIT, nhưng chốt lại: **mỗi file một license,
+không dual trong cùng file**; code = **Apache-2.0 toàn bộ**; dữ liệu/asset tải ngoài
+giữ license gốc của nguồn.
+
+### 59.1 LICENSE
+
+`LICENSE` trước là CC-BY-SA-4.0 (1 KB tóm tắt, không phải toàn văn). Nay là **toàn
+văn Apache License 2.0** (203 dòng, từ apache.org/licenses/LICENSE-2.0.txt) + dòng
+`Copyright 2026 NgocTanCSE and contributors` ở đầu.
+
+Metadata manifest đồng bộ:
+- `frontend/package.json`: thêm `"license": "Apache-2.0"`
+- `backend/package.json`: `UNLICENSED` → `Apache-2.0`
+- `backend/Cargo.toml`: thêm `license = "Apache-2.0"` (cargo `metadata` đọc đúng)
+- `README.md`: front-matter `license: cc-by-sa-4.0` → `apache-2.0`; mục License viết
+  lại nêu phạm vi file + ghi chú dữ liệu bên thứ ba (OSM/OpenLibrary/RSS) giữ license
+  gốc qua `source_url`.
+
+### 59.2 Script chèn header
+
+`/tmp/opencode/add_license_headers.py` — quét `git ls-files`, bỏ `node_modules`,
+`target`, `dist`, `.next`, `__pycache__`; bỏ asset (`json/md/svg/png/webp/ico/db/mp4/
+lock/jar/ttf/pem`) và file công cụ sinh (`next-env.d.ts`).
+
+Header 4 dòng, ký hiệu comment theo loại file:
+
+| Loại | Ký hiệu |
+|---|---|
+| `.ts .tsx .js .mjs .rs` | `//` |
+| `.py .sh .yml .yaml` + `Dockerfile` | `#` |
+| `.sql` | `--` |
+| `.bat` | `REM` (giữ `@echo off` ở dòng 1) |
+
+Ba trường hợp phải chèn **sau** dòng đầu, không phải trước (nếu không sẽ hỏng):
+1. `#!` shebang (16 file shell/python) — phải ở dòng 1.
+2. `"use client"` / `"use server"` (115 file TSX) — Next.js yêu cầu directive file-level
+   là câu lệnh đầu tiên; comment đứng trước là hợp lệ nhưng giữ nguyên vị trí dòng 1 cho
+   chắc chắn.
+3. Python module docstring — chèn trước `"""…"""`, giữ docstring hợp lệ.
+
+### 59.3 Lỗi phát sinh đã sửa trong đợt
+
+| Lỗi | Sửa |
+|---|---|
+| `.toml` nhận `//` → `cargo check` fail `key with no value, expected "="` (Cargo.toml dòng 1) | 3 file TOML (`Cargo.toml`, `.cargo/config.toml`, `rust-toolchain.toml`) đổi `//` → `#` |
+| `frontend/scripts/strip-stale-sources.js` shebang `#!/usr/bin/env node` bị đẩy xuống dòng 5 → script không chạy trực tiếp được | đưa shebang về dòng 1 |
+| `.bat` nhận `//` (không phải comment của cmd) | dùng `REM`, giữ `@echo off` dòng 1 |
+| `robots.ts`, `sitemap.ts` bị regex exclude nhầm (`robots`/`sitemap`) | chèn riêng |
+
+### 59.4 Kiểm chứng
+
+- **722 file** thay đổi (`git status --short` = 722 M).
+- Header có mặt ở **100%** file `.ts .tsx .js .mjs .py .rs .sql .sh .bat .toml` +
+  `Dockerfile` (5) + `.conf` (2) + `.yml` (7). Chỉ `frontend/next-env.d.ts` (Next.js
+  tự sinh, có "do not edit") không mang header — đúng chủ ý.
+- `python3 -m py_compile` 166/166 file `.py`: **0 lỗi**.
+- `bash -n` 15/15 file `.sh`: **0 lỗi**; 16 shebang vẫn ở dòng 1.
+- `tsc --noEmit` 406 file: **412** — bằng baseline, không tăng.
+- TypeScript parser: **424/424** file `.ts/.tsx/.js/.mjs` parse OK.
+- `cargo check --offline`: **0 error**; `cargo test`: **22/22 passed**;
+  `cargo metadata` thấy `license: Apache-2.0`.
+- `yaml.safe_load` 7/7 `.yml`: OK. `TOML` `Cargo.toml` lỗi `tomllib` **có sẵn từ
+  trước** (inline table nhiều dòng, cargo chấp nhận) — không do đợt này.
+- `ai-service` import `main` + 4 module chính: 5/5, in `AI SERVICE READY`.
+- `next.config.js` `node --check`: OK (build local `next build` fail vì thiếu
+  `@sentry/nextjs/config` trong `node_modules` local — lỗi môi trường, tái hiện cả
+  trên bản HEAD trước khi chèn header).
+- 115/115 file `"use client"` vẫn ở dòng 1.

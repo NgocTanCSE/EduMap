@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """Xuất danh sách sách OpenLibrary thành file SQL idempotent để nạp vào Supabase.
 
 Agent không có kết nối DB production nên không tự ghi được — script này tạo
@@ -6,6 +11,7 @@ Agent không có kết nối DB production nên không tự ghi được — scr
 
 Dùng: python3 scripts/export_openlibrary_sql.py --limit 25
 """
+
 import argparse
 import datetime
 import json

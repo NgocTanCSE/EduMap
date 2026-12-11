@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- ==========================================================================
 -- EduMap — FILE VÁ DUY NHẤT chạy trên Supabase (SQL Editor → Run)
 -- Ngày: 2026-12-10 · Idempotent (chạy lại vô hại, không cần backup)

@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Cột provenance cho dữ liệu crawl (nguồn + ngày công bố + ảnh).
 --
 -- Mọi crawler (Tavily + RSS báo chí) giờ ghi kèm `source_url` (bài gốc),

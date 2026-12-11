@@ -1,4 +1,9 @@
 'use client';
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { useEffect, useState, type ComponentType } from 'react';
 import { Award, Bell, FolderOpen, History, User } from 'lucide-react';
 import { PersonalActivity, type ActivityTab } from './PersonalActivity';

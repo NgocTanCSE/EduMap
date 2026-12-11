@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Seed wifi pins that belong to a real, named place (Bien Hoa / Dong Nai).
 -- Every row is copied from crawlers/wifi_crawler.py (get_bienhoa_wifi_locations)
 -- — same name, same coordinates, no invented rows.

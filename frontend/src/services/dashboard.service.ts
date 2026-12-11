@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import { authService } from '@/src/services/auth.service';
 import { unwrapApiResponse } from '@/src/lib/api-utils';
 const API_BASE_URL = '/api/dashboard';

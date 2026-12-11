@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 """
 Green Spaces & Parks Crawler for Đông Nai / miền Nam / Việt Nam.
 
@@ -5,6 +10,7 @@ Tất cả dữ liệu đến từ Tavily Search + Extract.
 Khi Tavily trả về 0 bản ghi, hệ thống rơi vào tập dữ liệu cảnh quan thật
 của Đồng Nai (AGENTS.md §6: trạng thái cá nhân).
 """
+
 import os
 import sys
 import json

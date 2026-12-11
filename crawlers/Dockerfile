@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 NgocTanCSE and contributors
+#
+# Licensed under the Apache License, Version 2.0; see LICENSE.
+
 # EduMap nightly crawler service.
 # Builds a lightweight python:3.11 image with the deps the crawlers/DB-loader
 # need, then runs a daily cron at 00:00:00 (UTC+07 handled by container tz).

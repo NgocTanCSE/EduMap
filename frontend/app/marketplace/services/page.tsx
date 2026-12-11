@@ -1,4 +1,9 @@
 'use client';
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 NgocTanCSE and contributors
+//
+// Licensed under the Apache License, Version 2.0; see LICENSE.
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Clock, Filter, GraduationCap, Loader2, MapPin, Search, ShoppingCart, Tag, } from 'lucide-react';
 import { toast } from "@/src/lib/toast";

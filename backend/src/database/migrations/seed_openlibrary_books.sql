@@ -1,3 +1,8 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 NgocTanCSE and contributors
+--
+-- Licensed under the Apache License, Version 2.0; see LICENSE.
+
 -- Sách thật từ OpenLibrary (openlibrary.org) — không cần API key.
 -- Sinh tự động 2026-12-10 bởi scripts/export_openlibrary_sql.py
 -- Idempotent: chỉ chèn khi title chưa tồn tại.
