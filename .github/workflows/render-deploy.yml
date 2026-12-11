@@ -113,7 +113,7 @@ jobs:
     name: Deploy to Render
     needs: [prepare, build-api, build-ai]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Validate Render secrets
         env:
@@ -145,8 +145,18 @@ jobs:
           IMAGE: ghcr.io/${{ needs.prepare.outputs.owner }}/edumap-api:${{ github.sha }}
         run: |
           set -euo pipefail
-          render deploys create "$SRV" --image "$IMAGE" --wait --confirm -o json > /tmp/api-deploy.json
-          jq -r '.deploy.status' /tmp/api-deploy.json
+          # Render CLI `--wait` hard-times-out at 15 min, but a free-tier deploy
+          # (image pull + cold start) often takes longer. Trigger without --wait,
+          # capture the deploy id, then poll the Render API ourselves.
+          render deploys create "$SRV" --image "$IMAGE" --confirm -o json > /tmp/api-deploy.json
+          DEPLOY_ID=$(jq -r '.deploy.id // .id // empty' /tmp/api-deploy.json)
+          if [ -z "$DEPLOY_ID" ]; then
+            DEPLOY_ID=$(curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
+              "https://api.render.com/v1/services/$SRV/deploys?limit=1" | jq -r '.[0].deploy.id // .[0].id')
+          fi
+          echo "deploy id: $DEPLOY_ID"
+          test -n "$DEPLOY_ID"
+          echo "DEPLOY_ID=$DEPLOY_ID" >> "$GITHUB_ENV"
 
       - name: Deploy ai service
         env:
@@ -155,8 +165,45 @@ jobs:
           IMAGE: ghcr.io/${{ needs.prepare.outputs.owner }}/edumap-ai:${{ github.sha }}
         run: |
           set -euo pipefail
-          render deploys create "$SRV" --image "$IMAGE" --wait --confirm -o json > /tmp/ai-deploy.json
-          jq -r '.deploy.status' /tmp/ai-deploy.json
+          render deploys create "$SRV" --image "$IMAGE" --confirm -o json > /tmp/ai-deploy.json
+          AI_DEPLOY_ID=$(jq -r '.deploy.id // .id // empty' /tmp/ai-deploy.json)
+          if [ -z "$AI_DEPLOY_ID" ]; then
+            AI_DEPLOY_ID=$(curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
+              "https://api.render.com/v1/services/$SRV/deploys?limit=1" | jq -r '.[0].deploy.id // .[0].id')
+          fi
+          echo "deploy id: $AI_DEPLOY_ID"
+          test -n "$AI_DEPLOY_ID"
+          echo "AI_DEPLOY_ID=$AI_DEPLOY_ID" >> "$GITHUB_ENV"
+
+      - name: Wait for deploys to go live
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SRV_API: ${{ secrets.RENDER_SERVICE_ID_API }}
+          SRV_AI: ${{ secrets.RENDER_SERVICE_ID_AI }}
+          API_DEPLOY_ID: ${{ env.DEPLOY_ID }}
+          AI_DEPLOY_ID: ${{ env.AI_DEPLOY_ID }}
+        run: |
+          set -euo pipefail
+          # Poll each deploy until `live`. 40 min budget (free tier image pull +
+          # cold start routinely needs 15-25 min for the Python image).
+          wait_deploy() {
+            local svc="$1" id="$2" label="$3" status=""
+            for i in $(seq 1 80); do
+              status=$(curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
+                "https://api.render.com/v1/services/$svc/deploys/$id" \
+                | jq -r '.status // empty')
+              echo "[$label $i/80] $status"
+              case "$status" in
+                live) echo "OK  $label is live"; return 0 ;;
+                build_failed|update_failed|canceled|deactivated)
+                  echo "::error::$label deploy ended '$status'"; return 1 ;;
+              esac
+              sleep 30
+            done
+            echo "::error::$label still '$status' after 40 min"; return 1
+          }
+          wait_deploy "$SRV_API" "$API_DEPLOY_ID" "edumap-api"
+          wait_deploy "$SRV_AI" "$AI_DEPLOY_ID" "edumap-ai"
 
       - name: Smoke test
         env:
@@ -196,11 +243,14 @@ jobs:
           SRV_API: ${{ secrets.RENDER_SERVICE_ID_API }}
           SRV_AI: ${{ secrets.RENDER_SERVICE_ID_AI }}
         run: |
+          # `render logs` needs a TTY; in CI it panics. Use the API instead.
           echo "::group::edumap-api (last 100)"
-          render logs -r "$SRV_API" --start 30m --limit 100 || true
+          curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
+            "https://api.render.com/v1/services/$SRV_API/logs?limit=100" || true
           echo "::endgroup::"
           echo "::group::edumap-ai (last 100)"
-          render logs -r "$SRV_AI" --start 30m --limit 100 || true
+          curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
+            "https://api.render.com/v1/services/$SRV_AI/logs?limit=100" || true
           echo "::endgroup::"
 
       - name: Summarize

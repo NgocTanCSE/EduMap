@@ -5812,3 +5812,34 @@ Ba trường hợp phải chèn **sau** dòng đầu, không phải trước (n�
   `@sentry/nextjs/config` trong `node_modules` local — lỗi môi trường, tái hiện cả
   trên bản HEAD trước khi chèn header).
 - 115/115 file `"use client"` vẫn ở dòng 1.
+
+### 59.5 Fix: deploy job fail vì Render CLI `--wait` timeout 15 phút (2026-12-11)
+
+Ba run liên tiếp (`4ad2e7f`, `38ab9b2`, `99f5165`) báo **failure** ở bước
+"Deploy ai service" dù image build thành công và service vẫn lên live sau đó.
+
+**Nguyên nhân đo được** (log job 149789589604):
+```
+06:28:46 Waiting for deploy dep-dcdpg7jncjis73dc48j0 to complete...
+06:43:53 ##[error]Process completed with exit code 1.
+```
+Đúng **15 phút 07 giây** — và run trước (`4ad2e7f`) cũng **15 phút 06 giây**. Con số
+cố định đó là **hard timeout nội bộ của `render deploys create --wait`**, không phải
+deploy thất bại. Deploy AI free tier (kéo image Python ~300 MB + cold start uvicorn)
+thường 15–25 phút ⇒ CLI luôn cắt ngang ⇒ job đỏ oan.
+
+Phụ: bước "Dump recent logs on failure" cũng lỗi:
+`panic: Failed to initialize interface … could not open a new TTY` — `render logs`
+cần TTY, GitHub Actions không có.
+
+**Sửa `.github/workflows/render-deploy.yml`:**
+- `deploy api` / `deploy ai`: bỏ `--wait`, chỉ trigger rồi lấy `deploy.id`
+  (`jq '.deploy.id // .id'`, fallback `GET /v1/services/{id}/deploys?limit=1`).
+- Thêm step **"Wait for deploys to go live"**: poll
+  `GET https://api.render.com/v1/services/{svc}/deploys/{id}` mỗi 30 s, tối đa
+  **80 vòng = 40 phút**; dừng sớm khi `live`, fail ngay với
+  `build_failed|update_failed|canceled|deactivated`.
+- `deploy` job `timeout-minutes` 30 → **60**.
+- "Dump recent logs": `render logs` → `curl /v1/services/{id}/logs?limit=100`.
+
+Kiểm chứng: YAML `safe_load` OK (8 step), `bash -n` cả 8 script bước đều sạch.
