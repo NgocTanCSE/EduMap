@@ -6,6 +6,7 @@
 import os
 import uuid
 import time
+import threading
 from dotenv import load_dotenv
 
 try:
@@ -28,7 +29,18 @@ load_dotenv()
 class DBService:
     def __init__(self):
         self.conn = None
-        self._connect_with_retry()
+        self._conn_lock = threading.Lock()
+        # Connect in the background so app import + health check never block on
+        # a slow remote Postgres (Render free tier needs ~12s+ across retries).
+        threading.Thread(target=self._connect_with_retry, daemon=True).start()
+
+    def _ensure_conn(self):
+        """Best-effort lazy connect for the first query if the background
+        connect has not succeeded yet."""
+        if self.conn is None:
+            with self._conn_lock:
+                if self.conn is None:
+                    self._connect_with_retry(max_retries=1, delay=0)
 
     @staticmethod
     def _coerce_user_id(user_id):
@@ -103,6 +115,7 @@ class DBService:
             return None
 
     def get_user_events(self, limit=1000):
+        self._ensure_conn()
         if not self.conn: return []
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -114,6 +127,7 @@ class DBService:
             return []
 
     def get_education_stats(self, year=2024):
+        self._ensure_conn()
         if not self.conn: return []
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -125,6 +139,7 @@ class DBService:
             return []
 
     def get_education_stats_all(self):
+        self._ensure_conn()
         if not self.conn: return []
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -136,6 +151,7 @@ class DBService:
             return []
 
     def get_nearby_locations(self, lat, lng, radius_km=5.0, category=None, limit=50):
+        self._ensure_conn()
         if not self.conn: return []
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -171,6 +187,7 @@ class DBService:
             return []
 
     def get_locations_for_analysis(self):
+        self._ensure_conn()
         if not self.conn: return []
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -187,6 +204,7 @@ class DBService:
             return []
 
     def save_chat_history(self, user_id: str, message: str, response: str, sources: list, context: dict = None):
+        self._ensure_conn()
         if not self.conn: return None
         try:
             ctx = dict(context or {})
@@ -206,6 +224,7 @@ class DBService:
             return None
 
     def get_chat_history(self, user_id: str, limit: int = 50):
+        self._ensure_conn()
         if not self.conn: return []
         try:
             with self.conn.cursor(cursor_factory=RealDictCursor) as cur:

@@ -19,20 +19,30 @@ class CacheService:
             print("Redis module not available. Caching disabled.")
             return
         self.enabled = os.getenv("CACHE_ENABLED", "true").lower() == "true"
-        self.redis_host = os.getenv("REDIS_HOST", "localhost")
+        self.redis_host = os.getenv("REDIS_HOST", "")
+        self.redis_url = os.getenv("REDIS_URL", "")
         self.redis_port = int(os.getenv("REDIS_PORT", 6379))
 
+        # Prod (Render) has no Redis: probing DNS for "redis"/"localhost" would
+        # block import for many seconds and delay the health-check response.
+        # Only connect when a host/url is explicitly configured.
+        if self.enabled and not (self.redis_host or self.redis_url):
+            self.enabled = False
+            return
+
         if self.enabled:
-            hosts_to_try = [self.redis_host, "redis", "localhost", "127.0.0.1"]
+            candidates = [self.redis_host] if self.redis_host else []
+            candidates += [h for h in ("redis", "localhost", "127.0.0.1") if h not in candidates]
             connected = False
-            for host in hosts_to_try:
+            for host in candidates:
                 try:
                     self.redis_client = redis.Redis(
                         host=host,
                         port=self.redis_port,
                         db=0,
                         decode_responses=True,
-                        socket_timeout=1
+                        socket_timeout=1,
+                        socket_connect_timeout=1,
                     )
                     self.redis_client.ping()
                     self.redis_host = host

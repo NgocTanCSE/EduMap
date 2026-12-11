@@ -5843,3 +5843,44 @@ cần TTY, GitHub Actions không có.
 - "Dump recent logs": `render logs` → `curl /v1/services/{id}/logs?limit=100`.
 
 Kiểm chứng: YAML `safe_load` OK (8 step), `bash -n` cả 8 script bước đều sạch.
+
+### 59.6 Root cause thật của `update_failed`: boot chậm vì Redis + DB probe đồng bộ (2026-12-11)
+
+Sau khi sửa `--wait`, polling báo đúng `update_failed` (không còn timeout) — tức
+Render **thật sự** đánh fail health check. Đo trực tiếp host:
+`GET /health` mất **187 giây** (trước đó 200 trong 17s, sau đó hẳn 000/150s).
+Render free tier health check timeout ngắn hơn 3 phút ⇒ container bị restart loop.
+
+**Đo thời gian import (`python -X importtime`, 1 máy local):**
+
+| module | thời gian |
+|---|---|
+| `services.net`, `pandas`, `fastapi` | 0.00 / 0.17 / 0.12 s |
+| `services.llm_service` | **15.19 s** |
+| `services.db_service` | 2.01 s (3 retry × timeout 3s + sleep 1s, DNS "postgres" fail) |
+| tổng boot → `/health` 200 | 20.6 s local, **187 s trên Render 1 vCPU** |
+
+Hai thủ phạm:
+1. **`services/cache_service.py`** – `CacheService.__init__` probe DNS 4 host
+   (`REDIS_HOST`, `"redis"`, `"localhost"`, `"127.0.0.1"`) mỗi host `socket_timeout=1`
+   nhưng không có `socket_connect_timeout`; trên Render không có Redis ⇒ mỗi lần
+   import (llm_service → cache_service) chờ hết timeout. Render DNS resolve `"redis"`
+   rất chậm.
+2. **`services/db_service.py`** – `__init__` gọi `_connect_with_retry()` đồng bộ
+   (3 vòng × `connect_timeout=3` + `sleep(1)`) **trước khi** uvicorn bắt đầu nhận
+   request ⇒ health check bị chặn.
+
+**Sửa:**
+- `cache_service`: khi **không** có `REDIS_HOST`/`REDIS_URL` → tắt cache ngay, không
+  probe gì (prod không có Redis). Thêm `socket_connect_timeout=1` cho trường hợp có.
+- `db_service`: kết nối trong **daemon thread** ở `__init__`; thêm `_ensure_conn()`
+  (lazy, `max_retries=1`) gọi trước mỗi query để lần query đầu vẫn chờ nếu thread
+  chưa xong; 7 guard `if not self.conn` được thay bằng `_ensure_conn()` + guard.
+
+**Kết quả đo lại:**
+- `import services.llm_service`: **15.19 s → 0.17 s**.
+- Boot → `GET /health` 200: **20.6 s → 1.2 s**.
+- Với DB Supabase thật (PostGIS local test): health 200 tức thì, `db_ready:true`
+  sau ~2 s khi thread nền kết nối xong; 80 route vẫn đăng ký đủ
+  (`/api/ai/knowledge/graph` 200, `/api/ai/analytics/stats` 200).
+- `python3 -m compileall ai-service crawlers scripts`: exit 0.
