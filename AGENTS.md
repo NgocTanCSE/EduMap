@@ -5884,3 +5884,29 @@ Hai thủ phạm:
   sau ~2 s khi thread nền kết nối xong; 80 route vẫn đăng ký đủ
   (`/api/ai/knowledge/graph` 200, `/api/ai/analytics/stats` 200).
 - `python3 -m compileall ai-service crawlers scripts`: exit 0.
+
+### 59.7 Fix deploy `update_failed`: image 1.19 GB quá nặng cho free tier (2026-12-11)
+
+Sau 59.6, boot nhanh (1.2 s local) nhưng Render vẫn `update_failed` sau ~1.5 phút.
+**Chạy trực tiếp image thật** trên máy local:
+- container khởi động OK (`AI SERVICE READY`, 81 route, `/health` 200 trong **2 ms**,
+  RAM 173 MB) ⇒ **code không lỗi**.
+- nhưng image **1.19 GB**; Render free tier (512 MB RAM, đĩa nhỏ) pull + unpack
+  image này fail ⇒ `update_failed`.
+
+Đo phần nặng trong site-packages: `kubernetes` **126 MB**, `scipy` 106 MB,
+`onnxruntime` 78 MB, `pandas` 75 MB, `sklearn` 55 MB — `kubernetes` và
+`onnxruntime` là **dependency của chromadb**, không phải code dùng trực tiếp.
+
+`kubernetes` chỉ cần cho chromadb `HttpClient` (server mode). Code dùng
+`chromadb.PersistentClient` (embedded) ⇒ bỏ được:
+- `ai-service/Dockerfile` thêm `pip uninstall -y -q kubernetes` sau khi
+  `pip install` (dạng `RUN pip install … && pip uninstall … || true`, comment đặt
+  **ngoài** dòng nối `\`).
+- Kiểm chứng trong container: sau khi bỏ kubernetes, `PersistentClient` vẫn
+  `add` + `query` đúng (`count=1`, `ids=[['1']]`).
+- Build thử: **1.19 GB → 1.05 GB**; chạy lại: `AI SERVICE READY`, `/health` 200 sau
+  ~4 s, RAM 173 MB, chroma khởi tạo tại `/tmp/chroma_db`.
+
+Đồng thời sửa "Dump recent logs on failure": endpoint `/v1/services/{id}/logs` trả
+404; `render logs` cần `-o text` để chạy non-interactive (không panic /dev/tty).

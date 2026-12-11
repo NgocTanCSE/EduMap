@@ -17,7 +17,11 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# kubernetes (~126 MB) only serves chromadb's server-mode Client; we use the
+# embedded PersistentClient, so uninstall it to shrink the image enough for
+# Render's free-tier image pull (1.19 GB -> ~1.06 GB).
+RUN pip install -r requirements.txt \
+ && pip uninstall -y -q kubernetes || true
 
 COPY . .
 

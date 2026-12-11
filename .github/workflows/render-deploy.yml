@@ -243,14 +243,13 @@ jobs:
           SRV_API: ${{ secrets.RENDER_SERVICE_ID_API }}
           SRV_AI: ${{ secrets.RENDER_SERVICE_ID_AI }}
         run: |
-          # `render logs` needs a TTY; in CI it panics. Use the API instead.
+          # `render logs` needs -o text in a non-interactive shell (else it
+          # panics on /dev/tty). Always non-fatal.
           echo "::group::edumap-api (last 100)"
-          curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
-            "https://api.render.com/v1/services/$SRV_API/logs?limit=100" || true
+          render logs -r "$SRV_API" -o text --limit 100 || true
           echo "::endgroup::"
           echo "::group::edumap-ai (last 100)"
-          curl -s -H "Authorization: Bearer $RENDER_API_KEY" \
-            "https://api.render.com/v1/services/$SRV_AI/logs?limit=100" || true
+          render logs -r "$SRV_AI" -o text --limit 100 || true
           echo "::endgroup::"
 
       - name: Summarize
