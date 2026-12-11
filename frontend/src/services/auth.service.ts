@@ -210,6 +210,26 @@ class AuthService {
         const user = this.getUser();
         return user?.role === UserRole.ADMIN || user?.role === UserRole.MODERATOR;
     }
+    async deleteAccount(password: string): Promise<{ message: string }> {
+        const token = this.getAccessToken();
+        const response = await fetchWithRetry('/api/auth/account', {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ password }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            throw new Error((data as any)?.message || 'Không xoá được tài khoản.');
+        }
+        this.clearAuthData();
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('edumap-auth-logout'));
+        }
+        return unwrapApiResponse<{ message: string }>(data);
+    }
     logout() {
         this.clearAuthData();
         if (typeof window !== 'undefined') {
@@ -217,11 +237,11 @@ class AuthService {
             window.location.href = '/auth/login';
         }
     }
-    async devLogin(role?: string): Promise<CurrentUser> {
+    async devLogin(password: string): Promise<CurrentUser> {
         const response = await fetchWithRetry('/api/auth/dev-login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(role ? { role } : {}),
+            body: JSON.stringify({ password }),
         });
         const data = await response.json();
         if (!response.ok) {

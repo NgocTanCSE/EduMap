@@ -1,3 +1,37 @@
+demo-and-thesis-2026-12-12:
+1. auth: seeded bcrypt users ($2b$) can log in again — the bcrypt crate verifies the
+   legacy hash, then silently re-hashes to argon2id. login/refresh reject non-active
+   accounts with 403.
+2. dev-login: requires DEV_USER_PASSWORD (constant-time compare) and refuses to mint
+   an admin token unless DEV_LOGIN_ALLOW_ADMIN=true. /api/config now reports
+   devLoginEnabled so the frontend no longer depends on an unset NEXT_PUBLIC flag.
+3. /map is viewable by guests (no login wall); write actions still require auth.
+4. hackathon: register_team accepts member emails that have no account yet (stored as
+   invites in hackathon_team_invites); judge_project is limited to staff or the
+   contest organizer (hackathons.organizer_id) with 0–100 score validation.
+5. donations: POST /api/donations records a PENDING commitment only; the campaign
+   total moves after GET /api/donations/vnpay-return verifies the HMAC signature,
+   response code and amount (idempotent), or after an admin confirms an offline
+   transfer. DB_DONORS now filters on payment_status (was a non-existent column).
+6. events: update/cancel require the organizer or staff.
+7. errors: internal/Io/service errors return a generic message + request id and log
+   the detail; raw SQL is no longer sent to clients.
+8. JWT_EXPIRES_IN is honoured (e.g. 7d/12h/900s), capped at 30 days.
+9. privacy: /privacy page + DELETE /api/auth/account anonymises PII and revokes the
+   refresh token (Nghị định 13/2023/NĐ-CP).
+10. map: POI dedupe folds Vietnamese diacritics and merges naming variants of the
+    same place (school level markers respected) — 69 duplicate pins merged on the
+    live province dataset with 0 new false merges.
+11. map seeds: curated POIs no longer start verified=true (the badge now means
+    cross-checked, set only by verify_pois.py).
+12. eval: scripts/eval/ (classifier, dedupe, verification, latency) + EVALUATION.md
+    with measured numbers; CI job eval-check gates the offline fixtures.
+13. backend/package.json removed (misleading NestJS leftovers); added
+    backend/README.md; deploy/vercel.env.example, deploy/ENV_SYNC.md and
+    deploy/RENDER_DEPLOY.md created (previously referenced but missing).
+14. query_logs: ai-service now writes anonymised chat turns so the Question Gap
+    report has data; the nightly workflow prunes rows older than 30 days.
+
 deployment-fixes-2026-11-12:
 1. backend/Dockerfile: cargo fetch moved after COPY src (target scan fix)
 2. backend/Cargo.toml: removed tokio-cron 0.5 (not on crates.io) + utoipa (no target code, `axum` feature not on v5)

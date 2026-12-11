@@ -54,24 +54,39 @@ impl AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> axum::response::Response {
         let status = self.status();
+        // Internal/Io/ServiceUnavailable messages can carry SQL text, table and
+        // column names or upstream URLs. Log them server-side and only hand the
+        // client a generic message plus a correlation id; the 4xx variants are
+        // user-facing by design and are shown as-is.
+        let client_message = match self {
+            AppError::BadRequest(m)
+            | AppError::Unauthorized(m)
+            | AppError::Forbidden(m)
+            | AppError::NotFound(m)
+            | AppError::Conflict(m) => m,
+            AppError::TooManyRequests(retry) => {
+                format!("Quá nhiều yêu cầu. Thử lại sau {}s.", retry)
+            }
+            AppError::Internal(detail)
+            | AppError::External(detail)
+            | AppError::Io(detail)
+            | AppError::ServiceUnavailable(detail) => {
+                let request_id = uuid::Uuid::new_v4().to_string();
+                tracing::error!(request_id = %request_id, status = status.as_u16(), detail = %detail, "internal error");
+                match status {
+                    StatusCode::SERVICE_UNAVAILABLE => {
+                        format!("Dịch vụ tạm thời không sẵn sàng. Mã lỗi: {request_id}")
+                    }
+                    _ => format!(
+                        "Đã xảy ra lỗi hệ thống. Vui lòng thử lại. Mã lỗi: {request_id}"
+                    ),
+                }
+            }
+        };
         let body = serde_json::json!({
             "success": false,
             "data": serde_json::Value::Null,
-            "message": match self {
-                AppError::BadRequest(m) => m,
-
-                AppError::Unauthorized(m) => m,
-                AppError::Forbidden(m) => m,
-                AppError::NotFound(m) => m,
-                AppError::Conflict(m) => m,
-                AppError::Internal(m) => m,
-                AppError::External(m) => m,
-                AppError::Io(m) => m,
-                AppError::ServiceUnavailable(m) => m,
-                AppError::TooManyRequests(retry) => {
-                    format!("Quá nhiều yêu cầu. Thử lại sau {}s.", retry)
-                }
-            },
+            "message": client_message,
             "timestamp": chrono::Utc::now().to_rfc3339(),
         });
         (status, axum::Json(body)).into_response()

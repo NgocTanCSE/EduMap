@@ -12,6 +12,7 @@ use axum::Json;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::Value;
+use sqlx::PgPool;
 
 const DB_HACKATHONS: &str = r#"
     SELECT CAST("id" AS TEXT) AS "id", "title", "description",
@@ -48,6 +49,42 @@ const DB_REGISTER_TEAM: &str = r#"
             CAST("created_at" AS TEXT) AS "created_at"
 "#;
 
+const DB_INSERT_TEAM_INVITE: &str = r#"
+    INSERT INTO "hackathon_team_invites" ("team_id", "email", "status", "created_at")
+    SELECT $1::uuid, $2, 'pending', NOW()
+    WHERE NOT EXISTS (
+        SELECT 1 FROM "hackathon_team_invites"
+        WHERE "team_id" = $1::uuid AND lower("email") = lower($2)
+    )
+"#;
+
+/// Trim, lowercase, drop blanks and duplicates. Emails only need to be
+/// syntactically plausible — a missing account becomes an invite, not a
+/// registration blocker.
+fn normalize_member_emails(raw: &[String]) -> Result<Vec<String>, AppError> {
+    let mut out: Vec<String> = Vec::new();
+    for candidate in raw {
+        let email = candidate.trim().to_lowercase();
+        if email.is_empty() {
+            continue;
+        }
+        let valid = email.len() <= 254
+            && email.matches('@').count() == 1
+            && !email.contains(' ')
+            && email.split('@').next().map(|s| !s.is_empty()).unwrap_or(false)
+            && email.split('@').nth(1).map(|d| d.contains('.') && !d.starts_with('.')).unwrap_or(false);
+        if !valid {
+            return Err(AppError::BadRequest(format!(
+                "Email thành viên không hợp lệ: {email}"
+            )));
+        }
+        if !out.contains(&email) {
+            out.push(email);
+        }
+    }
+    Ok(out)
+}
+
 const DB_TEAM_BY_ID_AND_LEADER: &str = r#"
     SELECT CAST("id" AS TEXT) AS "id", "team_name", "hackathon_id", "leader_id", "members",
            "repo_url", "demo_video", CAST("score" AS DOUBLE PRECISION) AS "score", "feedback", "status",
@@ -78,6 +115,35 @@ const DB_JUDGE_TEAM: &str = r#"
     WHERE "id"::text = $3 AND "status" = 'submitted'
     RETURNING CAST("id" AS TEXT) AS "id", "team_name", CAST("score" AS DOUBLE PRECISION) AS "score", "feedback", "status"
 "#;
+
+const DB_TEAM_JUDGE_CONTEXT: &str = r#"
+    SELECT t.id::text AS team_id, t.leader_id::text AS leader_id,
+           COALESCE(to_jsonb(h)->>'organizer_id', NULL) AS organizer_id
+    FROM "hackathon_teams" t
+    LEFT JOIN "hackathons" h ON h.id::text = t.hackathon_id::text
+    WHERE t.id::text = $1
+"#;
+
+/// Judging is restricted to staff and the contest organizer. Previously any
+/// signed-in student could POST a score for any team.
+async fn ensure_can_judge(pool: &PgPool, team_id: &str, user: &AuthUser) -> Result<(), AppError> {
+    if matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
+        return Ok(());
+    }
+    let row = crate::db::query(DB_TEAM_JUDGE_CONTEXT)
+        .bind(team_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(AppError::from)?;
+    let row = row.ok_or_else(|| AppError::NotFound("Không tìm thấy đội thi.".to_string()))?;
+    let organizer = crate::db::opt_text(&row, "organizer_id").unwrap_or_default();
+    if organizer.is_empty() || organizer != user.id {
+        return Err(AppError::Forbidden(
+            "Chỉ ban tổ chức cuộc thi hoặc quản trị viên được chấm điểm.".to_string(),
+        ));
+    }
+    Ok(())
+}
 
 fn hackathon_to_json(row: &sqlx::postgres::PgRow) -> Value {
     serde_json::json!({
@@ -199,33 +265,29 @@ pub async fn register_team(
         return Err(AppError::BadRequest("Tên đội thi không được rỗng".to_string()));
     }
 
-    if body.members.len() < 2 || body.members.len() > 4 {
+    let members = normalize_member_emails(&body.members)?;
+    if members.len() < 2 || members.len() > 4 {
         return Err(AppError::BadRequest(
-            "Số lượng thành viên không hợp lệ. Đội thi phải có từ 3 đến 5 người (bao gồm cả trưởng nhóm). Vui lòng nhập từ 2 đến 4 email thành viên.".to_string(),
+            "Đội thi gồm trưởng nhóm và 2–4 thành viên. Hãy nhập từ 2 đến 4 email đồng đội.".to_string(),
         ));
     }
 
-    let valid: Vec<String> = crate::db::query(DB_VALID_MEMBER_EMAILS)
-        .bind(&body.members)
+    // Emails that already have an account join the team directly; the rest
+    // become pending invites instead of blocking the registration (a demo DB
+    // has no classmates pre-registered).
+    let known: Vec<String> = crate::db::query(DB_VALID_MEMBER_EMAILS)
+        .bind(&members)
         .fetch_all(pool.db())
         .await
         .map_err(AppError::from)?
         .into_iter()
         .map(|row| crate::db::text(&row, "email"))
         .collect();
-
-    if valid.len() != body.members.len() {
-        let invalid: Vec<String> = body
-            .members
-            .iter()
-            .filter(|m| !valid.contains(*m))
-            .cloned()
-            .collect();
-        return Err(AppError::BadRequest(format!(
-            "Các email sau không tồn tại trong hệ thống EduMap: {}",
-            invalid.join(", ")
-        )));
-    }
+    let invited: Vec<String> = members
+        .iter()
+        .filter(|m| !known.contains(*m))
+        .cloned()
+        .collect();
 
     let existing = crate::db::query(DB_EXISTING_TEAM_LEADER)
         .bind(&body.hackathon_id)
@@ -245,12 +307,25 @@ pub async fn register_team(
         .bind(team_name)
         .bind(&body.hackathon_id)
         .bind(&user.id)
-        .bind(&body.members)
+        .bind(&members)
         .fetch_one(pool.db())
         .await
         .map_err(AppError::from)?;
 
-    Ok(Json(ApiResponse::ok(team_to_json(&row))))
+    let team_id = crate::db::text(&row, "id");
+    for email in &invited {
+        let _ = crate::db::query(DB_INSERT_TEAM_INVITE)
+            .bind(&team_id)
+            .bind(email)
+            .execute(pool.db())
+            .await;
+    }
+
+    let mut payload = team_to_json(&row);
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("invited".to_string(), serde_json::json!(invited));
+    }
+    Ok(Json(ApiResponse::ok(payload)))
 }
 
 pub async fn submit_project(
@@ -309,10 +384,16 @@ pub async fn judge_project(
     Path(team_id): Path<String>,
     Json(body): Json<JudgeProjectForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
-    let _user = authenticated_user(user)?;
+    let user = authenticated_user(user)?;
+    ensure_can_judge(pool.db(), &team_id, &user).await?;
 
     if body.scores.is_empty() {
         return Err(AppError::BadRequest("Cần ít nhất một tiêu chí chấm điểm".to_string()));
+    }
+    if body.scores.iter().any(|s| !(0.0..=100.0).contains(&s.score)) {
+        return Err(AppError::BadRequest(
+            "Mỗi tiêu chí phải nằm trong khoảng 0–100 điểm.".to_string(),
+        ));
     }
 
     let total_score: f64 = body.scores.iter().map(|s| s.score).sum();

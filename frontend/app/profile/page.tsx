@@ -35,6 +35,9 @@ export default function ProfilePage() {
         notif_career: true,
     });
     const [savingPrefs, setSavingPrefs] = useState(false);
+    const [deletePassword, setDeletePassword] = useState('');
+    const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+    const [deletingAccount, setDeletingAccount] = useState(false);
     useEffect(() => {
         fetchProfileData();
     }, []);
@@ -518,6 +521,53 @@ export default function ProfilePage() {
                 {savingPrefs ? <Loader2 className="w-3.5 h-3.5 animate-spin"/> : <Save className="w-3.5 h-3.5"/>}
                 {savingPrefs ? 'Đang lưu...' : 'Lưu tùy chọn thông báo'}
               </button>
+            </div>
+
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 sm:p-8">
+              <h3 className="text-base sm:text-lg font-bold text-destructive mb-2 flex items-center gap-2">
+                <Shield className="w-5 h-5"/> Xoá tài khoản
+              </h3>
+              <p className="text-xs text-muted-foreground mb-3">
+                Xoá tài khoản sẽ ẩn danh hoá email, số điện thoại, ngày sinh, ảnh đại diện và phần giới thiệu,
+                đồng thời thu hồi phiên đăng nhập. Hành động này không thể hoàn tác.{' '}
+                <Link href="/privacy" className="text-primary hover:underline">Chính sách quyền riêng tư</Link>.
+              </p>
+              {showDeleteAccount ? (<div className="space-y-2">
+                  <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    Nhập mật khẩu để xác nhận
+                  </label>
+                  <input type="password" value={deletePassword} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDeletePassword(e.target.value)} autoComplete="current-password" placeholder="••••••••" className="form-input text-base sm:text-sm"/>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <button type="button" disabled={deletingAccount} onClick={async () => {
+                        if (!deletePassword) {
+                            toast.error('Vui lòng nhập mật khẩu.');
+                            return;
+                        }
+                        if (!window.confirm('Xoá tài khoản vĩnh viễn? Dữ liệu cá nhân sẽ được ẩn danh hoá.'))
+                            return;
+                        try {
+                            setDeletingAccount(true);
+                            await authService.deleteAccount(deletePassword);
+                            toast.success('Tài khoản đã được xoá.');
+                            window.location.href = '/auth/login';
+                        }
+                        catch (err: any) {
+                            toast.error(err?.message || 'Không xoá được tài khoản.');
+                        }
+                        finally {
+                            setDeletingAccount(false);
+                        }
+                    }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-destructive px-5 py-2.5 text-xs font-bold text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50">
+                      {deletingAccount ? <Loader2 className="h-3.5 w-3.5 animate-spin"/> : <X className="h-3.5 w-3.5"/>}
+                      {deletingAccount ? 'Đang xoá...' : 'Xác nhận xoá tài khoản'}
+                    </button>
+                    <button type="button" onClick={() => { setShowDeleteAccount(false); setDeletePassword(''); }} className="rounded-xl border border-border px-5 py-2.5 text-xs font-bold hover:bg-foreground/5">
+                      Huỷ
+                    </button>
+                  </div>
+                </div>) : (<button type="button" onClick={() => setShowDeleteAccount(true)} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-5 py-2.5 text-xs font-bold text-destructive hover:bg-destructive/10">
+                  Xoá tài khoản của tôi
+                </button>)}
             </div>
           </div>)}
       </div>

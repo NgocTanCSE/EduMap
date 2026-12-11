@@ -1288,9 +1288,11 @@ CREATE TABLE IF NOT EXISTS hackathons (
     start_date TIMESTAMP WITH TIME ZONE NOT NULL,
     end_date TIMESTAMP WITH TIME ZONE NOT NULL,
     status VARCHAR(50) DEFAULT 'upcoming',
+    organizer_id UUID REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_hackathons_dates ON hackathons(start_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_hackathons_organizer ON hackathons(organizer_id);
 
 -- hackathon_teams
 CREATE TABLE IF NOT EXISTS hackathon_teams (
@@ -1308,6 +1310,17 @@ CREATE TABLE IF NOT EXISTS hackathon_teams (
 );
 CREATE INDEX IF NOT EXISTS idx_hackathon_teams_hackathon ON hackathon_teams(hackathon_id);
 CREATE INDEX IF NOT EXISTS idx_hackathon_teams_leader ON hackathon_teams(leader_id);
+
+-- hackathon_team_invites: emails without an account yet (demo/new DBs)
+CREATE TABLE IF NOT EXISTS hackathon_team_invites (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    team_id UUID NOT NULL REFERENCES hackathon_teams(id) ON DELETE CASCADE,
+    email VARCHAR(254) NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (team_id, email)
+);
+CREATE INDEX IF NOT EXISTS idx_hackathon_team_invites_team ON hackathon_team_invites(team_id);
 
 -- crawl_history
 CREATE TABLE IF NOT EXISTS crawl_history (

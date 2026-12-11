@@ -17,7 +17,7 @@ interface AuthContextValue {
         avatar_url?: string;
         role?: any;
     }) => Promise<CurrentUser>;
-    devLogin: () => Promise<CurrentUser>;
+    devLogin: (password: string) => Promise<CurrentUser>;
     logout: () => void;
     refreshUser: () => Promise<void>;
 }
@@ -64,8 +64,8 @@ export function AuthProvider({ children }: {
         setUser(u);
         return u;
     };
-    const devLogin = async () => {
-        const u = await authService.devLogin();
+    const devLogin = async (password: string) => {
+        const u = await authService.devLogin(password);
         setUser(u);
         return u;
     };

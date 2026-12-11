@@ -54,21 +54,36 @@ pub fn hash_password(password: &str) -> Result<String, AppError> {
 }
 
 pub fn verify_password(password: &str, hash: &str) -> Result<bool, AppError> {
-
-    if hash.starts_with("$2a$") || hash.starts_with("$2b$") || hash.starts_with("$2y$") {
-        return Ok(false);
+    if is_legacy_bcrypt(hash) {
+        return Ok(bcrypt::verify(password, hash).unwrap_or(false));
     }
     let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, argon2::Params::default());
     let parsed = PasswordHash::new(hash).map_err(|e| AppError::from(e.to_string()))?;
     match argon2.verify_password(password.as_bytes(), &parsed) {
-
         Ok(()) => Ok(true),
-
         Err(e) => match e {
             argon2::password_hash::Error::Password => Ok(false),
             other => Err(AppError::from(other.to_string())),
         },
     }
+}
+
+fn is_legacy_bcrypt(hash: &str) -> bool {
+    hash.starts_with("$2a$") || hash.starts_with("$2b$") || hash.starts_with("$2y$")
+}
+
+/// Verify a password and, when the stored hash is a legacy bcrypt one that
+/// matched, return the new argon2id hash so the caller can persist it.
+pub fn verify_and_maybe_upgrade(password: &str, hash: &str) -> Result<(bool, Option<String>), AppError> {
+    if is_legacy_bcrypt(hash) {
+        let ok = bcrypt::verify(password, hash).unwrap_or(false);
+        if ok {
+            let upgraded = hash_password(password)?;
+            return Ok((true, Some(upgraded)));
+        }
+        return Ok((false, None));
+    }
+    Ok((verify_password(password, hash)?, None))
 }
 
 mod totp {
@@ -144,6 +159,17 @@ pub struct RegisterForm {
 #[derive(Debug, Deserialize)]
 pub struct LoginForm {
     pub email: String,
+    pub password: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct DevLoginForm {
+    #[serde(default)]
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DeleteAccountForm {
     pub password: String,
 }
 
@@ -280,6 +306,24 @@ const DB_UPDATE_PROFILE: &str = r#"
         WHERE id::text = $8 AND deleted_at IS NULL
     "#;
 
+const DB_ANONYMIZE_ACCOUNT: &str = r#"
+        UPDATE users SET
+            email = $1,
+            password_hash = $2,
+            full_name = 'Tài khoản đã xoá',
+            avatar_url = NULL,
+            phone = NULL,
+            bio = NULL,
+            date_of_birth = NULL,
+            major = NULL,
+            refresh_token_hash = NULL,
+            status = 'inactive',
+            deleted_at = NOW(),
+            updated_at = NOW()
+        WHERE id::text = $3 AND deleted_at IS NULL
+        RETURNING id::text AS id
+    "#;
+
 const DB_SELECT_PREFERENCES: &str = r#"
         SELECT user_id::text AS user_id, language, theme, notifications_enabled,
                privacy_level::text AS privacy_level,
@@ -350,13 +394,36 @@ async fn find_user_by_id(pool: &PgPool, user_id: &str) -> Result<Option<UserRow>
     }
 }
 
+/// Parse a duration budget like `900`, `900s`, `12h`, `7d`. Falls back to one
+/// day so a malformed value can never mint a never-expiring token.
+fn access_token_ttl_seconds() -> i64 {
+    let raw = std::env::var("JWT_EXPIRES_IN").unwrap_or_default();
+    let raw = raw.trim().to_lowercase();
+    if raw.is_empty() {
+        return 86_400;
+    }
+    let (digits, multiplier) = match raw.chars().last() {
+        Some('s') => (&raw[..raw.len() - 1], 1),
+        Some('m') => (&raw[..raw.len() - 1], 60),
+        Some('h') => (&raw[..raw.len() - 1], 3_600),
+        Some('d') => (&raw[..raw.len() - 1], 86_400),
+        _ => (raw.as_str(), 1),
+    };
+    match digits.trim().parse::<i64>() {
+        Ok(value) if value > 0 && value.saturating_mul(multiplier) <= 2_592_000 => {
+            value.saturating_mul(multiplier)
+        }
+        _ => 86_400,
+    }
+}
+
 async fn generate_tokens_for_user(pool: &PgPool, user: &UserRow) -> Result<TokenPayload, AppError> {
     let claims = Claims {
         sub: user.id.clone(),
         email: user.email.clone(),
         role: user.role.clone(),
         iat: current_time() as i64,
-        exp: current_time() as i64 + 86400,
+        exp: current_time() as i64 + access_token_ttl_seconds(),
     };
     let access_token = jsonwebtoken::encode(
         &jsonwebtoken::Header {
@@ -421,6 +488,19 @@ pub fn current_time() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .expect("time went backwards")
         .as_secs()
+}
+
+/// Constant-time byte comparison so a wrong dev-login passphrase cannot be
+/// brute-forced by measuring how early the comparison returns.
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
 }
 
 fn client_ip(headers: &HeaderMap) -> String {
@@ -499,9 +579,22 @@ pub async fn login(
     }
     let user = find_user_by_email(pool.db(), &form.email).await?
         .ok_or_else(|| AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()))?;
-    let valid = verify_password(&form.password, &user.password_hash)?;
+    let (valid, upgraded_hash) = verify_and_maybe_upgrade(&form.password, &user.password_hash)?;
     if !valid {
         return Err(AppError::Unauthorized("Thông tin đăng nhập không chính xác.".to_string()));
+    }
+    if user.status != "active" {
+        return Err(AppError::Forbidden(
+            "Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.".to_string(),
+        ));
+    }
+    if let Some(new_hash) = upgraded_hash {
+        crate::db::query(DB_UPDATE_PASSWORD)
+            .bind(&new_hash)
+            .bind(&user.id)
+            .execute(pool.db())
+            .await
+            .map_err(AppError::from)?;
     }
     if user.is_two_factor_enabled {
         return Ok(
@@ -529,6 +622,7 @@ pub async fn login(
 pub async fn dev_login(
     State(pool): State<DbPool>,
     headers: HeaderMap,
+    body: Option<Json<DevLoginForm>>,
 ) -> Result<axum::response::Response, AppError> {
     if let Some(retry) = crate::common::rate_limit::check(
         &format!("dev-login:{}", client_ip(&headers)),
@@ -542,6 +636,15 @@ pub async fn dev_login(
     }
     let dev_email = std::env::var("DEV_USER_EMAIL").unwrap_or_else(|_| "dev@edumap.vn".to_string());
     let dev_password = std::env::var("DEV_USER_PASSWORD").unwrap_or_else(|_| "dev123456".to_string());
+    let supplied = body
+        .as_ref()
+        .map(|Json(form)| form.password.clone())
+        .unwrap_or_default();
+    if !constant_time_eq(supplied.as_bytes(), dev_password.as_bytes()) {
+        return Err(AppError::Unauthorized(
+            "Mã truy cập dev-login không đúng.".to_string(),
+        ));
+    }
     let user = match find_user_by_email(pool.db(), &dev_email).await? {
         Some(user) => user,
         None => {
@@ -559,6 +662,20 @@ pub async fn dev_login(
                 .ok_or_else(|| AppError::NotFound("Dev user creation failed".to_string()))?
         }
     };
+    if user.status != "active" {
+        return Err(AppError::Forbidden(
+            "Tài khoản dev đang bị khoá.".to_string(),
+        ));
+    }
+    let allow_admin = std::env::var("DEV_LOGIN_ALLOW_ADMIN")
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") && !allow_admin {
+        return Err(AppError::Forbidden(
+            "dev-login không được cấp quyền quản trị. Đặt DEV_LOGIN_ALLOW_ADMIN=true nếu thật sự cần."
+                .to_string(),
+        ));
+    }
     let tokens = generate_tokens_for_user(pool.db(), &user).await?;
     Ok(
         axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
@@ -637,6 +754,11 @@ pub async fn refresh(
     }
     let user = find_user_by_id(pool.db(), &form.user_id).await?
         .ok_or_else(|| AppError::Unauthorized("Phiên đăng nhập không còn hạn.".to_string()))?;
+    if user.status != "active" {
+        return Err(AppError::Forbidden(
+            "Tài khoản đã bị khoá. Vui lòng liên hệ quản trị viên.".to_string(),
+        ));
+    }
 
     let raw_refresh = jsonwebtoken::decode::<Claims>(
         &form.refresh_token,
@@ -933,6 +1055,38 @@ pub async fn change_password(
     )
 }
 
+/// Right to erasure (Nghị định 13/2023/NĐ-CP): anonymise PII, revoke the
+/// refresh token and soft-delete the account. The email is replaced with a
+/// non-reversible placeholder so the unique constraint frees the original.
+pub async fn delete_account(
+    State(pool): State<DbPool>,
+    Extension(user): Extension<AuthUser>,
+    Json(form): Json<DeleteAccountForm>,
+) -> Result<axum::response::Response, AppError> {
+    let profile = find_user_by_id(pool.db(), &user.id).await?
+        .ok_or_else(|| AppError::NotFound("Người dùng không tồn tại.".to_string()))?;
+    let (valid, _) = verify_and_maybe_upgrade(&form.password, &profile.password_hash)?;
+    if !valid {
+        return Err(AppError::Unauthorized(
+            "Mật khẩu không đúng. Không thể xoá tài khoản.".to_string(),
+        ));
+    }
+    let placeholder_email = format!("deleted+{}@edumap.invalid", uuid::Uuid::new_v4());
+    let locked_hash = hash_password(&uuid::Uuid::new_v4().to_string())?;
+    crate::db::query(DB_ANONYMIZE_ACCOUNT)
+        .bind(&placeholder_email)
+        .bind(&locked_hash)
+        .bind(&profile.id)
+        .execute(pool.db())
+        .await
+        .map_err(AppError::from)?;
+    Ok(
+        axum::Json(ApiResponse::<serde_json::Value>::ok(serde_json::json!({
+            "message": "Tài khoản đã được xoá. Dữ liệu cá nhân đã được ẩn danh hoá.",
+        }))).into_response(),
+    )
+}
+
 pub async fn generate_2fa(
     State(pool): State<DbPool>,
     Extension(user): Extension<AuthUser>,
@@ -1027,10 +1181,49 @@ mod test {
         "$2b$10$8ihwHqyp8bj5.CUMXXZg8.hwiLZkTjHRs4B6JqBm8thI0IYaXMcVO";
 
     #[test]
-    fn test_verify_password_legacy_bcrypt_fails_cleanly() {
+    fn test_verify_password_legacy_bcrypt_with_wrong_password() {
         assert_eq!(verify_password("anything", LEGACY_BCRYPT).unwrap(), false,
-            "legacy bcrypt must not panic nor 500");
+            "a wrong password must not verify against a legacy bcrypt hash");
         assert_eq!(verify_password("wrong", LEGACY_BCRYPT).unwrap(), false);
+    }
+
+    #[test]
+    fn test_verify_password_legacy_bcrypt_with_correct_password() {
+        // seed.sql hashes `123456` with bcrypt; the seeded admin must be able to
+        // sign in.
+        assert_eq!(verify_password("123456", LEGACY_BCRYPT).unwrap(), true);
+    }
+
+    #[test]
+    fn test_verify_and_maybe_upgrade_rehashes_bcrypt() {
+        let (ok, upgraded) = verify_and_maybe_upgrade("123456", LEGACY_BCRYPT).unwrap();
+        assert!(ok);
+        let new_hash = upgraded.expect("bcrypt match must yield an argon2 hash");
+        assert!(new_hash.starts_with("$argon2id$v=19$"), "got {}", new_hash);
+        assert!(verify_password("123456", &new_hash).unwrap());
+    }
+
+    #[test]
+    fn test_verify_and_maybe_upgrade_keeps_argon2() {
+        let h = hash_password("some-password").unwrap();
+        let (ok, upgraded) = verify_and_maybe_upgrade("some-password", &h).unwrap();
+        assert!(ok);
+        assert!(upgraded.is_none(), "argon2 rows must not be rehashed");
+    }
+
+    #[test]
+    fn test_verify_and_maybe_upgrade_wrong_bcrypt_password() {
+        let (ok, upgraded) = verify_and_maybe_upgrade("nope", LEGACY_BCRYPT).unwrap();
+        assert!(!ok);
+        assert!(upgraded.is_none());
+    }
+
+    #[test]
+    fn test_constant_time_eq() {
+        assert!(constant_time_eq(b"abc", b"abc"));
+        assert!(!constant_time_eq(b"abc", b"abd"));
+        assert!(!constant_time_eq(b"abc", b"ab"));
+        assert!(constant_time_eq(b"", b""));
     }
 
     #[test]
@@ -1039,7 +1232,6 @@ mod test {
             let h = format!("{}10$salt-hash-data-dfghdfh86786", prefix);
             assert!(PasswordHash::new(h.as_str()).is_err(),
                 "must not look like a PHC string: {}", h);
-            assert_eq!(verify_password("x", &h).unwrap(), false);
         }
     }
 

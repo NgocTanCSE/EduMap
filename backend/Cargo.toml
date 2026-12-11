@@ -73,6 +73,14 @@ hmac = "0.12"
 sha1 = "0.10"
 sha2 = "0.10"
 
+# --- Legacy password verification -------------------------------------------
+# seed.sql creates 100 users with `$2b$10$` bcrypt hashes. verify_password
+# refuses bcrypt, so the only seeded admin could never sign in. bcrypt is used
+# to VERIFY those legacy hashes only; on a successful check the password is
+# rehashed to argon2id and persisted (silent upgrade). New passwords are always
+# argon2id — bcrypt is read-only here.
+bcrypt = { version = "0.19", default-features = false, features = ["std"] }
+
 [profile.release]
 opt-level = 2
 lto = true

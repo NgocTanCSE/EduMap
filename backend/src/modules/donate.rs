@@ -21,7 +21,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::Sha512;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn to_app_error(e: sqlx::Error) -> AppError {
     if let Some(db_err) = e.as_database_error() {
@@ -64,10 +64,15 @@ struct PaymentUrlForm {
 
 #[derive(Deserialize)]
 pub struct DonationForm {
+    #[serde(alias = "campaignId")]
     campaign_id: String,
     amount: f64,
+    #[serde(alias = "isAnonymous", default)]
     is_anonymous: Option<bool>,
+    #[serde(alias = "transactionId", default)]
     transaction_id: Option<String>,
+    #[serde(alias = "paymentMethod", default)]
+    payment_method: Option<String>,
 }
 
 static TXN_SEQUENCE: AtomicUsize = AtomicUsize::new(0);
@@ -223,8 +228,9 @@ const DB_DONORS: &str = r#"
            "u"."full_name" AS "full_name",
            "u"."avatar_url" AS "avatar_url"
     FROM "donations" AS "d"
-    JOIN "users" AS "u" ON "u"."id" = "d"."donor_id"
-    WHERE "d"."campaign_id"::text = $1 AND "d"."status" = 'completed'
+    JOIN "users" AS "u" ON "u"."id"::text = "d"."donor_id"::text
+    WHERE "d"."campaign_id"::text = $1
+      AND "d"."payment_status" IN ('confirmed', 'completed')
     ORDER BY "d"."created_at" DESC
 "#;
 
@@ -249,18 +255,41 @@ const DB_INSERT_DONATION: &str = r#"
     INSERT INTO "donations"
         ("campaign_id", "donor_id", "amount", "currency", "payment_method",
          "payment_status", "transaction_id", "is_anonymous")
-    VALUES ($1::uuid,$2::uuid,$3::numeric,'VND','bank_transfer',$4,$5,$6)
+    VALUES ($1::uuid,$2::uuid,$3::numeric,'VND',$4,$5,$6,$7)
 "#;
 
-const DB_PAYMENT_STATUS_CONSTRAINT: &str = r#"
-    SELECT pg_get_constraintdef(oid) AS def
-    FROM pg_constraint
-    WHERE conname = 'chk_donations_payment_status'
-      AND conrelid = 'donations'::regclass
+const DB_PENDING_DONATION_BY_TXN: &str = r#"
+    SELECT id::text AS id, campaign_id::text AS campaign_id,
+           CAST(amount AS DOUBLE PRECISION) AS amount,
+           payment_status, donor_id::text AS donor_id
+    FROM donations
+    WHERE transaction_id = $1
     LIMIT 1
 "#;
 
-static PAYMENT_STATUS_SUPPORTS_CONFIRMED: Lazy<AtomicU8> = Lazy::new(|| AtomicU8::new(0));
+const DB_CONFIRM_DONATION_BY_ID: &str = r#"
+    UPDATE donations
+    SET payment_status = $1
+    WHERE id::text = $2 AND payment_status = 'pending'
+    RETURNING campaign_id::text AS campaign_id,
+              CAST(amount AS DOUBLE PRECISION) AS amount
+"#;
+
+const DB_CONFIRM_DONATION_BY_TXN: &str = r#"
+    UPDATE donations
+    SET payment_status = $1
+    WHERE transaction_id = $2 AND payment_status = 'pending'
+    RETURNING campaign_id::text AS campaign_id,
+              CAST(amount AS DOUBLE PRECISION) AS amount
+"#;
+
+const DB_DONATION_BY_TXN: &str = r#"
+    SELECT id::text AS id, campaign_id::text AS campaign_id,
+           CAST(amount AS DOUBLE PRECISION) AS amount, payment_status
+    FROM donations
+    WHERE transaction_id = $1
+    LIMIT 1
+"#;
 
 const DB_INCREMENT_AMOUNT: &str = r#"
     UPDATE "donation_campaigns"
@@ -436,29 +465,6 @@ pub async fn process_donation(
         )
     });
 
-    let mut supports_confirmed = PAYMENT_STATUS_SUPPORTS_CONFIRMED.load(Ordering::Relaxed);
-    if supports_confirmed == 0 {
-        let def: Option<String> = crate::db::query(DB_PAYMENT_STATUS_CONSTRAINT)
-            .fetch_optional(pool.db())
-            .await
-            .ok()
-            .flatten()
-            .and_then(|row| crate::db::opt_text(&row, "def"));
-
-        match def {
-            Some(d) => {
-                supports_confirmed = if d.contains("confirmed") { 1 } else { 2 };
-                PAYMENT_STATUS_SUPPORTS_CONFIRMED.store(supports_confirmed, Ordering::Relaxed);
-            }
-            None => supports_confirmed = 2,
-        }
-    }
-    let payment_status = if supports_confirmed == 1 {
-        "confirmed"
-    } else {
-        "completed"
-    };
-
     let mut tx = match pool.db().begin().await {
         Ok(tx) => tx,
         Err(e) => return Err(AppError::from(e)),
@@ -470,14 +476,11 @@ pub async fn process_donation(
         .await
         .map_err(AppError::from)?;
 
-    let campaign = match campaign {
-        Some(row) => row,
-        None => {
-            let _ = tx.rollback().await;
-            return Err(AppError::NotFound("Chiến dịch quyên góp không tồn tại".to_string()));
-        }
-    };
-
+    if campaign.is_none() {
+        let _ = tx.rollback().await;
+        return Err(AppError::NotFound("Chiến dịch quyên góp không tồn tại".to_string()));
+    }
+    let campaign = campaign.unwrap();
     let status = crate::db::opt_text(&campaign, "status");
     if status.as_deref() != Some("active") {
         let _ = tx.rollback().await;
@@ -488,27 +491,21 @@ pub async fn process_donation(
 
     let amount_text = format!("{:.2}", form.amount);
 
+    // A donation is recorded as a *pending commitment* until a payment is
+    // verified. It is only marked confirmed by the VNPay return handler (HMAC +
+    // response code + amount checked against the pending row) or by an admin
+    // confirming an offline transfer. The campaign total is deliberately NOT
+    // incremented here, so an unverified "I donated" click cannot inflate a
+    // campaign's progress.
     crate::db::query(DB_INSERT_DONATION)
         .bind(&form.campaign_id)
         .bind(donor_id.as_deref())
         .bind(&amount_text)
-        .bind(payment_status)
+        .bind(form.payment_method.as_deref().unwrap_or("bank_transfer"))
+        .bind("pending")
         .bind(&transaction_id)
         .bind(form.is_anonymous.unwrap_or(false))
         .execute(&mut *tx)
-        .await
-        .map_err(to_app_error)?;
-
-    crate::db::query(DB_INCREMENT_AMOUNT)
-        .bind(&amount_text)
-        .bind(&form.campaign_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(to_app_error)?;
-
-    let updated = crate::db::query(DB_UPDATED_CAMPAIGN)
-        .bind(&form.campaign_id)
-        .fetch_one(&mut *tx)
         .await
         .map_err(to_app_error)?;
 
@@ -531,19 +528,297 @@ pub async fn process_donation(
     }
 
     let response = serde_json::json!({
-        "status": "success",
-        "payment_status": payment_status,
-        "message": "Đã ghi nhận khoản quyên góp của bạn. Cảm ơn bạn đã hỗ trợ cộng đồng!",
+        "status": "pending",
+        "payment_status": "pending",
+        "message": "Đã ghi nhận cam kết quyên góp. Khoản đóng góp sẽ được cộng vào chiến dịch sau khi thanh toán được xác nhận.",
         "transaction_id": transaction_id,
         "receipt_code": receipt_code,
         "amount": to_number(Some(form.amount)),
         "campaign": serde_json::json!({
-            "id": crate::db::opt_text(&updated, "id").unwrap_or_default(),
-            "title": crate::db::opt_text(&updated, "title").unwrap_or_default(),
-            "current_amount": to_number(crate::db::opt_num(&updated, "current_amount")),
-            "target_amount": to_number(crate::db::opt_num(&updated, "target_amount")),
+            "id": crate::db::opt_text(&campaign, "id").unwrap_or_default(),
+            "title": crate::db::opt_text(&campaign, "title").unwrap_or_default(),
+            "current_amount": to_number(crate::db::opt_num(&campaign, "current_amount")),
+            "target_amount": to_number(crate::db::opt_num(&campaign, "target_amount")),
         }),
     });
 
     Ok(Json(ApiResponse::ok(response)))
+}
+
+/// Grant a pending donation (and its campaign total) once a payment is proven.
+/// Idempotent: a row that is no longer `pending` is left untouched.
+async fn confirm_pending_donation(
+    pool: &DbPool,
+    donation_id: &str,
+    status_value: &str,
+) -> Result<Option<Value>, AppError> {
+    let mut tx = match pool.db().begin().await {
+        Ok(tx) => tx,
+        Err(e) => return Err(AppError::from(e)),
+    };
+    let confirmed = crate::db::query(DB_CONFIRM_DONATION_BY_ID)
+        .bind(status_value)
+        .bind(donation_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(to_app_error)?;
+
+    let confirmed = match confirmed {
+        Some(row) => row,
+        None => {
+            let _ = tx.rollback().await;
+            return Ok(None);
+        }
+    };
+
+    let campaign_id = crate::db::opt_text(&confirmed, "campaign_id").unwrap_or_default();
+    let amount = crate::db::opt_num(&confirmed, "amount").unwrap_or(0.0);
+    crate::db::query(DB_INCREMENT_AMOUNT)
+        .bind(format!("{:.2}", amount))
+        .bind(&campaign_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(to_app_error)?;
+    let updated = crate::db::query(DB_UPDATED_CAMPAIGN)
+        .bind(&campaign_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(to_app_error)?;
+    tx.commit().await.map_err(AppError::from)?;
+
+    Ok(Some(serde_json::json!({
+        "donation_id": donation_id,
+        "payment_status": status_value,
+        "campaign_id": campaign_id,
+        "campaign": {
+            "id": crate::db::opt_text(&updated, "id").unwrap_or_default(),
+            "title": crate::db::opt_text(&updated, "title").unwrap_or_default(),
+            "current_amount": crate::db::opt_num(&updated, "current_amount"),
+            "target_amount": crate::db::opt_num(&updated, "target_amount"),
+        },
+    })))
+}
+
+/// Confirm one pending donation selected by its transaction id (offline/bank
+/// transfers). Same atomic inc + idempotency as the id-keyed path.
+async fn confirm_pending_by_transaction(
+    pool: &DbPool,
+    transaction_id: &str,
+) -> Result<Option<Value>, AppError> {
+    let mut tx = match pool.db().begin().await {
+        Ok(tx) => tx,
+        Err(e) => return Err(AppError::from(e)),
+    };
+    let confirmed = crate::db::query(DB_CONFIRM_DONATION_BY_TXN)
+        .bind("confirmed")
+        .bind(transaction_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(to_app_error)?;
+
+    let confirmed = match confirmed {
+        Some(row) => row,
+        None => {
+            let _ = tx.rollback().await;
+            return Ok(None);
+        }
+    };
+    let campaign_id = crate::db::opt_text(&confirmed, "campaign_id").unwrap_or_default();
+    let amount = crate::db::opt_num(&confirmed, "amount").unwrap_or(0.0);
+    crate::db::query(DB_INCREMENT_AMOUNT)
+        .bind(format!("{:.2}", amount))
+        .bind(&campaign_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(to_app_error)?;
+    let updated = crate::db::query(DB_UPDATED_CAMPAIGN)
+        .bind(&campaign_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(to_app_error)?;
+    tx.commit().await.map_err(AppError::from)?;
+
+    Ok(Some(serde_json::json!({
+        "transaction_id": transaction_id,
+        "payment_status": "confirmed",
+        "campaign_id": campaign_id,
+        "campaign": {
+            "id": crate::db::opt_text(&updated, "id").unwrap_or_default(),
+            "title": crate::db::opt_text(&updated, "title").unwrap_or_default(),
+            "current_amount": crate::db::opt_num(&updated, "current_amount"),
+            "target_amount": crate::db::opt_num(&updated, "target_amount"),
+        },
+    })))
+}
+
+/// VNPay redirect/IPN target. Verifies the HMAC signature, the response code and
+/// that the paid amount equals the pending commitment, then confirms it.
+pub async fn vnpay_return(
+    State(pool): State<DbPool>,
+    req: Request<Body>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let query = req.uri().query().unwrap_or("");
+    let mut params: BTreeMap<String, String> = BTreeMap::new();
+    for pair in query.split('&') {
+        let mut parts = pair.splitn(2, '=');
+        let key = decode_component(parts.next().unwrap_or(""));
+        let value = decode_component(parts.next().unwrap_or(""));
+        if !key.is_empty() {
+            params.insert(key, value);
+        }
+    }
+
+    let received_hash = params
+        .get("vnp_SecureHash")
+        .cloned()
+        .unwrap_or_default()
+        .to_lowercase();
+    if received_hash.is_empty() {
+        return Err(AppError::BadRequest("Thiếu chữ ký VNPay.".to_string()));
+    }
+
+    let signed: Vec<(String, String)> = params
+        .iter()
+        .filter(|(k, _)| k.as_str() != "vnp_SecureHash" && k.as_str() != "vnp_SecureHashType")
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let sign_data = signed
+        .iter()
+        .map(|(k, v)| format!("{}={}", k, vnp_encode(v)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let expected = vnp_hmac(VNP_HASH_SECRET.as_str(), &sign_data)?;
+    if !constant_time_eq_hex(&expected, &received_hash) {
+        return Err(AppError::BadRequest("Chữ ký VNPay không hợp lệ.".to_string()));
+    }
+
+    let response_code = params.get("vnp_ResponseCode").cloned().unwrap_or_default();
+    let transaction_status = params.get("vnp_TransactionStatus").cloned().unwrap_or_default();
+    let txn_ref = params.get("vnp_TxnRef").cloned().unwrap_or_default();
+    let paid_amount: f64 = params
+        .get("vnp_Amount")
+        .and_then(|v| v.parse::<f64>().ok())
+        .map(|v| v / 100.0)
+        .unwrap_or(0.0);
+
+    if txn_ref.is_empty() {
+        return Err(AppError::BadRequest("Thiếu mã giao dịch VNPay.".to_string()));
+    }
+
+    if response_code != "00" || (!transaction_status.is_empty() && transaction_status != "00") {
+        return Ok(Json(ApiResponse::ok(serde_json::json!({
+            "transaction_id": txn_ref,
+            "payment_status": "failed",
+            "message": "Thanh toán không thành công hoặc đã bị huỷ.",
+        }))));
+    }
+
+    let pending = crate::db::query(DB_PENDING_DONATION_BY_TXN)
+        .bind(&txn_ref)
+        .fetch_optional(pool.db())
+        .await
+        .map_err(AppError::from)?;
+    let pending = match pending {
+        Some(row) => row,
+        None => {
+            return Err(AppError::NotFound(
+                "Không tìm thấy khoản cam kết cho giao dịch này.".to_string(),
+            ))
+        }
+    };
+    let expected_amount = crate::db::opt_num(&pending, "amount").unwrap_or(0.0);
+    if (expected_amount - paid_amount).abs() > 1.0 {
+        return Err(AppError::BadRequest(
+            "Số tiền thanh toán không khớp với khoản cam kết.".to_string(),
+        ));
+    }
+
+    match confirm_pending_donation(&pool, &pending_id(&pending), "confirmed").await? {
+        Some(result) => Ok(Json(ApiResponse::ok(result))),
+        None => Ok(Json(ApiResponse::ok(serde_json::json!({
+            "transaction_id": txn_ref,
+            "payment_status": "already_processed",
+            "message": "Giao dịch đã được xử lý trước đó.",
+        })))),
+    }
+}
+
+/// Admin confirmation for offline/bank transfers that never hit the VNPay
+/// callback (cash, direct bank transfer). Idempotent.
+pub async fn admin_confirm_donation(
+    State(pool): State<DbPool>,
+    user: Option<Extension<AuthUser>>,
+    Path(transaction_id): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, AppError> {
+    let user = authenticated_user(user)?;
+    crate::common::auth::ensure_admin(&user)?;
+
+    match confirm_pending_by_transaction(&pool, &transaction_id).await? {
+        Some(result) => Ok(Json(ApiResponse::ok(result))),
+        None => {
+            let existing = crate::db::query(DB_DONATION_BY_TXN)
+                .bind(&transaction_id)
+                .fetch_optional(pool.db())
+                .await
+                .map_err(AppError::from)?;
+            match existing {
+                Some(row) => Ok(Json(ApiResponse::ok(serde_json::json!({
+                    "transaction_id": transaction_id,
+                    "payment_status": crate::db::opt_text(&row, "payment_status").unwrap_or_default(),
+                    "message": "Khoản đóng góp không còn ở trạng thái chờ; không thay đổi.",
+                })))),
+                None => Err(AppError::NotFound(
+                    "Không tìm thấy khoản đóng góp với mã giao dịch này.".to_string(),
+                )),
+            }
+        }
+    }
+}
+
+fn pending_id(row: &sqlx::postgres::PgRow) -> String {
+    crate::db::opt_text(row, "id").unwrap_or_default()
+}
+
+/// Constant-time comparison of two lowercase hex strings.
+fn constant_time_eq_hex(a: &str, b: &str) -> bool {
+    let a = a.as_bytes();
+    let b = b.as_bytes();
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+/// Decode `%XX` and `+` from a query-string component.
+fn decode_component(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                if let Ok(value) = u8::from_str_radix(hex, 16) {
+                    out.push(value);
+                    i += 3;
+                } else {
+                    out.push(bytes[i]);
+                    i += 1;
+                }
+            }
+            other => {
+                out.push(other);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).to_string()
 }

@@ -88,11 +88,11 @@ export function MapPopupContent({ title, address, description, photos, amenities
               <Clock aria-hidden="true" className="mt-[1px] h-3 w-3 shrink-0"/>
               <span className="min-w-0">Mở cửa {hours}</span>
             </p>)}
-          {telHref && (<a href={telHref} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-primary hover:underline">
+          {telHref && (<a href={telHref} onClick={(e: React.MouseEvent) => e.stopPropagation()} className="flex items-center gap-1 text-primary hover:underline">
               <Phone aria-hidden="true" className="h-3 w-3 shrink-0"/>
               <span className="min-w-0">{phone}</span>
             </a>)}
-          {siteHref && (<a href={siteHref} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 text-primary hover:underline">
+          {siteHref && (<a href={siteHref} target="_blank" rel="noopener noreferrer" onClick={(e: React.MouseEvent) => e.stopPropagation()} className="flex items-center gap-1 text-primary hover:underline">
               <Globe aria-hidden="true" className="h-3 w-3 shrink-0"/>
               <span className="min-w-0 truncate">{siteHref.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
             </a>)}

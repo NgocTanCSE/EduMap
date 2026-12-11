@@ -126,6 +126,7 @@ pub const PUBLIC_PATHS: &[&str] = &[
     "/api/donations/campaigns/:id",
     "/api/donations/campaigns/:id/donors",
     "/api/donations/payment-url",
+    "/api/donations/vnpay-return",
     "/api/events",
     "/api/events/:id",
     "/api/events/:id/register",

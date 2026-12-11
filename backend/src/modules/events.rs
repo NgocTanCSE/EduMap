@@ -15,6 +15,7 @@ use qrcode::QrCode;
 use qrcode::render::svg;
 use serde::Deserialize;
 use serde_json::Value;
+use sqlx::PgPool;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 fn parse_timestamp(v: Option<&str>) -> Result<Option<DateTime<Utc>>, AppError> {
@@ -383,13 +384,35 @@ pub async fn create_event(
     Ok(Json(ApiResponse::ok(event_to_json(&row))))
 }
 
+/// Only the event's organizer or staff may edit/cancel it. Without this any
+/// signed-in student could rewrite or cancel every event on the calendar.
+async fn ensure_event_owner(pool: &PgPool, event_id: &str, user: &AuthUser) -> Result<(), AppError> {
+    if matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
+        return Ok(());
+    }
+    let row = crate::db::query("SELECT organizer_id::text AS organizer_id FROM events WHERE id::text = $1")
+        .bind(event_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(AppError::from)?;
+    let row = row.ok_or_else(|| AppError::NotFound("Không tìm thấy sự kiện.".to_string()))?;
+    let organizer = crate::db::opt_text(&row, "organizer_id").unwrap_or_default();
+    if organizer != user.id {
+        return Err(AppError::Forbidden(
+            "Bạn chỉ có thể sửa hoặc huỷ sự kiện do mình tổ chức.".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 pub async fn update_event(
     State(pool): State<DbPool>,
     user: Option<Extension<AuthUser>>,
     Path(id): Path<String>,
     Json(form): Json<UpdateEventForm>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
-    let _user = authenticated_user(user)?;
+    let user = authenticated_user(user)?;
+    ensure_event_owner(pool.db(), &id, &user).await?;
 
     if let (Some(s), Some(e)) = (
         parse_timestamp(form.start_date.as_deref())?,
@@ -449,7 +472,8 @@ pub async fn cancel_event(
     user: Option<Extension<AuthUser>>,
     Path(id): Path<String>,
 ) -> Result<Json<ApiResponse<Value>>, AppError> {
-    let _user = authenticated_user(user)?;
+    let user = authenticated_user(user)?;
+    ensure_event_owner(pool.db(), &id, &user).await?;
 
     crate::db::query(
         "UPDATE events SET status = 'cancelled', updated_at = NOW() WHERE id::text = $1",

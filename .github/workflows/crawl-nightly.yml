@@ -259,6 +259,29 @@ jobs:
           fi
           echo "::warning::lọc Đồng Nai xong với $NERRS lỗi drift"
 
+      - name: Purge old anonymised query logs (30-day retention)
+        env:
+          PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          QUERY_LOGS_TTL_DAYS: "30"
+        run: |
+          if [ -z "${DB_HOST}" ] || [ -z "${DB_PASSWORD}" ]; then
+            echo "::warning::DB secrets chưa khai — bỏ qua bước dọn query_logs."
+            exit 0
+          fi
+          # query_logs chứa câu hỏi ẩn danh; giữ tối đa QUERY_LOGS_TTL_DAYS rồi xoá
+          # (Nghị định 13/2023 — dữ liệu chỉ lưu trong thời gian cần thiết).
+          set +e
+          psql -h "${DB_HOST}" -p "${DB_PORT:-6543}" -U "${DB_USERNAME}" -d "${DB_DATABASE}" \
+               -v ttl="${QUERY_LOGS_TTL_DAYS}" -c \
+               "DELETE FROM query_logs WHERE created_at < NOW() - (:'ttl' || ' days')::interval;" \
+               2>&1 | tee /tmp/qlog.log
+          echo "::warning::dọn query_logs xong (best-effort)"
+
       - name: Verify POIs against a second source
         if: ${{ (github.event.inputs.run_verify == 'true') || (github.event_name == 'schedule') }}
         env:

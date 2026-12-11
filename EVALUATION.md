@@ -1,0 +1,134 @@
+# Evaluation — measured results
+
+This document reports **measured** behaviour, not claims. Every number below was
+produced by a script in `scripts/eval/` that you can re-run. The scripts are
+read-only (they never write the production DB) except the fixture sets, which are
+static.
+
+> Reproduce everything:
+> ```bash
+> EDUMAP_API=https://edumap-api-lgub.onrender.com python3 scripts/eval/run_all.py
+> ```
+
+## 1. News classifier — `scripts/eval/eval_news_classifier.py`
+
+`crawlers/news_sources.classify()` decides which feature bucket a headline
+belongs to. A wrong bucket pins the wrong content on the map, so it is the one
+non-trivial heuristic in the crawler worth measuring.
+
+**Test set:** 43 hand-labelled real Vietnamese education headlines spanning
+scholarship / competition / sponsorship / internship / job / event / none, plus
+an adversarial group where keywords overlap across buckets ("công nghệ" appears
+in a job ad, a seminar and a competition).
+
+**Result (latest run):**
+
+| class | support | precision | recall | F1 |
+|---|---|---|---|---|
+| scholarship | 7 | 1.000 | 1.000 | 1.000 |
+| competition | 5 | 1.000 | 1.000 | 1.000 |
+| sponsorship | 1 | 1.000 | 1.000 | 1.000 |
+| internship | 3 | 1.000 | 1.000 | 1.000 |
+| job | 5 | 1.000 | 1.000 | 1.000 |
+| event | 5 | 1.000 | 1.000 | 1.000 |
+| none | 17 | 1.000 | 1.000 | 1.000 |
+
+**Accuracy: 43/43 = 100.0%** — on a deliberately small, hand-labelled set. Treat
+it as a regression guard, not a population estimate: the set was written by the
+same author as the classifier, so it is optimistic. Extending it with more
+headlines is the way to keep it honest.
+
+**Bugs this evaluation found and fixed** (before it passed):
+
+1. `classify()` checked competition keywords (which include "công nghệ", "stem",
+   "khoa học") *before* job/event, and returned `None` for any competition-keyword
+   headline that was not an open contest. Result: "Tuyển dụng giảng viên công nghệ
+   thông tin" and "Toạ đàm giáo dục STEM" were dropped. Fix: resolve sponsorship /
+   internship / job / event first; competition is the fallback.
+2. "mở đăng ký" / "mở cổng đăng ký" were not recognised call phrases, so a real
+   open Hackathon was classified as `none`. Added the common variants.
+
+## 2. POI dedupe — `scripts/eval/eval_poi_dedupe.py`
+
+`backend/src/modules/map.rs::deduplicate_pois` collapses rows that name the same
+place within 200 m. The evaluation re-implements the rule in Python and scores it
+on hand-labelled pairs, plus (when `EDUMAP_API` is set) counts how many rows the
+live endpoint still returns as duplicate pins.
+
+**Fixtures: accuracy 9/9 = 100.0%**
+
+**Live endpoint (Đồng Nai province bbox):**
+
+| metric | value |
+|---|---|
+| POIs returned | 1 145 |
+| duplicate pairs the **new** rule merges | 69 |
+| of those, crawler "— Wifi" suffix duplicates | 60 |
+| POIs the **old** rule merged that the new rule keeps | **0** (no false merges introduced) |
+
+**Bug this evaluation found and fixed:** the old rule (`Levenshtein ≥ 0.8 within
+200 m`) did **not** merge obvious duplicates such as "Trường THCS Trấn Biên" vs
+"THCS Trấn Biên" (0.63 similarity) — so the map showed two pins for one school.
+The new rule folds Vietnamese diacritics, strips generic prefixes/filler and a
+trailing "(DNTU)" abbreviation, and matches when the core tokens are equal or a
+subset — **but only when the education level markers match**. That last condition
+was added after the stricter subset rule over-merged "Trường Tiểu học Đông Hòa"
+with "Trường Trung học cơ sở Đông Hòa" (two real schools ~120 m apart). Verified
+against live data: the level check keeps all 9 non-WiFi merges plausible and
+introduces 0 wrong merges versus the old rule.
+
+## 3. Cross-source verification precision — `scripts/eval/eval_verification_precision.py`
+
+`crawlers/verify_pois.py` flags a POI `verified` only when the OSM element still
+exists **and** Wikidata has a same-name entity within 500 m. Precision matters
+more than recall: a false "verified" claims a place is confirmed.
+
+**Decision fixtures: 6/6 = 100.0%** (both confirm → true; Wikidata missing →
+false; OSM deleted → `missing`; no source_url → false; both unreachable →
+`unreachable`; name mismatch → false).
+
+**Live coverage (Đồng Nai bbox):**
+
+| metric | value |
+|---|---|
+| POIs | 1 145 |
+| POIs with a `verification` record | 0 (crawler has not run on this deploy yet) |
+| POIs flagged `verified: true` | 46 |
+
+**Bug this evaluation found and fixed:** 46 curated institutions reported
+`verified: true` with **no validation input**. The seeded POI data
+(`scripts/generate_seed.py` → `seed.sql`) hardcoded `verified = true`. The badge
+must mean "cross-checked", so the seed now writes `verified = false` and only
+`verify_pois.py` may set it. (The 46 rows above are the stale production data;
+they clear on the next nightly crawl.)
+
+## 4. Endpoint latency — `scripts/eval/eval_endpoint_latency.py`
+
+Measures the first endpoints a user hits, on the deployed free tier (1 vCPU,
+cold starts). Warm-up request excluded from statistics, reported separately.
+
+**Result (latest run against the production host):**
+
+| endpoint | p50 | p95 | max | cold start |
+|---|---|---|---|---|
+| `/api/map/pois` (province bbox) | 829 ms | 875 ms | 875 ms | 853 ms |
+| `/api/map/pois` (small bbox) | 268 ms | 331 ms | 331 ms | 328 ms |
+| `/api/map/stats` | 626 ms | 636 ms | 636 ms | 632 ms |
+| `/api/map/featured-pins` | 328 ms | 334 ms | 334 ms | 372 ms |
+| `/api/map/categories` | 220 ms | 292 ms | 292 ms | 232 ms |
+| `/api/scholarships` | 240 ms | 368 ms | 368 ms | 284 ms |
+| `/api/career/jobs` | 223 ms | 237 ms | 237 ms | 225 ms |
+| `/api/community/posts` | 370 ms | 403 ms | 403 ms | 439 ms |
+
+All under 1 s warm. The province-wide POI query is the heaviest (829 ms p50);
+it returns ~1 145 rows in one request — acceptable for a free tier but the first
+candidate if the map needs to feel snappier (paginate by bbox, or cache).
+
+## 5. How to keep these honest
+
+- Re-run `scripts/eval/run_all.py` before a demo and paste the new numbers here.
+- When the classifier or dedupe rules change, add fixtures **before** changing
+  the code; a rule that only passes the existing set has learned nothing.
+- These evaluations test **decision logic and latency**, not model answer quality.
+  The AI chat is template-fallback by design when `GEMINI_API_KEYS` is unset, so
+  there is no accuracy figure to report for it — see `AGENTS.md` §3.

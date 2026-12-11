@@ -32,7 +32,7 @@ Bản đồ giáo dục & cơ hội việc làm Việt Nam — ứng dụng web 
 │  ├─ edumap-api  Rust (axum + sqlx)  :3000  ← public        │
 │  └─ edumap-ai   FastAPI             :8000  ← public        │
 │                                                            │
-│  Database: PostgreSQL (Supabase), 101 tables               │
+│  Database: PostgreSQL (Supabase), 103 tables               │
 │            (backend/src/database/schema.sql)               │
 │  Crawler:  Python (GitHub Actions crawl-nightly hằng đêm)  │
 └────────────────────────────────────────────────────────────┘
@@ -78,6 +78,19 @@ Các biến dùng để giới hạn thời gian (tránh 1 provider treo làm h�
 | `GOOGLE_CLIENT_ID` | OAuth client ID | ⚠️ |
 
 > ⚠️ `NEXT_PUBLIC_API_URL` đã được đặt mặc định trong Dockerfile. `NEXT_PUBLIC_GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_ID` **KHÔNG** được hardcode — bạn **phải** thêm chúng vào host → Settings → Secrets (hoặc truyền qua `-e` khi chạy `docker run`).
+>
+> Bảng biến đầy đủ theo từng nền tảng: `deploy/vercel.env.example`,
+> `deploy/render-api.env.example`, `deploy/render-ai.env.example`; lý do và
+> checklist xoay khoá: `deploy/ENV_SYNC.md`; quy trình deploy: `deploy/RENDER_DEPLOY.md`.
+
+## 📊 Evaluation
+
+Số liệu đo được (classifier, dedupe, verification, độ trễ) nằm ở
+`EVALUATION.md`; chạy lại bằng `python3 scripts/eval/run_all.py`
+(thêm `EDUMAP_API=https://<host>` để đo trên production).
+
+Mô hình dữ liệu (bảng nào được ghi, bảng nào là seed, bảng nào reserved) nằm ở
+`DATA_MODEL.md`.
 
 ## 📡 API Endpoints
 

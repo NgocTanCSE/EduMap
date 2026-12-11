@@ -1,0 +1,51 @@
+{
+  "fixtures": {
+    "total": 6,
+    "correct": 6,
+    "precision": 1.0,
+    "rows": [
+      {
+        "case": "both confirm",
+        "expected_verified": true,
+        "predicted_verified": true,
+        "status": "confirmed",
+        "ok": true
+      },
+      {
+        "case": "wikidata missing entry",
+        "expected_verified": false,
+        "predicted_verified": false,
+        "status": "unconfirmed",
+        "ok": true
+      },
+      {
+        "case": "osm deleted upstream",
+        "expected_verified": false,
+        "predicted_verified": false,
+        "status": "missing",
+        "ok": true
+      },
+      {
+        "case": "no source_url, wikidata match",
+        "expected_verified": false,
+        "predicted_verified": false,
+        "status": "unconfirmed",
+        "ok": true
+      },
+      {
+        "case": "both unreachable",
+        "expected_verified": false,
+        "predicted_verified": false,
+        "status": "unreachable",
+        "ok": true
+      },
+      {
+        "case": "wikidata name mismatch",
+        "expected_verified": false,
+        "predicted_verified": false,
+        "status": "unconfirmed",
+        "ok": true
+      }
+    ]
+  }
+}

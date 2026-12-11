@@ -111,6 +111,25 @@ class DonateService {
         }
         return unwrapApiResponse<DonationCampaign>(data);
     }
+    async getPaymentUrl(amount: number, orderInfo?: string): Promise<{ paymentUrl: string }> {
+        const token = authService.getAccessToken();
+        const response = await fetchWithRetry(`${this.API_URL}/payment-url`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ amount, order_info: orderInfo }),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok) {
+            throw new Error((data as any)?.message || 'Không tạo được liên kết thanh toán VNPay');
+        }
+        const payload = unwrapApiResponse<{ paymentUrl: string }>(data);
+        if (!payload?.paymentUrl)
+            throw new Error('Máy chủ không trả về liên kết thanh toán');
+        return payload;
+    }
     async processDonation(campaign_id: string, amount: number, is_anonymous: boolean): Promise<DonationResponse> {
         const token = authService.getAccessToken();
         if (!campaign_id)

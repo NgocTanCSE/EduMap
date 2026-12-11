@@ -1605,7 +1605,7 @@ image with `render deploys create --image`.
 - **Files:** `render.yaml` (Blueprint, `runtime: image`), `backend/Dockerfile`
   (Rust cross-compile, musl), `ai-service/Dockerfile` (Python),
   `.github/workflows/render-deploy.yml` (build + push + deploy),
-  `docs/RENDER_DEPLOY.md` (manual).
+  `deploy/RENDER_DEPLOY.md` (manual).
 - **Service env of `edumap-api`:** `BACKEND_PORT=3000` (Rust, not `PORT`/`NODE_ENV`),
   `DB_*` (Supabase session pooler 6543), `JWT_SECRET` (generated),
   `DEV_USER_EMAIL` (Rust `dev-login` target, default `dev@edumap.vn`),
@@ -6050,3 +6050,115 @@ crawler ghi `verified = false` cho mọi dòng. Nay:
 5. Giới hạn đã biết: phần lớn POI nhỏ (quán cà phê, trường làng) **không có** mục
    Wikidata nên sẽ ở trạng thái `unconfirmed` — đúng bản chất dữ liệu, không phải
    lỗi. `VERIFY_MAX_PER_RUN` (150/đêm) xoay vòng nhờ `checked_at`.
+
+## 61. Demo hackathon + đồ án: sửa lỗi chặn thật (2026-12-12)
+
+Đợt đánh giá trước (3 kịch bản) chỉ ra lỗi chặn cho **demo hackathon** và
+**đồ án tốt nghiệp**. Kịch bản production-đối tác **không** làm theo yêu cầu.
+Mọi fix dưới đây đều sửa gốc; các eval trong `scripts/eval/` là bằng chứng đo
+được (`EVALUATION.md`).
+
+### 61.1 Kịch bản 1 — đường đăng nhập & demo
+
+| # | Lỗi gốc | Sửa |
+|---|---|---|
+| 1 | `seed.sql` tạo 100 user hash **bcrypt `$2b$10$`** (mật khẩu `123456`), `verify_password` trả `Ok(false)` cho mọi `$2a$/$2b$/$2y$` → `admin@edumap.vn` **không bao giờ đăng nhập được** | Thêm crate `bcrypt` (verify-only). `verify_password` verify bcrypt; `verify_and_maybe_upgrade` trả hash argon2id mới khi khớp → `login` ghi đè (`DB_UPDATE_PASSWORD`). Mật khẩu mới vẫn luôn argon2id. Test: `123456` verify bcrypt → đúng, rehash sang argon2, đăng nhập lại vẫn được. |
+| 2 | `login`/`refresh` không kiểm `users.status` → user bị treo vẫn nhận token | Cả hai trả **403** "Tài khoản đã bị khoá" khi `status != 'active'`. (Giá trị treo thật là `suspended`, không phải `banned` — CHECK `chk_users_status`.) |
+| 3 | Nút dev-login phụ thuộc 2 biến env (`ENABLE_DEV_LOGIN` ở Rust, `NEXT_PUBLIC_ENABLE_DEV_LOGIN` ở FE — biến sau **chưa từng được khai**) | Một nguồn: `GET /api/config` trả `devLoginEnabled` (đọc `ENABLE_DEV_LOGIN`), BFF chuyển tiếp, FE (`configService`) hiện form dev khi `true`. Bỏ biến FE thứ hai. |
+| 4 | `dev_login` cấp token **không mật khẩu** theo `DEV_USER_EMAIL`; nếu trỏ admin = leo thang đặc quyền | Bắt buộc body `{password}` khớp `DEV_USER_PASSWORD` (so sánh hằng thời gian `constant_time_eq`); từ chối cấp token admin/moderator trừ khi `DEV_LOGIN_ALLOW_ADMIN=true`; vẫn gate `ENABLE_DEV_LOGIN`. FE thêm ô "Mã truy cập dev". |
+| 5 | `/map` bị `useRequireAuth` → khách/giám khảo thấy tường đăng nhập, không thấy bản đồ | `/map` dùng `useAuth` (không redirect); chỉ hiện spinner khi `authLoading`. Thao tác ghi vẫn tự đòi đăng nhập (401 → FE báo). |
+| 6 | `register_team` bắt 2–4 email đồng đội **phải có tài khoản** → DB mới demo luôn 400 | `normalize_member_emails` kiểm cú pháp; email **chưa** có tài khoản lưu thành lời mời trong `hackathon_team_invites`; response trả `invited: [...]`. |
+| 7 | `judge_project` chỉ cần đăng nhập → học sinh chấm cuộc thi của mình | `ensure_can_judge`: chỉ staff hoặc `organizer_id` của cuộc thi; validate điểm 0–100. Cột `hackathons.organizer_id` thêm bằng migration `add_hackathon_ownership.sql`. |
+| 8 | `process_donation` nhận `amount`/`transaction_id` từ client rồi set `payment_status='confirmed'`; VNPay không có handler return → "quyên góp thành công" dù không trả tiền | `POST /api/donations` chỉ ghi **cam kết `pending`**, **không** cộng `current_amount`. `GET /api/donations/vnpay-return` verify HMAC (`vnp_SecureHash`), `vnp_ResponseCode=00`, `vnp_Amount` khớp cam kết → mới `confirmed` + cộng tiền (idempotent: replay trả `already_processed`). `POST /api/admin/donations/{txn}/confirm` cho chuyển khoản tay. FE `DonateTool` + `/donate/campaign/[id]` gọi `payment-url` trước (nếu cấu hình), ngược lại ghi cam kết pending và nói rõ "chờ xác nhận". Sửa luôn `DB_DONORS` lọc `payment_status` (trước lọc cột `status` không tồn tại → 500). |
+| 9 | `update_event`/`cancel_event` không kiểm chủ sở hữu → mọi user đăng nhập sửa/huỷ mọi sự kiện | `ensure_event_owner`: `organizer_id` hoặc admin/moderator. |
+
+### 61.2 Kịch bản 2 — đồ án tốt nghiệp
+
+| # | Lỗi gốc | Sửa |
+|---|---|---|
+| 1 | Không có chương đánh giá (0 metric accuracy/precision/recall/F1 trong ai-service) | `scripts/eval/` 4 script + `run_all.py` + `EVALUATION.md`: classifier (43 ca, confusion matrix), POI dedupe (9 fixture + live), verification precision (6 fixture + live coverage), endpoint latency (p50/p95/cold). CI job `eval-check` chạy offline fixtures. |
+| 2 | `query_logs` **không có writer** → "AI Question Gap" (Idea #17) luôn rỗng | `ai-service/services/query_log.py` ghi log ẩn danh (SHA-256 user id) từ chat sync + stream; `pg.execute()` mới (commit, không phải `pg.query()` rollback). Nightly workflow xoá row > `QUERY_LOGS_TTL_DAYS` (30). Đã đo: 2 row → analyzer trả `total_queries=2`, cluster + top_gaps. |
+| 3 | `backend/package.json` còn `nest build`/`typeorm`/`seed` trỏ file TS **đã xoá** → người chấm `npm run build` trong `backend/` thấy đỏ | Xoá `backend/package.json`; thêm `backend/README.md` nói rõ đây là crate Rust. |
+| 4 | README/AGENTS tham chiếu file **không tồn tại** `deploy/vercel.env.example`, `deploy/ENV_SYNC.md`, `docs/RENDER_DEPLOY.md` (`docs/` bị gitignore) | Tạo `deploy/vercel.env.example`, `deploy/ENV_SYNC.md`, `deploy/RENDER_DEPLOY.md`; sửa tham chiếu trong AGENTS §19.7. README thêm mục Evaluation + Data model. |
+| 5 | README ghi 101 bảng, thật là **103**; `CHANGELOG.txt` đóng băng 2026-11-12 | README → 103; thêm entry changelog 2026-12-12. |
+| 6 | Không có trang quyền riêng tư, không có xoá tài khoản dù lưu email/phone/DOB/IP (NĐ 13/2023) | `/privacy` (tiếng Việt) + `DELETE /api/auth/account` (yêu cầu mật khẩu, ẩn danh hoá email/phone/DOB/avatar/bio, `status='inactive'`, thu hồi refresh token, soft-delete) + link ở login và `/profile` (tab cài đặt có vùng "Xoá tài khoản"). |
+| 7 | `JWT_EXPIRES_IN=7d` bị bỏ qua (exp cứng 86400) | `access_token_ttl_seconds()` parse `900|12h|7d`, cap 30 ngày, fallback 1 ngày. Verify: `JWT_EXPIRES_IN=2h` → token `exp-iat=7200`. |
+| 8 | `From<sqlx::Error>` trả nguyên văn lỗi SQL ra HTTP body (lộ tên bảng/cột) | `AppError::into_response`: nhóm 5xx trả message chung + `request_id`, log chi tiết ở server. 4xx giữ nguyên (dành cho người dùng). |
+| 9 | 18/103 bảng không có writer, không được ghi nhận | `DATA_MODEL.md`: phân loại runtime-writes / seeded / reserved kèm lý do từng bảng reserved. |
+
+### 61.3 Kết quả eval tìm thêm 3 lỗi thật (đã sửa)
+
+1. **Classifier** — `classify()` chạy nhánh competition (chứa "công nghệ",
+   "stem", "khoa học") **trước** job/event và `return None` cho mọi headline có
+   keyword công nghệ nhưng không phải cuộc thi đang mở → "Tuyển dụng giảng viên
+   công nghệ thông tin" và "Toạ đàm giáo dục STEM" bị loại. Sửa: xét
+   sponsorship/internship/job/event trước; competition là fallback
+   (`_classify_competition`). Thêm call phrase "mở đăng ký", "mở cổng đăng ký",
+   "nhận hồ sơ dự thi" (trước đó Hackathon đang mở bị phân loại `none`).
+2. **POI dedupe** — luật cũ (Levenshtein ≥ 0.8 trong 200 m) **không** gộp
+   "Trường THCS Trấn Biên" với "THCS Trấn Biên" → bản đồ có 2 ghim cho 1 trường.
+   Luật mới `names_are_same_place`: fold dấu tiếng Việt, bỏ tiền tố chung/filler,
+   bỏ hậu tố "(DNTU)", so khớp token con — **chỉ khi cùng cấp học**
+   (`name_signature` tách mầm non/tiểu học/thcs/thpt/đại học). Cấp học bắt buộc
+   vì bản thử "subset thuần" đã gộp nhầm "Trường Tiểu học Đông Hòa" với "Trường
+   Trung học cơ sở Đông Hòa" (2 trường thật cách ~120 m). Đo production: gộp 69
+   cặp ghim trùng (60 là hậu tố "— Wifi"), **0** cặp cũ bị gộp nhầm nay tách lại.
+3. **Cờ verified giả** — 46 POI curated trong `seed.sql` hardcode
+   `verified = true` mà không có bằng chứng. `generate_seed.py` + `seed.sql` đổi
+   sang `false`; chỉ `verify_pois.py` được bật cờ. (46 dòng đó là dữ liệu
+   production cũ, sẽ tự hết sau lần crawl đêm chạy verify.)
+
+### 61.4 Kiểm chứng (local + production, không deploy)
+
+- `cargo check` + `cargo build` 0 error; `cargo test` **32/32** (thêm 8 test
+  bcrypt/rehash/dev-login constant-time + 5 test dedupe với dấu tiếng Việt và
+  cấp học). `python3 -m compileall ai-service crawlers scripts` OK.
+- `pytest ai-service/tests` **34/34** (thêm 5 test `query_log`).
+- `scripts/eval/run_all.py` → classifier **43/43**, dedupe **9/9**,
+  verification **6/6**, live latency 8/8 endpoint 200 (p50 220–829 ms).
+- Binary Rust + PostGIS 15 chạy thật:
+  - `admin@edumap.vn` / `123456` → **200**, hash tự đổi sang `$argon2id$`, đăng
+    nhập lại vẫn được.
+  - user `suspended` → **403**.
+  - `dev-login` không pass → 401, sai pass → 401, đúng pass + role student →
+    200, đúng pass + role admin (không có `DEV_LOGIN_ALLOW_ADMIN`) → **403**.
+  - `/api/map/pois` gọi ẩn danh → **200**.
+  - `register_team` với email không có tài khoản → **200** + 2 row
+    `hackathon_team_invites`; email sai cú pháp → 400.
+  - student chấm điểm → **403**; organizer (admin) → 200; điểm 400 → 400.
+  - donation → `payment_status=pending`, `current_amount` **không đổi**; VNPay
+    return sai chữ ký → 400; thiếu chữ ký → 400; đúng chữ ký nhưng lệch tiền →
+    400; đúng chữ ký + khớp tiền → 200 + `current_amount` tăng; replay → 200
+    `already_processed` (không cộng lần 2); `vnp_ResponseCode=24` → 200
+    `payment_status=failed`, tiền không đổi.
+  - student sửa/xoá event của admin → **403**; admin (organizer) sửa → 200.
+  - `DELETE /api/auth/account` sai mật khẩu → 401; đúng mật khẩu → 200, email
+    thành `deleted+…@edumap.invalid`, `full_name='Tài khoản đã xoá'`,
+    `status=inactive`, `deleted_at` set; đăng nhập email cũ → 401.
+  - `JWT_EXPIRES_IN=2h` → `exp-iat=7200`.
+  - `query_logs` ghi 2 row THẬT; `QuestionGapAnalyzer` đọc được
+    `total_queries=2` + cluster + gap.
+  - 401 body: không còn chuỗi SQL (grep `relation|column|select|syntax` = 0);
+    lỗi 5xx trả "Mã lỗi: <uuid>".
+- FE: `tsc` strict với React types cho 10 file đã sửa → **0 lỗi** (các lỗi
+  TS2307/TS7026 còn lại là do `node_modules` local không có). `runtime` : Vite/
+  Next chưa build local theo §1 — runtime truth = host sau deploy.
+
+### 61.5 Việc chủ repo phải làm khi deploy
+
+1. Deploy Rust + FE (migration `add_hackathon_ownership.sql` nằm trong
+   `all_migrations.sql`, workflow crawl-nightly tự chạy; hoặc chạy tay trên
+   Supabase).
+2. **Nếu muốn nút dev-login hiện trên production demo**: đặt trên Render
+   `edumap-api` → `ENABLE_DEV_LOGIN=true` + `DEV_USER_PASSWORD=<mã>`; nếu cần
+   token admin thì thêm `DEV_LOGIN_ALLOW_ADMIN=true` (đừng để trên public lâu
+   dài). Mặc định đã là `false` trong `render.yaml` + `deploy/render-api.env.example`.
+3. Chạy một lần `cleanup_production.sql` hoặc dispatch `crawl-nightly` để
+   `verify_pois.py` chạy → 46 cờ verified giả cũ tự về `false` (trừ khi
+   OSM+Wikidata xác nhận).
+4. Chạy `python3 scripts/eval/run_all.py` (thêm `EDUMAP_API=<host>`) trước buổi
+   demo/bảo vệ và dán số mới vào `EVALUATION.md`.
+5. Demo flow gợi ý: đăng nhập `admin@edumap.vn` / `123456` (hoặc dev-login), mở
+   `/map` bằng tab ẩn danh để thấy bản đồ cho khách, đăng ký đội với email bất kỳ
+   (không cần tài khoản), nộp bài, chấm điểm với admin, quyên góp → thấy trạng
+   thái "chờ xác nhận" thay vì "thành công" giả.

@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from models.chat_models import ChatRequest, ChatResponse, SourceDocument
 from services.llm_service import llm_service
 from services.db_service import db_service
+from services import query_log
 import json
 import asyncio
 
@@ -43,8 +44,14 @@ async def chat_endpoint(request: ChatRequest):
 
         reply = response_data.get("reply", "Lỗi phản hồi")
 
-
-
+        # Anonymised log for the Question Gap report (Idea #17). Best-effort.
+        query_log.record_turn(
+            user_id=request.user_id,
+            query_text=request.message,
+            reply=reply,
+            sources=response_data.get("sources", []),
+            degraded=bool(response_data.get("degraded", False)),
+        )
 
         if request.user_id and db_service is not None:
             db_service.save_chat_history(
@@ -93,12 +100,33 @@ async def chat_stream_endpoint(request: ChatRequest):
         try:
             history_dicts = [{"role": msg.role, "content": msg.content} for msg in request.history]
 
+            collected_sources: list = []
+            reply_parts: list[str] = []
             async for sse_chunk in llm_service.chat_with_rag_stream(
                 message=request.message,
                 history=history_dicts,
                 context=request.context
             ):
+                text = sse_chunk[6:] if sse_chunk.startswith("data: ") else sse_chunk
+                try:
+                    payload = json.loads(text.strip())
+                except (ValueError, TypeError):
+                    payload = None
+                if isinstance(payload, dict):
+                    if isinstance(payload.get("sources"), list) and payload["sources"]:
+                        collected_sources = payload["sources"]
+                    if payload.get("token") and not payload.get("meta"):
+                        reply_parts.append(str(payload["token"]))
                 yield sse_chunk
+
+            # One anonymised log per completed streamed turn (Idea #17).
+            query_log.record_turn(
+                user_id=request.user_id,
+                query_text=request.message,
+                reply="".join(reply_parts),
+                sources=collected_sources,
+                degraded=not reply_parts,
+            )
 
 
 

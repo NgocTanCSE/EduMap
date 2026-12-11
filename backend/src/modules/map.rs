@@ -2005,8 +2005,11 @@ fn deduplicate_pois(rows: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
                         let ex_lat = existing.get("lat").and_then(|v| v.as_f64()).unwrap_or(0.0);
                         let ex_lng = existing.get("lng").and_then(|v| v.as_f64()).unwrap_or(0.0);
                         let ex_name = existing.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                        let ex_category = existing.get("category").and_then(|v| v.as_str()).unwrap_or("");
+                        let category = row.get("category").and_then(|v| v.as_str()).unwrap_or("");
                         if haversine_latlng(ex_lat, ex_lng, lat, lng) < 200.0
-                            && name_similarity_simple(ex_name, &name) >= 0.8
+                            && ex_category == category
+                            && names_are_same_place(ex_name, &name)
                         {
                             is_dup = true;
                             break 'outer;
@@ -2032,6 +2035,147 @@ fn haversine_latlng(lat1: f64, lng1: f64, lat2: f64, lng2: f64) -> f64 {
         + (lat1 * std::f64::consts::PI / 180.0).cos() * (lat2 * std::f64::consts::PI / 180.0).cos()
         * (dlng / 2.0).sin() * (dlng / 2.0).sin();
     2.0 * r * a.sqrt().atan2((1.0 - a).sqrt())
+}
+
+/// Fold Vietnamese diacritics to ASCII so "Trường" == "truong".
+fn fold_diacritics(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        let folded: &str = match ch {
+            'a' | 'à' | 'á' | 'ả' | 'ã' | 'ạ' | 'ă' | 'ằ' | 'ắ' | 'ẳ' | 'ẵ' | 'ặ'
+            | 'â' | 'ầ' | 'ấ' | 'ẩ' | 'ẫ' | 'ậ' => "a",
+            'A' | 'À' | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ'
+            | 'Â' | 'Ầ' | 'Ấ' | 'Ẩ' | 'Ẫ' | 'Ậ' => "a",
+            'e' | 'è' | 'é' | 'ẻ' | 'ẽ' | 'ẹ' | 'ê' | 'ề' | 'ế' | 'ể' | 'ễ' | 'ệ' => "e",
+            'E' | 'È' | 'É' | 'Ẻ' | 'Ẽ' | 'Ẹ' | 'Ê' | 'Ề' | 'Ế' | 'Ể' | 'Ễ' | 'Ệ' => "e",
+            'i' | 'ì' | 'í' | 'ỉ' | 'ĩ' | 'ị' => "i",
+            'I' | 'Ì' | 'Í' | 'Ỉ' | 'Ĩ' | 'Ị' => "i",
+            'o' | 'ò' | 'ó' | 'ỏ' | 'õ' | 'ọ' | 'ô' | 'ồ' | 'ố' | 'ổ' | 'ỗ' | 'ộ'
+            | 'ơ' | 'ờ' | 'ớ' | 'ở' | 'ỡ' | 'ợ' => "o",
+            'O' | 'Ò' | 'Ó' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ổ' | 'Ỗ' | 'Ộ'
+            | 'Ơ' | 'Ờ' | 'Ớ' | 'Ở' | 'Ỡ' | 'Ợ' => "o",
+            'u' | 'ù' | 'ú' | 'ủ' | 'ũ' | 'ụ' | 'ư' | 'ừ' | 'ứ' | 'ử' | 'ữ' | 'ự' => "u",
+            'U' | 'Ù' | 'Ú' | 'Ủ' | 'Ũ' | 'Ụ' | 'Ư' | 'Ừ' | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => "u",
+            'y' | 'ỳ' | 'ý' | 'ỷ' | 'ỹ' | 'ỵ' => "y",
+            'Y' | 'Ỳ' | 'Ý' | 'Ỷ' | 'Ỹ' | 'Ỵ' => "y",
+            'd' | 'đ' => "d",
+            'D' | 'Đ' => "d",
+            _ => {
+                out.push(ch);
+                continue;
+            }
+        };
+        out.push_str(folded);
+    }
+    out
+}
+
+/// Split a name into (education level markers, meaningful core tokens).
+///
+/// Level markers ("mầm non", "tiểu học", "trung học cơ sở"/"thcs",
+/// "trung học phổ thông"/"thpt", "đại học") are significant: a primary school and
+/// a secondary school of the same ward sit ~100 m apart and must stay two pins.
+/// Core tokens are the remaining words with diacritics folded; filler words
+/// ("trường", "tỉnh", "thành phố") do not count.
+fn name_signature(raw: &str) -> (Vec<String>, Vec<String>) {
+    let folded = fold_diacritics(&strip_trailing_paren(raw)).to_lowercase();
+    let cleaned: String = folded
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c.is_whitespace() { c } else { ' ' })
+        .collect();
+    let words: Vec<&str> = cleaned.split_whitespace().collect();
+
+    let mut levels: Vec<String> = Vec::new();
+    let mut core: Vec<String> = Vec::new();
+    let filler = ["truong", "tinh", "thanh", "pho", "tp", "wifi"];
+    let mut i = 0;
+    while i < words.len() {
+        let w = words[i];
+        let next = words.get(i + 1).copied().unwrap_or("");
+        let two = words.get(i + 2).copied().unwrap_or("");
+        let level = match (w, next, two) {
+            ("trung", "hoc", "pho") if words.get(i + 3).copied() == Some("thong") => {
+                i += 4;
+                Some("thpt")
+            }
+            ("trung", "hoc", "co") if words.get(i + 3).copied() == Some("so") => {
+                i += 4;
+                Some("thcs")
+            }
+            ("thpt", _, _) => {
+                i += 1;
+                Some("thpt")
+            }
+            ("thcs", _, _) => {
+                i += 1;
+                Some("thcs")
+            }
+            ("tieu", "hoc", _) => {
+                i += 2;
+                Some("tieu hoc")
+            }
+            ("mam", "non", _) => {
+                i += 2;
+                Some("mam non")
+            }
+            ("dai", "hoc", _) => {
+                i += 2;
+                Some("dai hoc")
+            }
+            ("cao", "dang", _) => {
+                i += 2;
+                Some("cao dang")
+            }
+            ("thong", "tin", _) => None,
+            _ => None,
+        };
+        if let Some(level) = level {
+            if !levels.iter().any(|l| l == level) {
+                levels.push(level.to_string());
+            }
+            continue;
+        }
+        if !filler.contains(&w) && w.len() > 1 {
+            core.push(w.to_string());
+        }
+        i += 1;
+    }
+    (levels, core)
+}
+
+/// True when the two names denote the same physical place.
+///
+/// Requires the same education level and either an identical core token list or
+/// one core being a subset of the other ("binh chuan" ⊂ "ban tru binh chuan").
+/// Raw Levenshtein similarity is kept as a secondary signal for names with no
+/// recognisable core (e.g. a pure abbreviation).
+fn names_are_same_place(a: &str, b: &str) -> bool {
+    let (levels_a, core_a) = name_signature(a);
+    let (levels_b, core_b) = name_signature(b);
+    if levels_a != levels_b {
+        return false;
+    }
+    if core_a.is_empty() || core_b.is_empty() {
+        return name_similarity_simple(a, b) >= 0.9;
+    }
+    if core_a == core_b {
+        return true;
+    }
+    let (short, long) = if core_a.len() <= core_b.len() { (&core_a, &core_b) } else { (&core_b, &core_a) };
+    short.len() >= 2 && short.iter().all(|token| long.contains(token))
+}
+
+/// Drop a trailing parenthesised abbreviation ("(DNTU)", "(cơ sở 2)") so a
+/// shorthand in brackets does not make two names look different.
+fn strip_trailing_paren(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if !trimmed.ends_with(')') {
+        return trimmed.to_string();
+    }
+    match trimmed.rfind('(') {
+        Some(idx) => trimmed[..idx].trim().to_string(),
+        None => trimmed.to_string(),
+    }
 }
 
 fn name_similarity_simple(a: &str, b: &str) -> f64 {
@@ -2647,4 +2791,59 @@ fn parse_ewkt_point(value: Option<&str>) -> Option<(f64, f64)> {
     let lng = parts.next()?.parse::<f64>().ok()?;
     let lat = parts.next()?.parse::<f64>().ok()?;
     Some((lng, lat))
+}
+
+#[cfg(test)]
+mod dedupe_tests {
+    use super::*;
+
+    #[test]
+    fn folds_vietnamese_diacritics() {
+        // Case is preserved; only the diacritic marks are folded.
+        assert_eq!(fold_diacritics("Trường Đồng Nai"), "Truong dong Nai");
+        assert_eq!(fold_diacritics("thư viện đông"), "thu vien dong");
+    }
+
+    #[test]
+    fn same_place_across_naming_variants() {
+        assert!(names_are_same_place("Trường THCS Trấn Biên", "THCS Trấn Biên"));
+        assert!(names_are_same_place(
+            "Trường Đại học Công nghệ Đồng Nai",
+            "Đại học Công nghệ Đồng Nai (DNTU)"
+        ));
+        assert!(names_are_same_place("Thư viện tỉnh Đồng Nai", "Thư viện Đồng Nai"));
+        assert!(names_are_same_place(
+            "The Garden House cà phê + trà",
+            "The Garden House cà phê + trà — Wifi"
+        ));
+    }
+
+    #[test]
+    fn different_places_are_not_merged() {
+        assert!(!names_are_same_place("Trường THPT Nguyễn Trãi", "Trường THPT Lê Quý Đôn"));
+        assert!(!names_are_same_place("Quán cà phê Napoli", "Trường Đại học Lạc Hồng"));
+        assert!(!names_are_same_place("Trường THPT Văn Hiến", "Trường THPT Long Khánh"));
+        // Same ward, different education level → two distinct schools, two pins.
+        assert!(!names_are_same_place("Trường Trung học cơ sở Đông Hòa", "Trường Tiểu học Đông Hòa"));
+        assert!(!names_are_same_place("Trường Tiểu học Phước Thắng", "Trường Trung học cơ sở Phước Thắng"));
+        assert!(!names_are_same_place("Trường Tiểu học Long Khánh", "Trường Trung học phổ thông Long Khánh"));
+    }
+
+    #[test]
+    fn dedupe_requires_same_category() {
+        let rows = vec![
+            serde_json::json!({"id":"a","name":"Đại học Công nghệ Đồng Nai","category":"university","lat":10.9844,"lng":106.8696}),
+            serde_json::json!({"id":"b","name":"Đại học Công nghệ Đồng Nai","category":"library","lat":10.9844,"lng":106.8696}),
+        ];
+        assert_eq!(deduplicate_pois(rows).len(), 2);
+    }
+
+    #[test]
+    fn dedupe_merges_same_place() {
+        let rows = vec![
+            serde_json::json!({"id":"a","name":"Trường THCS Trấn Biên","category":"school","lat":10.9574,"lng":106.8427}),
+            serde_json::json!({"id":"b","name":"THCS Trấn Biên","category":"school","lat":10.9575,"lng":106.8428}),
+        ];
+        assert_eq!(deduplicate_pois(rows).len(), 1);
+    }
 }

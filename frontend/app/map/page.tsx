@@ -11,7 +11,7 @@ import { Search, MapPin, Map as MapIcon, X, Layers, Save, Info, Maximize, Minimi
 import { toast } from "@/src/lib/toast";
 import { logger } from "@/src/lib/logger";
 import { authService } from "../../src/services/auth.service";
-import { useRequireAuth } from "@/src/lib/require-auth";
+import { useAuth } from "@/src/contexts/AuthContext";
 import { fetchWithRetry } from "@/src/lib/fetch-with-retry";
 import { unwrapApiResponse } from "@/src/lib/api-utils";
 import { MAP_TOOLS, MAP_TOOL_BY_ID } from "@/components/map/tools/registry";
@@ -169,7 +169,7 @@ function getResultCount(toolId: string, result: any): number | undefined {
     return undefined;
 }
 export default function MapPage() {
-    const { user } = useRequireAuth("/auth/login");
+    const { user, loading: authLoading } = useAuth();
     const [activeTool, setActiveTool] = useState("home");
     const [viewport, setViewport] = useState<MapViewport | null>(null);
     const [toolResults, setToolResults] = useState<Record<string, any>>({});
@@ -714,7 +714,7 @@ export default function MapPage() {
             { id: "fullscreen", label: fs ? "Thoát toàn màn hình" : "Toàn màn hình", icon: fs ? Minimize : Maximize, active: fs, onClick: toggleFullscreen },
         ],
     ];
-    if (!user)
+    if (authLoading)
         return (<div className="flex h-dvh items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <RefreshCw className="h-8 w-8 animate-spin"/>

@@ -84,6 +84,18 @@ export default function DonationDetailPage({ params }: {
         }
         try {
             setSubmitting(true);
+            // Prefer a real VNPay URL when the server has it configured; the
+            // donation is only confirmed after VNPay redirects back with a
+            // valid signature. Without a gateway, record an honest pending
+            // commitment (never auto-confirmed).
+            try {
+                const { paymentUrl } = await donateService.getPaymentUrl(amount, `Ung ho ${campaignId}`);
+                window.location.href = paymentUrl;
+                return;
+            }
+            catch {
+                // Gateway not configured — fall through to pending commitment.
+            }
             const result = await donateService.processDonation(campaignId, amount, isAnonymous);
             const receiptCode = result.receipt_code
                 || `EDU-${(result.transaction_id || '').replace(/[^0-9A-Za-z]/g, '').slice(-8).toUpperCase()}`;
@@ -92,7 +104,7 @@ export default function DonationDetailPage({ params }: {
                 amount,
                 campaignTitle: result.campaign?.title || campaign?.title || 'chiến dịch',
             });
-            toast.success('Đã ghi nhận khoản quyên góp của bạn.');
+            toast.success('Đã ghi nhận cam kết quyên góp. Khoản đóng góp sẽ được cộng sau khi thanh toán được xác nhận.');
             fetchData();
             setCustomAmount('');
         }
@@ -209,9 +221,10 @@ export default function DonationDetailPage({ params }: {
                   <CheckCircle2 className="h-5 w-5 text-success"/>
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold">Đã ghi nhận khoản quyên góp</h2>
+                  <h2 className="text-base font-bold">Đã ghi nhận cam kết quyên góp</h2>
                   <p className="text-[11px] text-muted-foreground">
-                    Giao dịch được ghi nhận thủ công (chưa qua cổng thanh toán trực tuyến).
+                    Khoản đóng góp ở trạng thái <span className="font-semibold text-foreground">chờ xác nhận</span> —
+                    tiến độ chiến dịch chưa cộng cho tới khi thanh toán được đối soát.
                   </p>
                 </div>
                 <button type="button" onClick={() => setReceipt(null)} aria-label="Đóng xác nhận" className="ml-auto rounded-lg p-1.5 text-muted-foreground/60 transition-colors hover:bg-foreground/5 hover:text-foreground">

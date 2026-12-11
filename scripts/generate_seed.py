@@ -172,11 +172,14 @@ dong_nai_points = [
     ("The Coffee House Võ Thị Sáu", 8, 106.8262, 10.9502, "Võ Thị Sáu, Quyết Thắng, Biên Hòa", "Biên Hòa", "Quyết Thắng", "Đồng Nai", "Không gian quán cà phê hiện đại có bàn tự học lớn phục vụ chạy deadline.")
 ]
 
+# `verified` starts false: the curated institution list is real, but the badge
+# means "cross-checked against a second source", which only crawlers/verify_pois.py
+# may set. Seeding verified=true would put an evidence-free badge on the map (§26).
 for name, cat, lon, lat, addr, city, dist, prov, desc in dong_nai_points:
     pid = gen_id()
     point_ids.append(pid)
     uid = random.choice(user_ids)
-    sql.append(f"INSERT INTO map_points (id, name, type_id, location, address, city, district, province, description, verified, status, created_by) VALUES ({escape(pid)}, {escape(name)}, {cat}, 'SRID=4326;POINT({lon} {lat})', {escape(addr)}, {escape(city)}, {escape(dist)}, {escape(prov)}, {escape(desc)}, true, 'approved', {escape(uid)});")
+    sql.append(f"INSERT INTO map_points (id, name, type_id, location, address, city, district, province, description, verified, status, created_by) VALUES ({escape(pid)}, {escape(name)}, {cat}, 'SRID=4326;POINT({lon} {lat})', {escape(addr)}, {escape(city)}, {escape(dist)}, {escape(prov)}, {escape(desc)}, false, 'approved', {escape(uid)});")
 
 materials_list = [
     ("Tài liệu ôn thi THPT Quốc gia môn Toán - Sở GD&ĐT Đồng Nai", "pdf", "Toán học", "Lớp 12"),

@@ -27,6 +27,8 @@ function GoogleLoginContent() {
     const [twoFactorCode, setTwoFactorCode] = useState('');
     const [checking, setChecking] = useState(true);
     const [googleReady, setGoogleReady] = useState(false);
+    const [devLoginEnabled, setDevLoginEnabled] = useState(false);
+    const [devPassword, setDevPassword] = useState('');
     const [isEmbedded, setIsEmbedded] = useState(false);
     const skipGoogle = false;
     const googleButtonRef = useRef<HTMLDivElement>(null);
@@ -69,8 +71,11 @@ function GoogleLoginContent() {
         async function init() {
             let clientId: string | undefined;
             try {
-                const data = (await configService.get()) as { config?: { googleClientId?: string } };
+                const data = (await configService.get()) as { config?: { googleClientId?: string; devLoginEnabled?: boolean } };
                 clientId = data?.config?.googleClientId;
+                if (!cancelled && data?.config?.devLoginEnabled === true) {
+                    setDevLoginEnabled(true);
+                }
             }
             catch (err) {
                 console.warn('Failed to load /api/config:', err);
@@ -179,10 +184,14 @@ function GoogleLoginContent() {
     };
 
     const handleDevLogin = async () => {
-        setLoading(true);
         setErrorMessage('');
+        if (!devPassword.trim()) {
+            setErrorMessage('Nhập mã truy cập dev-login (DEV_USER_PASSWORD trên máy chủ).');
+            return;
+        }
+        setLoading(true);
         try {
-            await authService.devLogin();
+            await authService.devLogin(devPassword.trim());
             router.replace(redirectUrl);
         }
         catch (err: any) {
@@ -263,6 +272,10 @@ function GoogleLoginContent() {
               <Link href="/auth/forgot-password" className="hover:text-foreground hover:underline">Quên mật khẩu?</Link>
               <Link href="/auth/register" className="hover:text-foreground hover:underline">Chưa có tài khoản?</Link>
             </div>
+            <p className="text-center text-[11px] text-muted-foreground">
+              Khi đăng nhập, bạn đồng ý với{" "}
+              <Link href="/privacy" className="text-primary hover:underline">chính sách quyền riêng tư</Link>.
+            </p>
           </form>
 
           <div className="my-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
@@ -309,7 +322,11 @@ function GoogleLoginContent() {
               </div>)}
 
             {}
-            {process.env.NEXT_PUBLIC_ENABLE_DEV_LOGIN === 'true' && (<div className="border-t border-border pt-4 mt-2">
+            {devLoginEnabled && (<div className="border-t border-border pt-4 mt-2 space-y-2">
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Mã truy cập dev</span>
+                <input type="password" value={devPassword} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDevPassword(e.target.value)} autoComplete="off" placeholder="DEV_USER_PASSWORD" className="form-input text-base sm:text-sm"/>
+              </label>
               <button type="button" onClick={handleDevLogin} disabled={loading} className="w-full flex items-center justify-center gap-2 border border-border bg-card hover:bg-muted text-foreground font-semibold py-3 px-4 rounded-xl text-sm transition-all active:scale-[0.98] disabled:opacity-50">
                 {loading ? (<Loader2 className="w-4 h-4 animate-spin"/>) : (<ArrowRight className="w-4 h-4"/>)}
                 <span>Đăng nhập nhanh (chỉ khi phát triển)</span>

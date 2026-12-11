@@ -64,7 +64,12 @@ pub async fn ping() -> impl IntoResponse {
 }
 
 pub async fn config() -> impl IntoResponse {
-    axum::Json(ApiResponse::ok("config"))
+    let dev_login_enabled = std::env::var("ENABLE_DEV_LOGIN")
+        .map(|v| v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    axum::Json(ApiResponse::ok(serde_json::json!({
+        "devLoginEnabled": dev_login_enabled,
+    })))
 }
 
 pub fn create_router(pool: DbPool) -> Router {
@@ -90,6 +95,7 @@ pub fn create_router(pool: DbPool) -> Router {
         .route("/api/auth/forgot-password", post(auth::forgot_password))
         .route("/api/auth/reset-password", post(auth::reset_password))
         .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/account", delete(auth::delete_account))
         .with_state(pool.clone());
 
     let ai_routes = Router::new()
@@ -142,6 +148,11 @@ pub fn create_router(pool: DbPool) -> Router {
         )
         .route("/api/donations/payment-url", post(donate::create_payment_url))
         .route("/api/donations", post(donate::process_donation))
+        .route("/api/donations/vnpay-return", get(donate::vnpay_return))
+        .route(
+            "/api/admin/donations/{transaction_id}/confirm",
+            post(donate::admin_confirm_donation),
+        )
         .with_state(pool.clone());
 
     let events_routes = Router::new()

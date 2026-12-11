@@ -99,8 +99,16 @@ function DonatePanel({ result, onResult, loading, setLoading, error, setError, a
         }
         try {
             setSubmitting(true);
+            try {
+                const { paymentUrl } = await donateService.getPaymentUrl(value, `Ung ho ${donatingTo.id}`);
+                window.location.href = paymentUrl;
+                return;
+            }
+            catch {
+                // Gateway not configured — record an honest pending commitment.
+            }
             const res = await donateService.processDonation(donatingTo.id, value, anonymous);
-            toast.success(res.message || "Quyên góp thành công! Cảm ơn bạn.");
+            toast.success(res.message || "Đã ghi nhận cam kết quyên góp. Khoản đóng góp sẽ được cộng sau khi thanh toán được xác nhận.");
             setDonatingTo(null);
             setAmount("");
             void fetchCampaigns();

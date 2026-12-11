@@ -154,6 +154,8 @@ COMPETITION_CALL_PHRASES = (
     "đăng ký dự thi", "nhận bài thi", "bắt đầu nhận", "tổ chức cuộc thi",
     "sân chơi", "dự thi", "tham gia cuộc thi",
     "tham gia hội thi", "tham dự cuộc thi", "đang mở", "nhận đăng ký",
+    "mở đăng ký", "mở cổng đăng ký", "chính thức khởi động", "mở đơn đăng ký",
+    "bắt đầu khởi tranh", "nhận hồ sơ dự thi",
 )
 
 # Tín hiệu "cuộc thi đang diễn ra" chỉ dùng cho tin **đã neo được vào địa danh
@@ -216,6 +218,14 @@ JOB_OFFER_PHRASES = (
     "tuyển dụng công chức", "tuyển nhân viên", "tuyển giáo viên",
     "tuyển lao động", "tuyển gấp", "cần tuyển", "đang tuyển", "chiêu mộ",
     "mời ứng tuyển", "nhận hồ sơ",
+)
+
+# "tuyển dụng 5 giáo viên" / "cần tuyển 3 giảng viên" — cụm offer có số lượng
+# chen giữa nên không khớp JOB_OFFER_PHRASES cố định.
+JOB_ROLE_RE = re.compile(
+    r"(?:tuyển dụng|cần tuyển|tuyển|chiêu mộ)\s+(?:\d+\s+|vài\s+|một\s+|hai\s+|ba\s+)?"
+    r"(?:giáo viên|giảng viên|nhân viên|nhân sự|lao động|kỹ sư|chuyên viên|viên chức|giáo vụ)",
+    re.IGNORECASE,
 )
 
 # Cụm chỉ có trong tin **tường thuật** (thị trường, hội nghị, án, phân tích) —
@@ -628,39 +638,11 @@ def classify(title: str, summary: str = "") -> Optional[str]:
         return None
     if any(k in head for k in SCHOLARSHIP_KEYWORDS) or "học bổng" in body:
         return "scholarship"
-    competition_kw = any(k in head for k in COMPETITION_KEYWORDS) or bool(
-        COMPETITION_AI_RE.search(head)
-    )
-    # Cuộc thi địa phương là điểm ghim hợp lệ ngay cả khi tiêu đề không nêu
-    # công nghệ — học sinh trong tỉnh vẫn cần thấy "Hội thi … cấp tỉnh".
-    local_place = province_place(title or "")
-    if competition_kw or local_place:
-        # Award coverage is news, not an open competition.
-        tech_strong = any(k in head for k in COMPETITION_TECH_STRONG)
-        blocked = (
-            any(k in head for k in COMPETITION_AWARD_PHRASES)
-            # Thi hát / thi ảnh / thiết kế Giáng sinh / viết thư UPU… không phải
-            # cuộc thi của bản đồ giáo dục.
-            or any(k in head for k in COMPETITION_NON_EDU_PHRASES)
-            # Thi trắc nghiệm tìm hiểu pháp luật/nghị quyết/công vụ: không có
-            # dự án để tham gia, và mỗi xã đăng lại một bản (§26).
-            or (any(k in head for k in COMPETITION_QUIZ_PHRASES) and not tech_strong)
-            # "50 đội tham gia …" — tường thuật, không phải mời đăng ký.
-            or (bool(COMPETITION_REPORT_RE.search(head)) and not tech_strong)
-        )
-        # Phải có danh từ cuộc thi: "khởi động dự án xây trường" / "phát động
-        # ủng hộ quỹ" có call phrase nhưng không phải cuộc thi.
-        if not blocked and any(k in head for k in COMPETITION_NOUNS):
-            if local_place and any(k in head for k in COMPETITION_LOCAL_SIGNALS):
-                return "competition"
-            # Tin toàn quốc: chỉ nhận khi chủ đề là công nghệ/học thuật và có
-            # cụm mời tham gia rõ ràng.
-            if competition_kw and any(k in head for k in COMPETITION_CALL_PHRASES):
-                return "competition"
-        if competition_kw:
-            # Có từ khoá công nghệ nhưng không phải cuộc thi đang mở → tin
-            # tường thuật, không ghim (giữ nguyên luật cũ).
-            return None
+    # Concrete buckets are resolved first. A headline like "cần tuyển giảng viên
+    # công nghệ thông tin" or "toạ đàm giáo dục STEM" also contains competition
+    # keywords ("công nghệ", "stem"); if competition ran first it would pre-empt
+    # them with `return None`. Competition is the fallback for tech/academic
+    # headlines that do not belong to any other bucket.
     if any(k in head for k in SPONSORSHIP_KEYWORDS):
         return "sponsorship"
     if any(k in head for k in INTERNSHIP_KEYWORDS):
@@ -669,11 +651,43 @@ def classify(title: str, summary: str = "") -> Optional[str]:
         # Market reports / policy pieces carry the keyword but no vacancy.
         if any(k in head for k in JOB_NEWS_PHRASES):
             return None
-        if not any(k in head for k in JOB_OFFER_PHRASES):
-            return None
-        return "job"
+        if any(k in head for k in JOB_OFFER_PHRASES) or JOB_ROLE_RE.search(head):
+            return "job"
+        return None
     if any(k in head for k in EVENT_KEYWORDS):
         return "event"
+    return _classify_competition(head, title or "")
+
+
+def _classify_competition(head: str, title: str) -> Optional[str]:
+    competition_kw = any(k in head for k in COMPETITION_KEYWORDS) or bool(
+        COMPETITION_AI_RE.search(head)
+    )
+    # Cuộc thi địa phương là điểm ghim hợp lệ ngay cả khi tiêu đề không nêu
+    # công nghệ — học sinh trong tỉnh vẫn cần thấy "Hội thi … cấp tỉnh".
+    local_place = province_place(title)
+    if comp_terms := (competition_kw or local_place):
+        tech_strong = any(k in head for k in COMPETITION_TECH_STRONG)
+        blocked = (
+            any(k in head for k in COMPETITION_AWARD_PHRASES)
+            # Thi hát / thi ảnh / thiết kế Giáng sinh / viết thư UPU… không phải
+            # cuộc thi của bản đồ giáo dục.
+            or any(k in head for k in COMPETITION_NON_EDU_PHRASES)
+            # Thi trắc nghiệm tìm hiểu pháp luật/nghị quyết/công vụ (§26).
+            or (any(k in head for k in COMPETITION_QUIZ_PHRASES) and not tech_strong)
+            # "50 đội tham gia …" — tường thuật, không phải mời đăng ký.
+            or (bool(COMPETITION_REPORT_RE.search(head)) and not tech_strong)
+        )
+        # Phải có danh từ cuộc thi: "khởi động dự án xây trường" có call phrase
+        # nhưng không phải cuộc thi.
+        if not blocked and any(k in head for k in COMPETITION_NOUNS):
+            if local_place and any(k in head for k in COMPETITION_LOCAL_SIGNALS):
+                return "competition"
+            if competition_kw and any(k in head for k in COMPETITION_CALL_PHRASES):
+                return "competition"
+        # Competition keyword but not an open contest → coverage, not a pin.
+        if comp_terms:
+            return None
     return None
 
 

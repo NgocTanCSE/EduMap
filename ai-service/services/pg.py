@@ -135,3 +135,41 @@ def scalar(sql: str, params: Optional[Sequence[Any]] = None) -> Any:
     if not rows:
         return None
     return next(iter(rows[0].values()), None)
+
+def execute(sql: str, params: Optional[Sequence[Any]] = None) -> bool:
+    """Run a write statement and COMMIT it.
+
+    Mirrors :func:`query` (never raises, unnamed statement for PgBouncer) but
+    commits instead of rolling back. Returns True when the statement ran.
+    """
+    pool = _pool()
+    if pool is None:
+        return False
+    conn = None
+    broken = False
+    ok = False
+    try:
+        conn = pool.getconn()
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(sql, tuple(params) if params else None)
+        conn.commit()
+        ok = True
+    except Exception as exc:
+        broken = bool(_HAS_PSYCOPG) and isinstance(
+            exc, (psycopg2.OperationalError, psycopg2.InterfaceError)
+        )
+        try:
+            if conn is not None:
+                conn.rollback()
+        except Exception:
+            pass
+        return False
+    finally:
+        if conn is not None:
+            try:
+                pool.putconn(conn)
+            except Exception:
+                broken = True
+        if broken:
+            _reset_pool()
+    return ok

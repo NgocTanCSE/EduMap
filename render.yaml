@@ -42,10 +42,14 @@ services:
         sync: false
       - key: JWT_EXPIRES_IN
         value: 7d
+      # Dev-login: OFF by default. Turning it on requires DEV_USER_PASSWORD and,
+      # for an admin token, DEV_LOGIN_ALLOW_ADMIN=true — never on a public deploy.
       - key: ENABLE_DEV_LOGIN
-        value: "true"
+        value: "false"
       - key: DEV_USER_EMAIL
         value: dev@edumap.vn
+      - key: DEV_USER_PASSWORD
+        sync: false
 
       # --- Database (Supabase, session pooler) ---
       - key: DB_TYPE

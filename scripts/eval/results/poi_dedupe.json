@@ -1,0 +1,90 @@
+{
+  "fixtures": {
+    "total": 9,
+    "correct": 9,
+    "accuracy": 1.0,
+    "rows": [
+      {
+        "left": "Trường THCS Trấn Biên",
+        "right": "THCS Trấn Biên",
+        "distance_m": 15.6,
+        "similarity": 0.63,
+        "expected_merge": true,
+        "predicted_merge": true,
+        "ok": true
+      },
+      {
+        "left": "Trường Đại học Công nghệ Đồng Nai",
+        "right": "Đại học Công nghệ Đồng Nai (DNTU)",
+        "distance_m": 15.6,
+        "similarity": 0.614,
+        "expected_merge": true,
+        "predicted_merge": true,
+        "ok": true
+      },
+      {
+        "left": "Thư viện tỉnh Đồng Nai",
+        "right": "Thư viện Đồng Nai",
+        "distance_m": 15.6,
+        "similarity": 0.767,
+        "expected_merge": true,
+        "predicted_merge": true,
+        "ok": true
+      },
+      {
+        "left": "Trường Tiểu học Kim Đồng",
+        "right": "Trường Tiểu học Kim Đồng",
+        "distance_m": 100562.5,
+        "similarity": 1.0,
+        "expected_merge": false,
+        "predicted_merge": false,
+        "ok": true
+      },
+      {
+        "left": "Trường THPT Nguyễn Trãi",
+        "right": "Trường THPT Lê Quý Đôn",
+        "distance_m": 31.2,
+        "similarity": 0.586,
+        "expected_merge": false,
+        "predicted_merge": false,
+        "ok": true
+      },
+      {
+        "left": "Quán cà phê Napoli",
+        "right": "Trường Đại học Lạc Hồng",
+        "distance_m": 3499.6,
+        "similarity": 0.114,
+        "expected_merge": false,
+        "predicted_merge": false,
+        "ok": true
+      },
+      {
+        "left": "Đại học Công nghệ Đồng Nai",
+        "right": "Đại học Công nghệ Đồng Nai",
+        "distance_m": 0.0,
+        "similarity": 1.0,
+        "expected_merge": false,
+        "predicted_merge": false,
+        "ok": true
+      },
+      {
+        "left": "The Garden House cà phê + trà",
+        "right": "The Garden House cà phê + trà — Wifi",
+        "distance_m": 0.0,
+        "similarity": 0.78,
+        "expected_merge": true,
+        "predicted_merge": true,
+        "ok": true
+      },
+      {
+        "left": "Bách hóa Xanh Biên Hòa",
+        "right": "Bách hóa Xanh Biên Hòa",
+        "distance_m": 1501.1,
+        "similarity": 1.0,
+        "expected_merge": false,
+        "predicted_merge": false,
+        "ok": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,353 @@
+{
+  "total": 43,
+  "correct": 43,
+  "accuracy": 1.0,
+  "per_class": {
+    "scholarship": {
+      "support": 7,
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "competition": {
+      "support": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "sponsorship": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "internship": {
+      "support": 3,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "job": {
+      "support": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "event": {
+      "support": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "none": {
+      "support": 17,
+      "tp": 17,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "confusion": {
+    "scholarship": {
+      "scholarship": 7
+    },
+    "competition": {
+      "competition": 5
+    },
+    "sponsorship": {
+      "sponsorship": 1
+    },
+    "internship": {
+      "internship": 3
+    },
+    "job": {
+      "job": 5
+    },
+    "event": {
+      "event": 5
+    },
+    "none": {
+      "none": 17
+    }
+  },
+  "rows": [
+    {
+      "title": "Học bổng toàn phần du học Đức dành cho học sinh THPT",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    },
+    {
+      "title": "Đại học Quốc gia Hà Nội trao học bổng cho thủ khoa",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    },
+    {
+      "title": "Học bổng Vingroup 2026 nhận hồ sơ đến hết tháng 4",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    },
+    {
+      "title": "Hàng nghìn suất học bổng cho sinh viên nghèo vượt khó",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    },
+    {
+      "title": "Trao 200 suất học bổng cho học sinh giỏi Đồng Nai",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    },
+    {
+      "title": "Cơ hội nhận học bổng thạc sĩ tại Nhật Bản",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    },
+    {
+      "title": "Hội thi khoa học kỹ thuật cấp tỉnh Đồng Nai khai mạc",
+      "expected": "competition",
+      "predicted": "competition",
+      "ok": true
+    },
+    {
+      "title": "Phát động cuộc thi sáng tạo robot dành cho học sinh Biên Hòa",
+      "expected": "competition",
+      "predicted": "competition",
+      "ok": true
+    },
+    {
+      "title": "Khởi động cuộc thi lập trình dành cho sinh viên Đồng Nai",
+      "expected": "competition",
+      "predicted": "competition",
+      "ok": true
+    },
+    {
+      "title": "Cuộc thi tin học trẻ tỉnh Đồng Nai bắt đầu nhận bài",
+      "expected": "competition",
+      "predicted": "competition",
+      "ok": true
+    },
+    {
+      "title": "Học sinh Đồng Nai đoạt giải nhất cuộc thi quốc tế",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Tổng kết cuộc thi sáng tạo thanh thiếu niên năm 2026",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Hàng nghìn học sinh tranh tài tại hội khỏe Phù Đổng",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Cuộc thi trực tuyến tìm hiểu pháp luật cho học sinh",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Cuộc thi viết thư UPU lần thứ 55 phát động toàn quốc",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Hội thi vẽ tranh thiếu nhi chào mừng ngày 20/11",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Trường THPT Nguyễn Trãi tuyển dụng 5 giáo viên",
+      "expected": "job",
+      "predicted": "job",
+      "ok": true
+    },
+    {
+      "title": "Thông báo tuyển dụng viên chức ngành giáo dục Đồng Nai 2026",
+      "expected": "job",
+      "predicted": "job",
+      "ok": true
+    },
+    {
+      "title": "Trường Đại học Lạc Hồng cần tuyển giảng viên công nghệ thông tin",
+      "expected": "job",
+      "predicted": "job",
+      "ok": true
+    },
+    {
+      "title": "Các doanh nghiệp tại Đồng Nai tăng tuyển dụng lao động",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Nhiều doanh nghiệp ở Bình Dương tiếp tục tuyển dụng sau lễ",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Dự báo xu hướng tuyển dụng ngành công nghệ năm 2027",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Nhu cầu tuyển dụng lao động tăng mạnh trong quý I",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "FPT Software nhận thực tập sinh kỳ hè 2026",
+      "expected": "internship",
+      "predicted": "internship",
+      "ok": true
+    },
+    {
+      "title": "Chương trình thực tập sinh tại VNG Corporation mở đơn",
+      "expected": "internship",
+      "predicted": "internship",
+      "ok": true
+    },
+    {
+      "title": "Hội thảo hướng nghiệp cho học sinh lớp 12 tại Đồng Nai",
+      "expected": "event",
+      "predicted": "event",
+      "ok": true
+    },
+    {
+      "title": "Ngày hội tuyển sinh đại học 2026 diễn ra tại Biên Hòa",
+      "expected": "event",
+      "predicted": "event",
+      "ok": true
+    },
+    {
+      "title": "Toạ đàm giáo dục STEM cùng chuyên gia quốc tế",
+      "expected": "event",
+      "predicted": "event",
+      "ok": true
+    },
+    {
+      "title": "Doanh nghiệp tài trợ 5 tỷ đồng xây thư viện cho trường nghèo",
+      "expected": "sponsorship",
+      "predicted": "sponsorship",
+      "ok": true
+    },
+    {
+      "title": "Lễ khai giảng năm học mới tại Đồng Nai",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Thủ khoa bật khóc trong lễ tốt nghiệp",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Điểm chuẩn đại học năm 2026 chính thức công bố",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Tuyển dụng 5 giáo viên tin học cho trường THPT",
+      "expected": "job",
+      "predicted": "job",
+      "ok": true
+    },
+    {
+      "title": "Thông báo tuyển dụng giảng viên khoa công nghệ thông tin",
+      "expected": "job",
+      "predicted": "job",
+      "ok": true
+    },
+    {
+      "title": "Hội thảo công nghệ giáo dục dành cho hiệu trưởng",
+      "expected": "event",
+      "predicted": "event",
+      "ok": true
+    },
+    {
+      "title": "Tọa đàm STEM và hướng nghiệp tại Đồng Nai",
+      "expected": "event",
+      "predicted": "event",
+      "ok": true
+    },
+    {
+      "title": "Bộ GD&ĐT ban hành chính sách mới về tuyển dụng giáo viên",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Trường đại học công bố đề án tuyển sinh năm 2026",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Quỹ khuyến học trao thưởng học sinh giỏi",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Hackathon sinh viên 2026 mở đăng ký tham gia",
+      "expected": "competition",
+      "predicted": "competition",
+      "ok": true
+    },
+    {
+      "title": "Lễ trao giải cuộc thi khoa học kỹ thuật cấp quốc gia",
+      "expected": "none",
+      "predicted": "none",
+      "ok": true
+    },
+    {
+      "title": "Công ty công nghệ tuyển thực tập sinh phân tích dữ liệu",
+      "expected": "internship",
+      "predicted": "internship",
+      "ok": true
+    },
+    {
+      "title": "Tin giáo dục trong ngày",
+      "expected": "scholarship",
+      "predicted": "scholarship",
+      "ok": true
+    }
+  ]
+}

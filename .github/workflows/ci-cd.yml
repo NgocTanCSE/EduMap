@@ -88,3 +88,23 @@ jobs:
         run: cargo test
         env:
           CARGO_BUILD_JOBS: 2
+
+  # === 3. Evaluation gates (offline): classifier / POI dedupe / verification ===
+  eval-check:
+    name: Evaluation fixtures (classifier, dedupe, verification)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Offline only: no EDUMAP_API, so latency/live-coverage probes are skipped.
+      # A regression in classify() or dedupe rules fails the job with the exact
+      # misclassified row printed.
+      - name: Run evaluation fixtures
+        run: python3 scripts/eval/run_all.py
