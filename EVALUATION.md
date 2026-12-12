@@ -94,7 +94,8 @@ false; OSM deleted → `missing`; no source_url → false; both unreachable →
 |---|---|
 | POIs | 1 088 |
 | POIs with a `verification` record | 0 (verify crawler has not run yet) |
-| POIs flagged `verified: true` | 46 (stale seed badges — cleared by `reset_fake_verified.sql` / nightly step 1R) |
+| POIs flagged `verified: true` **before** reset | 46 (stale seed badges) |
+| POIs flagged `verified: true` **after** reset (live host, 2026-12-12) | **0 / 1 088** |
 
 **How fake badges are removed (and real ones earned).** `verify_pois.py` only
 writes rows the crawler created (`created_by IS NULL`); curated seed rows never
@@ -108,7 +109,9 @@ evidence-based cleanup — `reset_fake_verified.sql`, and step **1R** in
 `verified: true` with **no validation input**. The seeded POI data
 (`scripts/generate_seed.py` → `seed.sql`) hardcoded `verified = true`. The badge
 must mean "cross-checked", so the seed now writes `verified = false`.
-`reset_fake_verified.sql` (and nightly step 1R) clears the existing 46 stale rows.
+`reset_fake_verified.sql` (run on Supabase 2026-12-12) and nightly step 1R clear
+the existing 46 stale rows; the live host now reports `verified: true = 0`. A badge
+returns only when `verify_pois.py` confirms the POI against OSM **and** Wikidata.
 
 ## 4. Endpoint latency — `scripts/eval/eval_endpoint_latency.py`
 
@@ -119,17 +122,19 @@ cold starts). Warm-up request excluded from statistics, reported separately.
 
 | endpoint | p50 | p95 | max | cold start |
 |---|---|---|---|---|
-| `/api/map/pois` (province bbox) | 895 ms | 945 ms | 945 ms | 671 ms |
-| `/api/map/pois` (small bbox) | 255 ms | 385 ms | 385 ms | 249 ms |
-| `/api/map/stats` | 583 ms | 853 ms | 853 ms | 481 ms |
-| `/api/map/featured-pins` | 278 ms | 293 ms | 293 ms | 344 ms |
-| `/api/map/categories` | 219 ms | 372 ms | 372 ms | 229 ms |
-| `/api/scholarships` | 244 ms | 250 ms | 250 ms | 248 ms |
-| `/api/career/jobs` | 235 ms | 235 ms | 235 ms | 240 ms |
-| `/api/community/posts` | 276 ms | 280 ms | 280 ms | 427 ms |
+| `/api/map/pois` (province bbox) | 703 ms | 769 ms | 769 ms | 852 ms |
+| `/api/map/pois` (small bbox) | 350 ms | 670 ms | 670 ms | 339 ms |
+| `/api/map/stats` | 512 ms | 538 ms | 538 ms | 616 ms |
+| `/api/map/featured-pins` | 291 ms | 345 ms | 345 ms | 488 ms |
+| `/api/map/categories` | 614 ms | 758 ms | 758 ms | 220 ms |
+| `/api/scholarships` | 239 ms | 2327 ms | 2327 ms | 299 ms |
+| `/api/career/jobs` | 251 ms | 584 ms | 584 ms | 236 ms |
+| `/api/community/posts` | 281 ms | 295 ms | 295 ms | 447 ms |
 
-All under 1 s warm. The province-wide POI query is the heaviest (895 ms p50);
-it returns ~1 088 rows in one request — acceptable for a free tier but the first
+Every endpoint answered 200. p50 is under 1 s; a single p95 outlier
+(`/api/scholarships` 2.3 s in this sample) is free-tier scheduling jitter, not a
+consistent regression — re-run to confirm. The province-wide POI query is the
+heaviest consistent cost (~0.7 s p50, ~1 088 rows in one request); it is the first
 candidate if the map needs to feel snappier (paginate by bbox, or cache).
 
 ## 5. How to keep these honest

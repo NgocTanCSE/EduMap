@@ -6183,3 +6183,9 @@ bao giờ dọn 46 dòng curated có `verified = true` mà không có bằng ch�
 `verify_pois.py` không được đụng dòng curated: bản thử cho nó ghi `unconfirmed`
 đè lên record đã `confirmed` rồi 1R xoá cờ thật — đã revert, giữ nguyên luật chỉ
 `created_by IS NULL`.
+
+**Đã chạy trên production (2026-12-12):** `reset_fake_verified.sql` áp lên
+Supabase → `/api/map/pois` (bbox Đồng Nai) trả `verified: true = 0 / 1088`
+(trước đó 46). `scripts/eval/results/verification_precision.json` ghi lại
+`verified_true: 0`. Badge chỉ bật lại khi một lần crawl đêm chạy `verify_pois.py`
+và cả OSM + Wikidata cùng xác nhận.

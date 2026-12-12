@@ -47,5 +47,12 @@
         "ok": true
       }
     ]
+  },
+  "live": {
+    "total_pois": 1088,
+    "pois_with_verification_record": 0,
+    "verified_true": 0,
+    "confirmed_status": 0,
+    "url": "https://edumap-api-lgub.onrender.com/api/map/pois?minLat=10.32&maxLat=11.55&minLng=106.36&maxLng=107.56"
   }
 }
