@@ -94,14 +94,21 @@ false; OSM deleted → `missing`; no source_url → false; both unreachable →
 |---|---|
 | POIs | 1 088 |
 | POIs with a `verification` record | 0 (verify crawler has not run yet) |
-| POIs flagged `verified: true` | 46 (stale seed rows — clear on the next verify run) |
+| POIs flagged `verified: true` | 46 (stale seed badges — cleared by `reset_fake_verified.sql` / nightly step 1R) |
+
+**How fake badges are removed (and real ones earned).** `verify_pois.py` only
+writes rows the crawler created (`created_by IS NULL`); curated seed rows never
+have an OSM element, so they can never pass the OSM leg. A dedicated,
+evidence-based cleanup — `reset_fake_verified.sql`, and step **1R** in
+`cleanup_production.sql` every night — sets `verified = false` for every row whose
+`verification.status` is not `"confirmed"`, and leaves proven rows untouched.
+`seed.sql` now starts every curated POI at `verified = false`.
 
 **Bug this evaluation found and fixed:** 46 curated institutions reported
 `verified: true` with **no validation input**. The seeded POI data
 (`scripts/generate_seed.py` → `seed.sql`) hardcoded `verified = true`. The badge
-must mean "cross-checked", so the seed now writes `verified = false` and only
-`verify_pois.py` may set it. (The 46 rows above are the stale production data;
-they clear on the next nightly crawl.)
+must mean "cross-checked", so the seed now writes `verified = false`.
+`reset_fake_verified.sql` (and nightly step 1R) clears the existing 46 stale rows.
 
 ## 4. Endpoint latency — `scripts/eval/eval_endpoint_latency.py`
 

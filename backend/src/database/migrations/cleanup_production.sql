@@ -469,3 +469,35 @@ BEGIN
 EXCEPTION WHEN others THEN
     RAISE WARNING 'clean locations description: %', SQLERRM;
 END $$;
+
+-- 1R. Cờ "đã xác minh" chỉ được bật khi có bằng chứng -------------------------
+-- Curated seed từng ghi verified=true cho 46 POI mà không có verification record
+-- nào. `verify_pois.py` chỉ đụng dòng crawler (created_by IS NULL), nên các dòng
+-- có created_by sẽ giữ cờ giả mãi mãi. Bước này hạ mọi cờ không có
+-- verification.status='confirmed' về false, để badge có nghĩa: chỉ hiện trên POI
+-- đã được đối chiếu OSM + Wikidata thật.
+DO $$
+DECLARE n int;
+BEGIN
+    UPDATE map_points
+       SET verified = false
+     WHERE verified IS TRUE
+       AND COALESCE(jsonb_extract_path_text(to_jsonb(map_points), 'verification', 'status'), '') <> 'confirmed';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'map_points: cleared % unverified badges', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clear rebadged (map_points): %', SQLERRM;
+END $$;
+
+DO $$
+DECLARE n int;
+BEGIN
+    UPDATE locations
+       SET is_verified = false
+     WHERE is_verified IS TRUE
+       AND COALESCE(jsonb_extract_path_text(to_jsonb(locations), 'verification', 'status'), '') <> 'confirmed';
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE NOTICE 'locations: cleared % unverified badges', n;
+EXCEPTION WHEN others THEN
+    RAISE WARNING 'clear rebadged (locations): %', SQLERRM;
+END $$;

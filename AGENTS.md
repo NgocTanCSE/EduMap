@@ -6162,3 +6162,24 @@ Mọi fix dưới đây đều sửa gốc; các eval trong `scripts/eval/` là 
    `/map` bằng tab ẩn danh để thấy bản đồ cho khách, đăng ký đội với email bất kỳ
    (không cần tài khoản), nộp bài, chấm điểm với admin, quyên góp → thấy trạng
    thái "chờ xác nhận" thay vì "thành công" giả.
+
+### 61.6 Dọn cờ verified giả — bẫy "created_by" (2026-12-12)
+
+`verify_pois.py` chỉ đụng dòng `created_by IS NULL` (crawler tạo), nên **không**
+bao giờ dọn 46 dòng curated có `verified = true` mà không có bằng chứng. Ba lớp:
+
+1. **Nguồn** — `generate_seed.py` + `seed.sql` giờ ghi `verified = false`.
+2. **Một lần** — `backend/src/database/migrations/reset_fake_verified.sql` (cũng
+   nằm cuối `all_migrations.sql`): `UPDATE ... SET verified = false WHERE verified
+   IS TRUE AND verification->>'status' <> 'confirmed'`, cho cả `map_points`
+   (`verified`) và `locations` (`is_verified`). Chỉ đổi cờ, không xoá dòng.
+   Kiểm chứng local (giả lập 46 dòng curated): xoá đúng 46, giữ dòng có
+   `verification.status='confirmed'`.
+3. **Hằng đêm** — bước **1R** trong `cleanup_production.sql` (sinh từ
+   `export_production_sql.py`, nằm trong `seed_production.sql`) chạy cùng logic.
+   Thứ tự `crawl-nightly.yml`: purge (1R) chạy **trước** verify → cờ giả hạ
+   xuống, rồi verify mới chỉ set lại cờ khi OSM + Wikidata xác nhận.
+
+`verify_pois.py` không được đụng dòng curated: bản thử cho nó ghi `unconfirmed`
+đè lên record đã `confirmed` rồi 1R xoá cờ thật — đã revert, giữ nguyên luật chỉ
+`created_by IS NULL`.
