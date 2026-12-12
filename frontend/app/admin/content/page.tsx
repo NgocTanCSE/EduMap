@@ -27,7 +27,7 @@ const KIND_META = [
     { type: "scholarship", label: "Học bổng", icon: Award },
 ] as const;
 
-const STAFF_ROLES: string[] = [UserRole.MODERATOR, UserRole.ADMIN, UserRole.SUPER_ADMIN];
+const STAFF_ROLES: string[] = [UserRole.MODERATOR, UserRole.ADMIN];
 
 async function apiFetch(path: string, init: RequestInit = {}) {
     const token = authService.getAccessToken();

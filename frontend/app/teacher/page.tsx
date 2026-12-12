@@ -87,7 +87,7 @@ type AvailabilityForm = {
     end_time: string;
 };
 
-const ALLOWED_ROLES = ["teacher", "mentor", "school", "moderator", "admin", "super_admin"];
+const ALLOWED_ROLES = ["admin", "moderator", "school", "teacher"];
 
 const MATERIAL_TYPES = [
     { value: "article", label: "Bài viết" },

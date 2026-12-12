@@ -419,10 +419,13 @@ pub fn ensure_admin(user: &AuthUser) -> Result<(), crate::common::error::AppErro
 }
 
 pub fn ensure_content_author(user: &AuthUser) -> Result<(), crate::common::error::AppError> {
+    // Canonical role set is 6 values (admin, moderator, school, teacher, student,
+    // sponsor). `school` must be allowed to publish scholarships/events — before
+    // this fix the seeded role `school` was 403 on create/update because only the
+    // pre-consolidation names (school_rep/university_rep/…) were listed.
     if !matches!(
         user.role.as_str(),
-        "admin" | "moderator" | "school_rep" | "university_rep"
-            | "business_partner" | "teacher" | "mentor" | "sponsor"
+        "admin" | "moderator" | "school" | "teacher" | "sponsor"
     ) {
         return Err(crate::common::error::AppError::Forbidden(
             "Bạn không có quyền thực hiện hành động này.".to_string(),
@@ -483,4 +486,43 @@ pub fn generate_totp_secret() -> String {
 
 pub fn hash_refresh_token(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
+}
+
+#[cfg(test)]
+mod role_guard_tests {
+    use super::*;
+
+    fn user(role: &str) -> AuthUser {
+        AuthUser { id: "u".to_string(), email: "e@x".to_string(), role: role.to_string() }
+    }
+
+    #[test]
+    fn content_author_allows_canonical_publishers() {
+        for role in ["admin", "moderator", "school", "teacher", "sponsor"] {
+            assert!(ensure_content_author(&user(role)).is_ok(), "{} must publish", role);
+        }
+    }
+
+    #[test]
+    fn content_author_rejects_students() {
+        assert!(ensure_content_author(&user("student")).is_err());
+    }
+
+    #[test]
+    fn content_author_rejects_retired_role_names() {
+        // These names no longer exist in the enum; a caller must not pass them,
+        // and the guard must not accidentally accept them.
+        for role in ["school_rep", "university_rep", "business_partner", "mentor", "volunteer", "guest", "super_admin"] {
+            assert!(ensure_content_author(&user(role)).is_err(), "{} must not publish", role);
+        }
+    }
+
+    #[test]
+    fn admin_guard_allows_only_admin_and_moderator() {
+        assert!(ensure_admin(&user("admin")).is_ok());
+        assert!(ensure_admin(&user("moderator")).is_ok());
+        for role in ["school", "teacher", "student", "sponsor", "super_admin"] {
+            assert!(ensure_admin(&user(role)).is_err(), "{} must not be admin", role);
+        }
+    }
 }

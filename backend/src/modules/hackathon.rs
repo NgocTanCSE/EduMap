@@ -127,7 +127,7 @@ const DB_TEAM_JUDGE_CONTEXT: &str = r#"
 /// Judging is restricted to staff and the contest organizer. Previously any
 /// signed-in student could POST a score for any team.
 async fn ensure_can_judge(pool: &PgPool, team_id: &str, user: &AuthUser) -> Result<(), AppError> {
-    if matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
+    if matches!(user.role.as_str(), "admin" | "moderator") {
         return Ok(());
     }
     let row = crate::db::query(DB_TEAM_JUDGE_CONTEXT)

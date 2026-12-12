@@ -670,7 +670,7 @@ pub async fn dev_login(
     let allow_admin = std::env::var("DEV_LOGIN_ALLOW_ADMIN")
         .map(|v| v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
-    if matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") && !allow_admin {
+    if matches!(user.role.as_str(), "admin" | "moderator") && !allow_admin {
         return Err(AppError::Forbidden(
             "dev-login không được cấp quyền quản trị. Đặt DEV_LOGIN_ALLOW_ADMIN=true nếu thật sự cần."
                 .to_string(),

@@ -22,7 +22,7 @@ type Analytics = {
     daily: Array<{ day: string | null; count: number }>;
 };
 
-const STAFF_ROLES: string[] = [UserRole.MODERATOR, UserRole.ADMIN, UserRole.SUPER_ADMIN];
+const STAFF_ROLES: string[] = [UserRole.MODERATOR, UserRole.ADMIN];
 
 const CATEGORY_LABELS: Record<number, string> = {
     1: "Đại học", 2: "Trường học", 3: "Thư viện", 4: "Nhà sách", 5: "Lab",
@@ -33,9 +33,6 @@ const CATEGORY_LABELS: Record<number, string> = {
 const ROLE_LABELS: Record<string, string> = {
     admin: "Quản trị", moderator: "Kiểm duyệt", school: "Nhà trường",
     teacher: "Giáo viên", student: "Học sinh", sponsor: "Nhà tài trợ",
-    school_rep: "Đại diện trường", university_rep: "Đại học", business_partner: "Doanh nghiệp",
-    mentor: "Mentor", volunteer: "Tình nguyện", guest: "Khách",
-    super_admin: "Quản trị cấp cao",
 };
 
 async function fetchAnalytics(): Promise<Analytics> {

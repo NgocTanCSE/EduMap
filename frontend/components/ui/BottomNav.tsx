@@ -29,14 +29,7 @@ const NAV_ITEMS: BottomNavItem[] = [
 ];
 
 const ROLE_NAV_ITEMS: Record<string, BottomNavItem[]> = {
-    [UserRole.SCHOOL_REP]: [
-        { href: "/map", label: "Bản đồ", icon: Map },
-        { href: "/school?tab=scholarships", label: "Học bổng", icon: Award },
-        { href: "/school?tab=events", label: "Sự kiện", icon: Calendar },
-        { href: "/teacher", label: "Học liệu", icon: BookOpen },
-        { href: "/dashboard", label: "Bảng điều khiển", icon: LayoutDashboard },
-    ],
-    [UserRole.UNIVERSITY_REP]: [
+    [UserRole.SCHOOL]: [
         { href: "/map", label: "Bản đồ", icon: Map },
         { href: "/school?tab=scholarships", label: "Học bổng", icon: Award },
         { href: "/school?tab=events", label: "Sự kiện", icon: Calendar },
@@ -44,13 +37,6 @@ const ROLE_NAV_ITEMS: Record<string, BottomNavItem[]> = {
         { href: "/dashboard", label: "Bảng điều khiển", icon: LayoutDashboard },
     ],
     [UserRole.TEACHER]: [
-        { href: "/map", label: "Bản đồ", icon: Map },
-        { href: "/teacher", label: "Học liệu", icon: BookOpen },
-        { href: "/mentor", label: "Mentoring", icon: Calendar },
-        { href: "/scholarships", label: "Học tập", icon: GraduationCap },
-        { href: "/dashboard", label: "Bảng điều khiển", icon: LayoutDashboard },
-    ],
-    [UserRole.MENTOR]: [
         { href: "/map", label: "Bản đồ", icon: Map },
         { href: "/teacher", label: "Học liệu", icon: BookOpen },
         { href: "/mentor", label: "Mentoring", icon: Calendar },
@@ -72,13 +58,6 @@ const ROLE_NAV_ITEMS: Record<string, BottomNavItem[]> = {
         { href: "/map", label: "Bản đồ", icon: Map },
     ],
     [UserRole.ADMIN]: [
-        { href: "/admin/dashboard", label: "Quản trị", icon: LayoutDashboard },
-        { href: "/admin/users", label: "Người dùng", icon: Users },
-        { href: "/admin/content", label: "Duyệt", icon: Award },
-        { href: "/community", label: "Cộng đồng", icon: Users },
-        { href: "/map", label: "Bản đồ", icon: Map },
-    ],
-    [UserRole.SUPER_ADMIN]: [
         { href: "/admin/dashboard", label: "Quản trị", icon: LayoutDashboard },
         { href: "/admin/users", label: "Người dùng", icon: Users },
         { href: "/admin/content", label: "Duyệt", icon: Award },
@@ -117,5 +96,3 @@ export function BottomNav({ className }: { className?: string }) {
       </div>
     </nav>);
 }
-
-export default BottomNav;

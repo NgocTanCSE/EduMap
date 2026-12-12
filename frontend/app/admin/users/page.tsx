@@ -10,18 +10,12 @@ import { toast } from "@/src/lib/toast";
 import { Users, Search, CheckCircle, XCircle, ChevronLeft, ChevronRight, Filter, Save } from 'lucide-react';
 
 const ROLE_OPTIONS: { value: string; label: string }[] = [
-    { value: "student", label: "Học sinh" },
-    { value: "teacher", label: "Giáo viên" },
-    { value: "mentor", label: "Mentor" },
-    { value: "volunteer", label: "Tình nguyện viên" },
-    { value: "sponsor", label: "Nhà tài trợ" },
-    { value: "school_rep", label: "Đại diện trường" },
-    { value: "university_rep", label: "Đại diện đại học" },
-    { value: "business_partner", label: "Doanh nghiệp" },
-    { value: "school", label: "Nhà trường" },
-    { value: "moderator", label: "Kiểm duyệt viên" },
     { value: "admin", label: "Quản trị viên" },
-    { value: "guest", label: "Khách" },
+    { value: "moderator", label: "Kiểm duyệt viên" },
+    { value: "school", label: "Nhà trường" },
+    { value: "teacher", label: "Giáo viên" },
+    { value: "student", label: "Học sinh" },
+    { value: "sponsor", label: "Nhà tài trợ" },
 ];
 
 const ROLE_LABELS: Record<string, string> = Object.fromEntries(

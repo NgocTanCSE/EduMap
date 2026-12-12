@@ -83,19 +83,15 @@ export function DashboardContent({ variant = "page" }: {
         : [];
     const roleDashboardProps = { user, variant };
     switch (user.role) {
-        case UserRole.SCHOOL_REP:
-        case UserRole.UNIVERSITY_REP:
-        case UserRole.BUSINESS_PARTNER:
+        case UserRole.SCHOOL:
             return <SchoolDashboard {...roleDashboardProps}/>;
         case UserRole.TEACHER:
-        case UserRole.MENTOR:
             return <TeacherDashboard {...roleDashboardProps}/>;
         case UserRole.SPONSOR:
             return <SponsorDashboard {...roleDashboardProps}/>;
         case UserRole.MODERATOR:
             return <ModeratorDashboard {...roleDashboardProps}/>;
         case UserRole.ADMIN:
-        case UserRole.SUPER_ADMIN:
             return <AdminDashboard {...roleDashboardProps}/>;
         default:
             break;

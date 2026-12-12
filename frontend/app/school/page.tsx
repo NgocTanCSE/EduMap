@@ -66,16 +66,7 @@ type EventForm = {
     capacity: string;
 };
 
-const ALLOWED_ROLES = [
-    "school",
-    "school_rep",
-    "university_rep",
-    "business_partner",
-    "teacher",
-    "moderator",
-    "admin",
-    "super_admin",
-];
+const ALLOWED_ROLES = ["admin", "moderator", "school"];
 
 const EMPTY_SCHOLARSHIP_FORM: ScholarshipForm = {
     title: "",

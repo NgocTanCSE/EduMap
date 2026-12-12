@@ -46,17 +46,10 @@ const STATUS_LABELS: Record<string, string> = {
 
 const ROLE_LABELS: Record<string, string> = {
     admin: "Quản trị viên",
-    super_admin: "Quản trị viên cấp cao",
     moderator: "Kiểm duyệt viên",
     school: "Đại diện trường",
-    school_rep: "Đại diện trường",
-    university_rep: "Đại diện trường đại học",
-    business_partner: "Đối tác doanh nghiệp",
     teacher: "Giảng viên",
-    mentor: "Cố vấn",
     student: "Học sinh / Sinh viên",
-    guest: "Khách",
-    volunteer: "Tình nguyện viên",
     sponsor: "Nhà tài trợ",
     user: "Người dùng",
 };

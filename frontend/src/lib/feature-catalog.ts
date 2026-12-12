@@ -420,7 +420,7 @@ export const FEATURES: Feature[] = [
         description: "Quản lý học bổng và sự kiện của trường.",
         group: "learn",
         keywords: ["nhà trường", "học bổng", "sự kiện", "school"],
-        roles: ["school", "school_rep", "university_rep", "business_partner", "teacher", "moderator", "admin", "super_admin"],
+        roles: ["admin", "moderator", "school", "teacher"],
     },
     {
         id: "teacher-console",
@@ -430,7 +430,7 @@ export const FEATURES: Feature[] = [
         description: "Đăng học liệu và quản lý lịch mentoring.",
         group: "learn",
         keywords: ["giảng viên", "học liệu", "mentoring", "teacher"],
-        roles: ["teacher", "mentor", "school", "moderator", "admin", "super_admin"],
+        roles: ["admin", "moderator", "teacher"],
     },
     {
         id: "sponsor-console",
@@ -440,7 +440,7 @@ export const FEATURES: Feature[] = [
         description: "Đăng nhu cầu và theo dõi ghép nối tài trợ.",
         group: "contribute",
         keywords: ["tài trợ", "nhà tài trợ", "ghép nối", "sponsor"],
-        roles: ["sponsor", "school", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"],
+        roles: ["admin", "moderator", "sponsor", "school"],
     },
 ];
 

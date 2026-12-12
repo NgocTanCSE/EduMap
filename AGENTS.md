@@ -6189,3 +6189,43 @@ Supabase → `/api/map/pois` (bbox Đồng Nai) trả `verified: true = 0 / 1088
 (trước đó 46). `scripts/eval/results/verification_precision.json` ghi lại
 `verified_true: 0`. Badge chỉ bật lại khi một lần crawl đêm chạy `verify_pois.py`
 và cả OSM + Wikidata cùng xác nhận.
+
+## 62. Đồng bộ role 6 giá trị toàn repo (2026-12-12)
+
+DB production đã gộp về 6 role từ §37 (`admin, moderator, school, teacher,
+student, sponsor`), nhưng code vẫn còn tàn dư 12 tên cũ. Audit + sửa:
+
+### 62.1 Lỗi thật (không phải chỉ đổi tên)
+
+| # | Mức | Lỗi | Sửa |
+|---|---|---|---|
+| 1 | **P0** | `common/auth.rs::ensure_content_author` liệt kê `school_rep/university_rep/business_partner/teacher/mentor/sponsor` — **không có `school`**. Tài khoản role `school` (role thật của trường) bị **403 khi tạo/sửa học bổng**, dù FE `/school` có nút "Tạo học bổng". | Đổi sang `admin\|moderator\|school\|teacher\|sponsor`. |
+| 2 | P1 | `modules/admin.rs::allowed_roles` fallback (khi enum rỗng) trả `mentor/volunteer/guest` (không còn tồn tại) và thiếu `school` | Fallback = đúng 6 role canonical. |
+| 3 | P1 | `DashboardContent.tsx` switch theo `user.role` không có `case school` (chỉ có `SCHOOL_REP/UNIVERSITY_REP/BUSINESS_PARTNER`) → tài khoản `school` rơi vào **dashboard học sinh** | `case UserRole.SCHOOL → SchoolDashboard`. |
+| 4 | P1 | `BottomNav.tsx` không có nav cho role `school` → không có `/school`, `/teacher` trong nav mobile | Gộp 2 mục cũ thành 1 `[UserRole.SCHOOL]`. |
+| 5 | P1 | `UserRole` (FE enum) vẫn 12 giá trị; `feature-catalog` roles còn `super_admin`…; `admin/users` fallback 12 role; `labels.ts` còn tên cũ | Enum 6; catalog roles = tập con canonical; ROLE_OPTIONS 6; labels bỏ tên chết. |
+| 6 | P2 | `super_admin` còn trong check dev-login/`ensure_event_owner`/`ensure_can_judge` (giá trị chết, vô hại nhưng misleading) | Bỏ. |
+| 7 | P2 | `schema.sql` tạo enum 12 role → DB trắng lệch production | Enum 6 role. |
+
+Giữ lại có chủ đích: `ROLE_ALIASES` trong `role-dashboard.ts` (map
+school_rep/mentor/guest/super_admin cũ về role mới) để token/localStorage cũ
+không hiển thị nhầm dashboard; `opportunity.rs` `"volunteer"` là **loại cơ hội**,
+không phải role; mock data (`src/mock/`) giữ nguyên.
+
+### 62.2 Kiểm chứng (thật, không chỉ compile)
+
+- `cargo check` 0 error; `cargo test` **36/36** (thêm 4 test `role_guard_tests`:
+  school/teacher/sponsor/admin/moderator được publish; student + 7 tên role cũ
+  bị chặn; `ensure_admin` chỉ admin/moderator).
+- `pytest` 34/34; `scripts/eval/run_all.py` 3/3 offline.
+- Binary Rust + PostGIS 15 (enum `{admin,moderator,school,teacher,student,sponsor}`):
+  - user role **school** `POST /api/scholarships` → **200** (trước fix: 403).
+  - user role **student** `POST /api/scholarships` → **403**.
+  - school `PUT` + `DELETE /api/scholarships/{id}` của mình → **200**.
+  - school `POST /api/library/resources` → **200**; `POST /api/impact-match/needs`
+    → **200**; `POST /api/donations/campaigns` → **200**.
+  - `GET /api/admin/user-roles` → `["admin","moderator","school","teacher","student","sponsor"]`.
+- FE `tsc` strict (React types) trên 12 file role → 0 lỗi.
+- Grep gate: backend không còn tên role cũ (ngoài test + comment); FE chỉ còn
+  alias có chủ đích + mock.
+- Host production đã verify: `/api/admin/user-roles` trả 6 role, `verified=true`=0.

@@ -62,7 +62,7 @@ type NeedForm = {
     apply_url: string;
 };
 
-const ALLOWED_ROLES = ["sponsor", "school", "school_rep", "university_rep", "business_partner", "moderator", "admin", "super_admin"];
+const ALLOWED_ROLES = ["admin", "moderator", "school", "sponsor"];
 
 const NEED_CATEGORIES = [
     { value: "education_equipment", label: "Thiết bị giáo dục" },

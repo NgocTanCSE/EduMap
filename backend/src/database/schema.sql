@@ -38,11 +38,12 @@ CREATE TABLE role_permissions (
     PRIMARY KEY (role_id, permission_id)
 );
 
--- 0. user_role_enum (native PostgreSQL enum — replaces magic role_id per CA02)
+-- 0. user_role_enum (native PostgreSQL enum)
+-- Canonical 6 roles that match production after consolidate_user_roles.sql
+-- (AGENTS.md §37). Roles are grouped by the job they do; data scope is a
+-- separate concern, not a role.
 CREATE TYPE user_role_enum AS ENUM (
-    'super_admin', 'admin', 'moderator', 'school_rep',
-    'university_rep', 'business_partner', 'sponsor',
-    'teacher', 'mentor', 'volunteer', 'student', 'guest'
+    'admin', 'moderator', 'school', 'teacher', 'student', 'sponsor'
 );
 
 -- 1. users

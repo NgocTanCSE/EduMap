@@ -387,7 +387,7 @@ pub async fn create_event(
 /// Only the event's organizer or staff may edit/cancel it. Without this any
 /// signed-in student could rewrite or cancel every event on the calendar.
 async fn ensure_event_owner(pool: &PgPool, event_id: &str, user: &AuthUser) -> Result<(), AppError> {
-    if matches!(user.role.as_str(), "admin" | "moderator" | "super_admin") {
+    if matches!(user.role.as_str(), "admin" | "moderator") {
         return Ok(());
     }
     let row = crate::db::query("SELECT organizer_id::text AS organizer_id FROM events WHERE id::text = $1")

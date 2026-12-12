@@ -296,6 +296,9 @@ export const ROLE_DASHBOARDS: Record<string, RoleDashboardConfig> = {
     admin: ADMIN,
 };
 
+// Legacy role names are no longer in the DB enum (AGENTS.md §37), but old
+// tokens/localStorage rows may still carry them; map them so the dashboard never
+// falls back to the student view for a school/teacher account.
 const ROLE_ALIASES: Record<string, string> = {
     school_rep: "school",
     university_rep: "school",

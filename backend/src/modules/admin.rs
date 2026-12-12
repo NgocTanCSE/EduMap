@@ -316,16 +316,15 @@ async fn allowed_roles(pool: &sqlx::PgPool) -> Result<Vec<String>, AppError> {
         .filter(|label| !label.is_empty())
         .collect::<Vec<_>>();
     if roles.is_empty() {
-
+        // Fallback must mirror the canonical 6-role enum, not the retired
+        // 12-role names (mentor/volunteer/guest no longer exist; school was missing).
         Ok(vec![
-            "student".to_string(),
-            "teacher".to_string(),
-            "mentor".to_string(),
-            "volunteer".to_string(),
-            "sponsor".to_string(),
-            "moderator".to_string(),
             "admin".to_string(),
-            "guest".to_string(),
+            "moderator".to_string(),
+            "school".to_string(),
+            "teacher".to_string(),
+            "student".to_string(),
+            "sponsor".to_string(),
         ])
     } else {
         Ok(roles)
